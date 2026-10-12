@@ -1,7 +1,7 @@
 {
   "project": "qeeg-pipeline (minor project, synthetic build sprint)",
   "session_started": "2026-10-12",
-  "updated_at": "2026-10-12T08:11:26+00:00",
+  "updated_at": "2026-10-12T08:20:46+00:00",
   "current_block": "F",
   "tests": {
     "passed": 251,
@@ -258,25 +258,25 @@
       "id": "WU-25",
       "block": "F",
       "title": "Subtype profile schema and placeholder knowledge base",
-      "status": "not_started",
+      "status": "done",
       "note": "",
-      "updated_at": null
+      "updated_at": "2026-10-12T08:20+00:00"
     },
     {
       "id": "WU-26",
       "block": "F",
       "title": "Biomarker comparison",
-      "status": "not_started",
+      "status": "done",
       "note": "",
-      "updated_at": null
+      "updated_at": "2026-10-12T08:20+00:00"
     },
     {
       "id": "WU-27",
       "block": "F",
       "title": "Recommendation Agent",
-      "status": "not_started",
+      "status": "done",
       "note": "",
-      "updated_at": null
+      "updated_at": "2026-10-12T08:20+00:00"
     },
     {
       "id": "WU-28",

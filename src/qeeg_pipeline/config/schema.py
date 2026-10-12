@@ -394,6 +394,12 @@ class ProjectConfig(_Base):
     def hash(self) -> str:
         return config_hash(self)
 
+    @property
+    def preprocess_hash(self) -> str:
+        """Hash of everything that shapes the processed signal: the montage and the preprocess section.
+        Validation policy (data.validation) and paths are deliberately excluded."""
+        return config_hash({"montage": self.data.montage, "preprocess": self.preprocess.model_dump(mode="json")})
+
     def section_hash(self, *sections: str) -> str:
         """Hash of selected stages only (e.g. data+preprocess), so an API port change does not
         invalidate processed data."""

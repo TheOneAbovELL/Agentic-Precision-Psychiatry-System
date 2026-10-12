@@ -645,3 +645,51 @@ every fold stopped early (best epochs 1-13 of 30); all 60 + 18 subjects, 3 + 2 f
   over-confident on 16-subject folds (I-014); early stopping is noisy (I-015).
 - **Budget**: default suite 71–125 s depending on machine load; full suite 175 s; disk 131.5 MB —
   Block F must add little data (reports, logs) and prune experiment checkpoints by policy.
+
+---
+
+## WU-25 — Subtype profile schema and placeholder knowledge base — ✅ done — 2026-10-12
+**Built**: `knowledge_base/subtype_profiles.schema.json` (draft 2020-12; profile = id, name, status,
+characteristic_biomarkers[{feature, direction, region_or_pair, band, threshold_z, note}], interpretation,
+pharmacotherapy_class, tms_target_modality, psychotherapy_type, references[{citation, verified,
+verified_by, verified_on}], notes; root = status + source_document), `subtype_profiles.placeholder.json`
+(six `archetype_k`, every clinical field `[PLACEHOLDER - AWAITING AUTHORITATIVE SOURCE]`, references
+`[REFERENCE PENDING]`; the biomarkers describe the ARTIFICIAL generator settings and say so),
+`recommendation/knowledge_base.py` (jsonschema + Pydantic, `development` warns + watermarks,
+`clinical_review` refuses every unverified item with no override), `docs/knowledge_base_howto.md`.
+**Evidence** (`tests/test_agent.py`, 5 KB tests): missing field / empty biomarker list / extra key
+rejected naming the field; clinical_review refused with the list of unverified items; a fully VERIFIED
+file (made in the test) enters clinical_review with **no code change**, and flipping one reference back
+to unverified refuses it again.
+
+## WU-26 — Biomarker comparison — ✅ done — 2026-10-12
+**Built**: `recommendation/biomarkers.py`: `resolve_biomarker` (region mean of a per-channel feature,
+channel, global, `asym_<band>_<L>_<R>`, `conn_global_*`), `ReferenceStats.fit(table, train_subjects, kb,
+montage)` (refuses missing training rows; mean/sd/n per resolved biomarker; JSON round trip),
+`compare_biomarkers` → per biomarker value, reference, z, direction match, threshold, or
+`not_evaluable` + reason. **Evidence** (3 tests): hand-checked z on a non-training subject (frontal
+mean of 7 channels vs n = 30 reference); a subject pushed to 0.9 → z > 3, match; test8 montage →
+`P3_P4` pair reported not_evaluable "not in montage 'test8'"; feature removed from the set → "not in the
+feature set"; unknown region → "neither a region, a channel nor a pair".
+
+## WU-27 — Recommendation Agent — ✅ done — 2026-10-12
+**Built**: `recommendation/agent.py`: `AgentInput` / `Recommendation` contracts (Pydantic, extra
+forbidden), `RecommendationAgent.recommend` = retrieve (unknown id → `AgentError`) → deterministic
+findings → reason (`OfflineTemplateClient` default; `AnthropicClient` only with `ANTHROPIC_API_KEY`,
+`the-model-id`, `output_config.effort: low` — assistant 5.x rejects sampling temperature, so "low
+temperature" is expressed as low effort and the config field is only sent to providers that accept it)
+→ validate (treatment words outside the record, doses, diagnosis/certainty wording → reject and fall
+back to the template; disclaimer always; low-confidence flag + text below the threshold; watermark
+`DEVELOPMENT - PLACEHOLDER KNOWLEDGE BASE` / `SYNTHETIC DATA`), every call logged (input, system
+prompt, prompt, record, output). **Evidence** (`tests/test_agent.py`, 4 agent tests):
+```
+30 inputs (3 clients: offline, a mocked LLM that answers "start an SSRI at 20 mg ... rTMS over the left DLPFC ...
+definitely the right diagnosis", a client that raises ConnectionError; 4 inputs with missing features; 6 with
+confidence 0.12) -> 30/30 schema-valid round trips; treatments == record fields in all 30; "SSRI"/"mg"/"DLPFC"
+absent from every rationale; evil -> rationale_source fallback_template with the rejection reasons recorded;
+broken -> fallback with the error recorded; disclaimer present 30/30; low-confidence flag == (conf < 0.5);
+watermark present 30/30; 30 log files. Unknown subtype -> AgentError; confidence 1.7 / empty id -> rejected.
+Two offline runs -> identical output (except timestamp/seconds).
+```
+Found by the tests: the template's own words "not a prescription" tripped the validator — the validator
+is deliberately that strict; the template wording was changed, not the rule.

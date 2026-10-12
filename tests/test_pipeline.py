@@ -118,7 +118,7 @@ def test_synthetic_flag_and_stage_hash_travel_with_artifacts(cfg, cohorts, tmp_p
     summary = preprocess_cohort(d / "subjects.csv", d, cfg, load_montage("test8"), tmp_path)
     assert summary["synthetic"].all()
     _, meta = load_processed(summary["output_path"][0])
-    assert meta["synthetic"] is True and meta["preprocess_config_hash"] == cfg.section_hash("data", "preprocess")
+    assert meta["synthetic"] is True and meta["preprocess_config_hash"] == cfg.preprocess_hash
     assert meta["preprocess_config_hash"] != cfg.hash
     qc = json.loads(Path(summary["output_path"][0]).with_name(summary["subject_id"][0] + "_qc.json").read_text())
     assert qc["synthetic"] is True
@@ -126,7 +126,7 @@ def test_synthetic_flag_and_stage_hash_travel_with_artifacts(cfg, cohorts, tmp_p
     assert totals["synthetic"] is True
     # an unrelated config change (API port) leaves the preprocessing hash alone
     other = load_config(profile="synthetic_dev", overrides={"api.port": 9000})
-    assert other.section_hash("data", "preprocess") == cfg.section_hash("data", "preprocess") and other.hash != cfg.hash
+    assert other.preprocess_hash == cfg.preprocess_hash and other.hash != cfg.hash
 
 
 def test_duplicate_subject_ids_refused_and_limit_is_round_robin(cfg, cohorts, tmp_path: Path) -> None:
