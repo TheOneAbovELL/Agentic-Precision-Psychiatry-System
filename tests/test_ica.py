@@ -13,7 +13,8 @@ from qeeg_pipeline.preprocessing.epoching import rereference
 from qeeg_pipeline.preprocessing.filtering import filter_and_resample
 from qeeg_pipeline.preprocessing.ica import estimate_rank, run_ica
 
-MONTAGES = ["test8", "std19_1020", "std32_1010"]
+# 32 channels is marked slow: the default suite covers 8 and 19 channels; gates run `-m "slow or not slow"`
+MONTAGES = ["test8", "std19_1020", pytest.param("std32_1010", marks=pytest.mark.slow)]
 
 
 @pytest.fixture(scope="module")

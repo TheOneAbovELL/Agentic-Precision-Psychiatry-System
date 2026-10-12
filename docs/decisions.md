@@ -177,3 +177,20 @@ on T* channels) raised the whole-recording HF share ≥ 2× the median. Transien
 to epoch rejection/ICA, not channel interpolation, so per-channel std and HF share are now medians over
 2 s windows (`bad_channels.metric_window_s`). Thresholds were not loosened. A persistently bad electrode
 is bad in most windows and is still caught (tests unchanged and passing).
+
+## D-012 — Connectivity backend: vectorised FFT estimator for development; mne as reference — **ASSUMED** (agent)
+*2026-10-12, WU-15*
+
+`mne_connectivity.spectral_connectivity_time` (multitaper, 45 frequencies) costs 780 ms per 19-channel
+epoch (23 s per subject, ~25 min per 60-subject cohort, 220 s for the assembly tests alone). A
+vectorised Welch-segment estimator (`connectivity.backend: fft`) computes the same wPLI / coherence / PLV
+definitions from Hann-windowed 1 s segments in 0.4–1.6 ms per epoch. It is kept **beside** the mne
+backend behind a config switch; the dev profile uses `fft`, the base config keeps `mne`.
+
+Evidence (coupled synthetic data, 2 s epochs, 19 ch): coherence subject-mean matrices agree between
+backends with r = 0.81–0.90 (alpha–gamma); wPLI only r ≈ 0.45–0.70, because **per-epoch wPLI on 2 s
+epochs is dominated by estimator noise under either backend** (independent pairs sit at ≈ 0.5 for both).
+On structured coupling (four pairs with graded strengths) both backends rank the pairs identically
+(r > 0.9). Consequence for the science, logged as I-008: per-epoch wPLI adjacency is noisy; for real data
+consider subject-level connectivity across epochs (`spectral_connectivity_epochs`) or longer epochs.
+The GCN's per-epoch adjacency on synthetic data is a plumbing check only.

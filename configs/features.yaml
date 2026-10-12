@@ -1,5 +1,6 @@
-# Feature extraction config (Phase 3).
-bands_hz:                      # default band edges; confirm against the authoritative subtype source
+# Feature extraction config (Phase 3 / Block D). Band edges are engineering defaults; confirm them
+# against the authoritative subtype source before any real-data run (docs/decisions.md D-003).
+bands_hz:
   delta: [1.0, 4.0]
   theta: [4.0, 8.0]
   alpha: [8.0, 13.0]
@@ -7,18 +8,36 @@ bands_hz:                      # default band edges; confirm against the authori
   gamma: [30.0, 45.0]
 psd:
   method: welch
-  window_s: null
+  window_s: null                 # Welch segment length; null -> whole epoch (set in the profile)
   overlap: 0.5
 spectral:
   absolute_power: true
   relative_power: true
-  peak_frequency_range_hz: null
+  peak_frequency_range_hz: [7.0, 13.0]   # alpha peak frequency search range
+  peak_frequency_name: alpha
   ratios: [theta_beta]
-  frontal_alpha_asymmetry_pairs: null   # only where justified, e.g. [[F4, F3]]
+  asymmetry_bands: [alpha]
+  asymmetry_pairs: null          # null -> all homologous pairs defined by the montage; or an explicit list
+  regional: true
 connectivity:
-  measure: null                # to be chosen and justified in Phase 3 (e.g. wpli vs coherence)
+  measure: null                  # chosen and justified in Block D (wpli default in the profile; coh / plv alternatives)
+  backend: mne                   # mne (multitaper reference, slow) | fft (Welch segments, ~500x faster; see D-012)
+  mode: multitaper               # mne backend
+  freq_step_hz: 1.0              # mne backend
+  n_cycles_factor: 0.5           # mne backend
+  segment_s: 1.0                 # fft backend: 1 Hz resolution, 3 segments per 2 s epoch
+  segment_overlap: 0.5           # fft backend
+  diagonal: 0.0
 nonlinear:
   hjorth: true
   sample_entropy: true
+  sample_entropy_order: 2
   fractal_dimension: higuchi
+  higuchi_kmax: 10
+graph:                           # how connectivity becomes GCN adjacency (reported with every artifact)
+  sparsify: none                 # none | threshold | topk  (profile: topk)
+  threshold: 0.0
+  top_k: 5
+  self_loops: false
+node_connectivity_strength: true # per-channel mean connectivity per band joins the GCN node features
 families_enabled: [spectral, connectivity, nonlinear]

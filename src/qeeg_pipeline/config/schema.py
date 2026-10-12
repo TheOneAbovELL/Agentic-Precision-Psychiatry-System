@@ -133,19 +133,39 @@ class PsdConfig(_Base):
 class SpectralConfig(_Base):
     absolute_power: bool = True
     relative_power: bool = True
-    peak_frequency_range_hz: list[float] | None = None
-    ratios: list[str] = []
-    frontal_alpha_asymmetry_pairs: list[list[str]] | None = None
+    peak_frequency_range_hz: list[float] | None = None  # e.g. [7, 13] for the alpha peak; null disables
+    peak_frequency_name: str = "alpha"
+    ratios: list[str] = []                              # "<band>_<band>", e.g. theta_beta
+    asymmetry_bands: list[str] = ["alpha"]              # log(right) - log(left) power per homologous pair
+    asymmetry_pairs: list[list[str]] | None = None      # null -> every homologous pair the montage defines
+    regional: bool = True                               # mean band power per montage region
 
 
 class ConnectivityConfig(_Base):
-    measure: str | None = None
+    measure: str | None = None                          # wpli | coh | plv (None -> family disabled)
+    backend: str = "mne"                                # mne (spectral_connectivity_time, reference) | fft (vectorised Welch segments)
+    mode: str = "multitaper"                            # mne backend: multitaper | cwt_morlet
+    freq_step_hz: float = Field(1.0, gt=0)              # mne backend: frequency grid inside each band
+    n_cycles_factor: float = Field(0.5, gt=0)           # mne backend: n_cycles = freq * factor (0.5 -> 0.5 s windows)
+    segment_s: float = Field(1.0, gt=0)                 # fft backend: Welch segment length (resolution = 1/segment_s)
+    segment_overlap: float = Field(0.5, ge=0, lt=1)     # fft backend: segment overlap fraction
+    diagonal: float = 0.0                               # value on the diagonal (self-connection excluded)
 
 
 class NonlinearConfig(_Base):
     hjorth: bool = True
     sample_entropy: bool = True
+    sample_entropy_order: int = Field(2, ge=1)
     fractal_dimension: str | None = "higuchi"
+    higuchi_kmax: int = Field(10, ge=2)
+
+
+class GraphConfig(_Base):
+    """How connectivity matrices become GCN adjacency (reported with every artifact)."""
+    sparsify: str = "none"                              # none | threshold | topk
+    threshold: float = Field(0.0, ge=0, le=1)           # keep edges >= threshold (sparsify=threshold)
+    top_k: int = Field(5, ge=1)                         # keep the k strongest edges per node (sparsify=topk)
+    self_loops: bool = False                            # add identity (the GCN layer adds its own by default)
 
 
 class FeaturesConfig(_Base):
@@ -154,7 +174,17 @@ class FeaturesConfig(_Base):
     spectral: SpectralConfig = SpectralConfig()
     connectivity: ConnectivityConfig = ConnectivityConfig()
     nonlinear: NonlinearConfig = NonlinearConfig()
+    graph: GraphConfig = GraphConfig()
+    node_connectivity_strength: bool = True             # add per-channel mean connectivity per band to node features
     families_enabled: list[str] = ["spectral", "connectivity", "nonlinear"]
+
+    @field_validator("families_enabled")
+    @classmethod
+    def _families(cls, v: list[str]) -> list[str]:
+        unknown = set(v) - {"spectral", "connectivity", "nonlinear"}
+        if unknown:
+            raise ValueError(f"unknown feature families {sorted(unknown)}")
+        return v
 
     @field_validator("bands_hz")
     @classmethod
