@@ -9,6 +9,7 @@ from scipy.signal import welch
 
 from qeeg_pipeline.config import load_config
 from qeeg_pipeline.montage import load_montage
+from qeeg_pipeline.preprocessing.base import PreprocessingError
 from qeeg_pipeline.preprocessing.filtering import filter_and_resample, fir_transition_bandwidths, notch_frequencies
 from qeeg_pipeline.data.synthetic import to_raw
 
@@ -76,5 +77,7 @@ def test_output_rate_equals_target(pre, fs_in: float, target: float) -> None:
 
 
 def test_bandpass_above_nyquist_is_rejected(pre) -> None:
-    with pytest.raises(ValueError, match="Nyquist"):
+    with pytest.raises(PreprocessingError, match="Nyquist"):
         filter_and_resample(tone_raw("test8", fs=80.0, dur=5.0), pre)
+    with pytest.raises(PreprocessingError, match="Nyquist of target_fs"):
+        filter_and_resample(tone_raw("test8", fs=500.0, dur=5.0), pre.model_copy(update={"target_fs": 80.0}))

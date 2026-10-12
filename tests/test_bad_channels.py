@@ -48,11 +48,13 @@ def test_injected_bad_channels_found_and_repaired(cfg, mname: str) -> None:
     bad._data[m.index(flat_ch)] = 0.0
     bad._data[m.index(noisy_ch)] += rng.normal(0, 10 * original.std(), bad.n_times)
     bad._data[m.index(uncorr_ch)] = rng.normal(0, original.std(), bad.n_times)   # same scale, unrelated content
+    snapshot = bad.get_data().copy()
     rep = detect_bad_channels(bad, cfg.preprocess.bad_channels, m)
+    assert np.array_equal(bad.get_data(), snapshot), "detect_bad_channels mutated its input"
     assert any(r.startswith("flat") for r in rep.bads.get(flat_ch, [])), rep.bads
     assert any(r.startswith(("noisy", "hf_noise")) for r in rep.bads.get(noisy_ch, [])), rep.bads
     assert any(r.startswith("uncorrelated") for r in rep.bads.get(uncorr_ch, [])), rep.bads
-    assert np.array_equal(bad.get_data(), bad.get_data()) and len(rep.bads) <= 3 + 1, rep.bads  # at most one false positive
+    assert len(rep.bads) <= 3 + 1, rep.bads  # at most one false positive
 
     lenient = cfg.preprocess.bad_channels.model_copy(update={"max_interpolate": 4})
     before = bad.get_data().copy()
@@ -80,7 +82,32 @@ def test_false_positive_rate_on_clean_subjects(cfg) -> None:
         rep = detect_bad_channels(raw, cfg.preprocess.bad_channels, m)
         flagged += len(rep.bads)
         total += m.n_channels
-    assert flagged / total <= 0.05, f"{flagged}/{total} clean channels flagged"
+    assert flagged / total <= 0.02, f"{flagged}/{total} clean channels flagged"
+
+
+def test_transient_burst_does_not_flag_a_channel(cfg) -> None:
+    """D-011: a few seconds of 20-45 Hz muscle on a healthy channel is an epoch problem, not a bad channel."""
+    from qeeg_pipeline.data.synthetic import band_noise
+    raw, m = clean_raw(cfg, "std19_1020", dur=40.0)
+    sfreq = raw.info["sfreq"]
+    rng = np.random.default_rng(3)
+    for ch in ("T3", "T4", "T5", "T6"):
+        for t0 in (5.0, 17.0, 29.0):                              # three 1.5 s bursts in 40 s
+            a, b = int(t0 * sfreq), int((t0 + 1.5) * sfreq)
+            raw._data[m.index(ch), a:b] += band_noise(rng, b - a, sfreq, 32.5, 25.0) * 40e-6   # 40 µV rms
+    rep = detect_bad_channels(raw, cfg.preprocess.bad_channels, m)
+    assert not {"T3", "T4", "T5", "T6"} & set(rep.bads), rep.bads
+    # ...but a channel that is noisy in MOST windows is still caught
+    raw._data[m.index("T3")] += rng.normal(0, 60e-6, raw.n_times)
+    rep2 = detect_bad_channels(raw, cfg.preprocess.bad_channels, m)
+    assert "T3" in rep2.bads
+
+
+def test_too_short_recording_is_a_clear_error(cfg) -> None:
+    raw, m = clean_raw(cfg, "test8", dur=3.0)
+    short = raw.copy().crop(0, 1.0)
+    with pytest.raises(PreprocessingError, match="shorter than bad_channels.metric_window_s"):
+        detect_bad_channels(short, cfg.preprocess.bad_channels, m)
 
 
 def test_too_many_bad_channels_rejects(cfg) -> None:

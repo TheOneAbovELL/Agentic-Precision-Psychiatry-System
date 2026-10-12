@@ -3,7 +3,7 @@ edge effects stay at the recording ends and not inside every epoch).
 
 Plain-language note: a band-pass keeps the frequencies we study (default 1-45 Hz) and removes slow
 drifts below 1 Hz and high-frequency noise above 45 Hz. A notch removes the narrow mains line
-(50 Hz in India, 60 Hz elsewhere) and its harmonics. Resampling to a fixed ``target_fs`` makes every
+(50 Hz in India and most of Europe/Asia, 60 Hz in the Americas and parts of Asia) and its harmonics. Resampling to a fixed ``target_fs`` makes every
 recording comparable regardless of the amplifier it came from; MNE low-passes before decimating so
 no aliasing is introduced.
 """
@@ -15,7 +15,7 @@ import mne
 import numpy as np
 
 from qeeg_pipeline.config.schema import PreprocessConfig
-from qeeg_pipeline.preprocessing.base import StepLog
+from qeeg_pipeline.preprocessing.base import PreprocessingError, StepLog
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +45,9 @@ def filter_and_resample(raw: mne.io.BaseRaw, cfg: PreprocessConfig) -> tuple[mne
     sfreq_in = float(out.info["sfreq"])
     lo, hi = float(cfg.bandpass_hz[0]), float(cfg.bandpass_hz[1])
     if hi >= sfreq_in / 2.0:
-        raise ValueError(f"bandpass high edge {hi} Hz is not below Nyquist ({sfreq_in / 2:g} Hz) for this recording")
+        raise PreprocessingError(f"bandpass high edge {hi} Hz is not below Nyquist ({sfreq_in / 2:g} Hz) for this recording")
+    if cfg.target_fs and hi >= float(cfg.target_fs) / 2.0:
+        raise PreprocessingError(f"bandpass high edge {hi} Hz is not below Nyquist of target_fs ({cfg.target_fs / 2:g} Hz)")
 
     notches = notch_frequencies(cfg.notch_hz, sfreq_in, cfg.notch_harmonics)
     if notches:

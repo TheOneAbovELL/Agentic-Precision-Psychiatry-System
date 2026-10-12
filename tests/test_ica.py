@@ -82,9 +82,16 @@ def test_rank_respects_interpolation_and_reference(cfg) -> None:
     assert dec.n_components <= m.n_channels - 2 and log.details["rank_estimate"] == dec.rank_estimate
 
 
-def test_no_frontal_channel_falls_back_loudly(cfg, caplog: pytest.LogCaptureFixture) -> None:
+def test_no_frontal_channel_disables_eog_rule_loudly(cfg, caplog: pytest.LogCaptureFixture) -> None:
     raw, m, _ = blinky_raw(cfg, "std19_1020", dur=20.0)
     sub = raw.copy().pick(["C3", "Cz", "C4", "P3", "Pz", "P4", "O1", "O2"])
+    no_icl = cfg.preprocess.ica.model_copy(update={"icalabel_reject_labels": None})
     with caplog.at_level("WARNING"):
-        _, log, dec = run_ica(sub, cfg.preprocess.ica, seed=1)
-    assert "EOG proxy" in caplog.text and dec.eog_proxy == ["C3"]
+        _, log, dec = run_ica(sub, no_icl, seed=1)
+    assert "DISABLED" in caplog.text and "no active removal criterion" in caplog.text
+    assert dec.eog_proxy == [] and dec.removed == []          # nothing removed on an arbitrary electrode
+    assert all(d.eog_corr == 0.0 for d in dec.decisions)
+    # an explicit proxy channel re-enables the rule
+    explicit = cfg.preprocess.ica.model_copy(update={"eog_proxy_channels": ["Pz"], "icalabel_reject_labels": None})
+    _, _, dec2 = run_ica(sub, explicit, seed=1)
+    assert dec2.eog_proxy == ["Pz"]

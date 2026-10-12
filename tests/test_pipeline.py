@@ -91,8 +91,51 @@ def test_rejections_are_recorded_not_hidden(cfg, cohorts, tmp_path: Path) -> Non
     meta = pd.read_csv(d / "metadata.csv")
     qc2 = preprocess_recording(d / meta["path"][0], cfg=short_cfg, montage=m, out_dir=tmp_path)
     assert qc2.status == "rejected" and qc2.reject_stage == "epoching" and "subject excluded" in qc2.reject_reason
-    assert qc2.epochs_total is None and qc2.ica_n_components is not None  # got through ICA, failed at epoching
+    assert qc2.epochs_total == 20 and qc2.epochs_kept is not None        # the evidence survives the rejection
+    assert qc2.ica_n_components is not None and qc2.steps[-1]["step"] == "epoching"
     (d / "broken.edf").unlink()
+
+
+def test_unexpected_exception_becomes_a_rejection(cfg, cohorts, tmp_path: Path, monkeypatch) -> None:
+    import qeeg_pipeline.preprocessing.pipeline as pl
+    d = cohorts["test8"]
+    meta = pd.read_csv(d / "metadata.csv")
+
+    def boom(*a, **k):
+        raise RuntimeError("simulated MNE failure")
+    monkeypatch.setattr(pl, "filter_and_resample", boom)
+    qc = preprocess_recording(d / meta["path"][0], cfg, load_montage("test8"), out_dir=tmp_path)
+    assert qc.status == "rejected" and qc.reject_stage == "preprocess" and "simulated MNE failure" in qc.reject_reason
+    assert (tmp_path / f"{qc.subject_id}_qc.json").exists()
+
+
+def test_synthetic_flag_and_stage_hash_travel_with_artifacts(cfg, cohorts, tmp_path: Path) -> None:
+    d = cohorts["test8"]
+    summary = preprocess_cohort(d / "subjects.csv", d, cfg, load_montage("test8"), tmp_path)
+    assert summary["synthetic"].all()
+    _, meta = load_processed(summary["output_path"][0])
+    assert meta["synthetic"] is True and meta["preprocess_config_hash"] == cfg.section_hash("data", "preprocess")
+    assert meta["preprocess_config_hash"] != cfg.hash
+    qc = json.loads(Path(summary["output_path"][0]).with_name(summary["subject_id"][0] + "_qc.json").read_text())
+    assert qc["synthetic"] is True
+    totals = json.loads((tmp_path / "qc_summary.json").read_text(encoding="utf-8"))
+    assert totals["synthetic"] is True
+    # an unrelated config change (API port) leaves the preprocessing hash alone
+    other = load_config(profile="synthetic_dev", overrides={"api.port": 9000})
+    assert other.section_hash("data", "preprocess") == cfg.section_hash("data", "preprocess") and other.hash != cfg.hash
+
+
+def test_duplicate_subject_ids_refused_and_limit_is_round_robin(cfg, cohorts, tmp_path: Path) -> None:
+    from qeeg_pipeline.preprocessing.base import PreprocessingError
+    d = cohorts["std19_1020"]
+    subj = pd.read_csv(d / "subjects.csv")
+    dup = pd.concat([subj, subj.iloc[[0]]])
+    dup.to_csv(tmp_path / "dup.csv", index=False)
+    with pytest.raises(PreprocessingError, match="repeated subject"):
+        preprocess_cohort(tmp_path / "dup.csv", d, cfg, load_montage("std19_1020"), tmp_path / "o")
+    # round-robin: limit=2 on two groups gives one of each, not two of the first
+    summary = preprocess_cohort(d / "subjects.csv", d, cfg, load_montage("std19_1020"), tmp_path / "rr", limit=2)
+    assert summary["group"].nunique() == 2
 
 
 @pytest.mark.parametrize("mname", MONTAGES)
@@ -106,12 +149,3 @@ def test_cohort_runner_summary_complete(cfg, cohorts, mname: str, tmp_path: Path
     assert totals["n_ok"] == 2 and totals["n_rejected"] == 0 and totals["montage"] == mname
     assert (tmp_path / "qc_summary.csv").exists() and len(list(tmp_path.glob("*.npz"))) == 2
 
-
-def test_no_hard_coded_channel_count_in_preprocessing() -> None:
-    import re
-    bad = []
-    for p in (REPO_ROOT / "src/qeeg_pipeline/preprocessing").glob("*.py"):
-        for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
-            if re.search(r"(?<![\w.])(19|32)(?![\w.])", line.split("#")[0]):
-                bad.append(f"{p.name}:{i}")
-    assert not bad, bad

@@ -41,7 +41,7 @@ def test_different_seed_different_draws() -> None:
 
 
 def test_seeded_dataloader_is_reproducible() -> None:
-    data = torch.arange(32).float().unsqueeze(1)
+    data = torch.arange(32).float().unsqueeze(1)  # not-a-channel-count
 
     def run() -> list[int]:
         set_seed(5)

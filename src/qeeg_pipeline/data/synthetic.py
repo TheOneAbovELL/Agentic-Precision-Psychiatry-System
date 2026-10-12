@@ -214,6 +214,7 @@ def to_raw(data_uv: np.ndarray, montage: Montage, fs: float, meas_date: str) -> 
     raw = mne.io.RawArray(data_uv.astype(np.float64) * 1e-6, info, verbose="ERROR")
     raw.set_montage(dig_montage(montage), verbose="ERROR")
     raw.set_meas_date(datetime.fromisoformat(meas_date).replace(tzinfo=timezone.utc))
+    raw.info["subject_info"] = {"his_id": "SYNTHETIC"}  # travels into the EDF/FIF header
     return raw
 
 
@@ -225,7 +226,7 @@ def write_recording(raw: mne.io.BaseRaw, path_stem: Path, fmt: str) -> Path:
             path = path_stem.with_suffix(".edf")
             raw.export(path, fmt="edf", overwrite=True, verbose="ERROR")
             return path
-        except (ImportError, RuntimeError) as exc:  # edfio missing -> fall back loudly
+        except ImportError as exc:  # edfio missing -> fall back loudly (other errors propagate)
             logger.warning("EDF export unavailable (%s); writing FIF instead", exc)
             fmt = "fif"
     if fmt == "fif":
@@ -263,8 +264,10 @@ def generate_cohort(cfg: SyntheticConfig, montage: Montage, out_dir: str | Path,
             logger.info("wrote %s (%s, %s)", path.name, arche.name, path.stat().st_size // 1024)
     meta = pd.DataFrame(rows)
     meta.to_csv(out / "metadata.csv", index=False)
+    formats_written = sorted({Path(p).suffix.lstrip(".") for p in meta["path"]})
     (out / "synthetic_config.json").write_text(
         json.dumps({"config_hash": config_hash(cfg), "fs_hz": fs, "duration_s": duration_s,
+                    "file_formats_written": formats_written,
                     "subjects_per_archetype": n_per, "montage": montage.name,
                     "channel_hash": montage.channel_hash, "config": cfg.model_dump(mode="json")},
                    indent=2), encoding="utf-8")

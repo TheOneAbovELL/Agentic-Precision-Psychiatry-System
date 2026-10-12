@@ -134,6 +134,9 @@ def load_montage(name_or_path: str | Path, montage_dir: Path | None = None) -> M
                            "position_names", "homologous_pairs", "regions"}
     if unknown:
         raise MontageError(f"{path.name}: unknown keys {sorted(unknown)}")
+    for required in ("name", "channels"):
+        if required not in spec:
+            raise MontageError(f"{path.name}: missing required key '{required}'")
     return Montage(
         name=spec["name"],
         channels=tuple(spec["channels"]),
@@ -212,7 +215,6 @@ def reduce_montage(source: Montage, target: Montage) -> list[str]:
 
     Example: 32 -> 19. Raises if ``target`` needs a channel that ``source`` lacks.
     """
-    mapping = map_channels(target.channels, source)
     absent = [c for c in target.channels if source.canonical(c) is None]
     if absent:
         raise ChannelMappingError(f"cannot reduce '{source.name}' to '{target.name}': missing {absent}")

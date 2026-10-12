@@ -41,7 +41,10 @@ class QCRecord:
     path: str
     montage: str
     channel_hash: str
-    config_hash: str
+    config_hash: str                        # full project config
+    preprocess_config_hash: str = ""        # data + preprocess sections only (what actually shaped this file)
+    synthetic: bool = False                 # True for generated data; carried into every artifact and report
+    session: str = ""
     status: str = "ok"                      # ok | rejected
     reject_stage: str | None = None
     reject_reason: str | None = None
@@ -73,7 +76,8 @@ class QCRecord:
     def summary_row(self) -> dict[str, Any]:
         """Flat row for the cohort QC table (no missing values for processed subjects)."""
         return {
-            "subject_id": self.subject_id, "status": self.status, "reject_stage": self.reject_stage or "",
+            "subject_id": self.subject_id, "session": self.session, "synthetic": self.synthetic,
+            "status": self.status, "reject_stage": self.reject_stage or "",
             "reject_reason": self.reject_reason or "", "sfreq_in": self.sfreq_in, "sfreq_out": self.sfreq_out,
             "duration_s": self.duration_s, "channel_reduction": self.channel_reduction,
             "n_interpolated": len(self.channels_interpolated),
@@ -93,15 +97,18 @@ def _mean_psd(raw: mne.io.BaseRaw) -> dict[str, list[float]]:
 
 
 def save_processed(path: Path, epochs_uv: np.ndarray, *, montage: Montage, sfreq: float, epoch_length_s: float,
-                   config_hash: str, subject_id: str, kept_indices: list[int], reference: str) -> Path:
+                   config_hash: str, subject_id: str, kept_indices: list[int], reference: str,
+                   preprocess_config_hash: str = "", synthetic: bool = False, bads: list[str] | None = None) -> Path:
     """int16 + scale (like EDF). Precision = max|x| / 32767, ~0.005 µV for a 150 µV signal."""
     scale = float(max(np.abs(epochs_uv).max(), 1e-6) / 32767.0)
     q = np.round(epochs_uv / scale).astype(np.int16)
     path.parent.mkdir(parents=True, exist_ok=True)
     np.savez(path, epochs_int16=q, scale_uv=np.float32(scale), channels=np.array(montage.channels),
              sfreq=np.float64(sfreq), epoch_length_s=np.float64(epoch_length_s), montage=montage.name,
-             channel_hash=montage.channel_hash, config_hash=config_hash, subject_id=subject_id,
+             channel_hash=montage.channel_hash, config_hash=config_hash,
+             preprocess_config_hash=preprocess_config_hash, subject_id=subject_id,
              kept_indices=np.array(kept_indices, dtype=np.int32), reference=reference,
+             synthetic=np.bool_(synthetic), bads=np.array(bads or [], dtype=str),
              format_version=np.int32(PROCESSED_FORMAT_VERSION))
     return path
 
@@ -113,21 +120,27 @@ def load_processed(path: str | Path) -> tuple[np.ndarray, dict[str, Any]]:
         meta = {"channels": [str(c) for c in z["channels"]], "sfreq": float(z["sfreq"]),
                 "epoch_length_s": float(z["epoch_length_s"]), "montage": str(z["montage"]),
                 "channel_hash": str(z["channel_hash"]), "config_hash": str(z["config_hash"]),
+                "preprocess_config_hash": str(z["preprocess_config_hash"]) if "preprocess_config_hash" in z else "",
                 "subject_id": str(z["subject_id"]), "kept_indices": z["kept_indices"].tolist(),
-                "reference": str(z["reference"]), "format_version": int(z["format_version"])}
+                "reference": str(z["reference"]), "format_version": int(z["format_version"]),
+                "synthetic": bool(z["synthetic"]) if "synthetic" in z else False,
+                "bads": [str(b) for b in z["bads"]] if "bads" in z else []}
     return epochs, meta
 
 
 def preprocess_recording(path: str | Path, cfg: ProjectConfig, montage: Montage, *, out_dir: str | Path,
-                         subject_id: str | None = None, seed: int | None = None, save: bool = True) -> QCRecord:
+                         subject_id: str | None = None, seed: int | None = None, save: bool = True,
+                         synthetic: bool = False, session: str = "") -> QCRecord:
     """Run every step; never raises for a bad recording (the QC record says why), only for bugs/config."""
     p = Path(path)
     sid = subject_id or p.stem.replace("_raw", "")
     pre = cfg.preprocess
     seed = pre.random_seed if seed is None else seed
     qc = QCRecord(subject_id=sid, path=str(p), montage=montage.name, channel_hash=montage.channel_hash,
-                  config_hash=cfg.hash)
+                  config_hash=cfg.hash, preprocess_config_hash=cfg.section_hash("data", "preprocess"),
+                  synthetic=synthetic, session=session)
     out = Path(out_dir)
+    stem = f"{sid}_{session}" if session else sid
 
     def fail(stage: str, reason: str) -> QCRecord:
         qc.status, qc.reject_stage, qc.reject_reason = "rejected", stage, reason
@@ -184,6 +197,12 @@ def preprocess_recording(path: str | Path, cfg: ProjectConfig, montage: Montage,
         try:
             epochs, log = make_epochs(raw, pre.epoch, pre.min_clean_epochs_per_subject)
         except PreprocessingError as exc:
+            step_log = getattr(exc, "step_log", None)
+            if step_log is not None:  # keep the evidence of what was counted and dropped
+                qc.steps.append(step_log.to_dict())
+                qc.epochs_total, qc.epochs_kept = step_log.details["n_total"], step_log.details["n_kept"]
+                qc.epochs_dropped = step_log.details["n_dropped"]
+                qc.epoch_drop_reasons = {str(k): v for k, v in step_log.details["dropped"].items()}
             return fail("epoching", str(exc))
         finally:
             qc.timing_s["epoching"] = round(time.perf_counter() - t0, 3)
@@ -194,9 +213,11 @@ def preprocess_recording(path: str | Path, cfg: ProjectConfig, montage: Montage,
 
         if save:
             arr = epochs_to_array_uv(epochs)
-            out_path = save_processed(out / f"{sid}.npz", arr, montage=montage, sfreq=float(raw.info["sfreq"]),
+            out_path = save_processed(out / f"{stem}.npz", arr, montage=montage, sfreq=float(raw.info["sfreq"]),
                                       epoch_length_s=pre.epoch.length_s, config_hash=cfg.hash, subject_id=sid,
-                                      kept_indices=log.details["kept_indices"], reference=qc.reference or "")
+                                      kept_indices=log.details["kept_indices"], reference=qc.reference or "",
+                                      preprocess_config_hash=qc.preprocess_config_hash, synthetic=synthetic,
+                                      bads=list(raw.info["bads"]))
             qc.output_path = str(out_path)
             _write_qc(out, qc)
         logger.info("%s ok: %d/%d epochs kept, %d interpolated, %d ICA comps removed, %.1f s", sid,
@@ -207,11 +228,15 @@ def preprocess_recording(path: str | Path, cfg: ProjectConfig, montage: Montage,
         return fail("load", str(exc))
     except PreprocessingError as exc:
         return fail("preprocess", str(exc))
+    except Exception as exc:  # noqa: BLE001 - one odd recording must not abort the cohort; log the traceback
+        logger.exception("unexpected error while preprocessing %s", sid)
+        return fail("preprocess", f"unexpected {type(exc).__name__}: {exc}")
 
 
 def _write_qc(out: Path, qc: QCRecord) -> Path:
     out.mkdir(parents=True, exist_ok=True)
-    path = out / f"{qc.subject_id}_qc.json"
+    stem = f"{qc.subject_id}_{qc.session}" if qc.session else qc.subject_id
+    path = out / f"{stem}_qc.json"
     path.write_text(json.dumps(qc.to_dict(), indent=1, default=str), encoding="utf-8")
     return path
 
@@ -220,15 +245,28 @@ def _write_qc(out: Path, qc: QCRecord) -> Path:
 def preprocess_cohort(subjects_csv: str | Path, raw_dir: str | Path, cfg: ProjectConfig, montage: Montage,
                       out_dir: str | Path, *, limit: int | None = None) -> pd.DataFrame:
     """Preprocess every valid subject in ``subjects.csv``; write ``qc_summary.csv`` and ``qc_summary.json``."""
-    subjects = pd.read_csv(subjects_csv)
+    subjects = pd.read_csv(subjects_csv, keep_default_na=False)
     subjects = subjects[subjects["status"] == "valid"] if "status" in subjects else subjects
+    key = subjects["subject_id"].astype(str) + ("/" + subjects["session"].astype(str) if "session" in subjects else "")
+    if key.duplicated().any():
+        dups = sorted(set(key[key.duplicated()]))
+        raise PreprocessingError(f"subjects.csv has repeated subject(/session) ids {dups}: outputs would overwrite "
+                                 "each other and subject-level splits would leak")
     if limit:
-        subjects = subjects.head(limit)
+        # round-robin across groups so a small dev run still contains every class
+        if "group" in subjects:
+            subjects = subjects.assign(_rank=subjects.groupby("group").cumcount()).sort_values(["_rank", "group"])
+            subjects = subjects.head(limit).drop(columns="_rank")
+        else:
+            subjects = subjects.head(limit)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     rows, t_start = [], time.perf_counter()
     for _, r in subjects.iterrows():
-        qc = preprocess_recording(Path(raw_dir) / r["path"], cfg, montage, out_dir=out, subject_id=str(r["subject_id"]))
+        synthetic = str(r.get("synthetic", "")).lower() in ("true", "1")
+        session = str(r.get("session", "") or "")
+        qc = preprocess_recording(Path(raw_dir) / r["path"], cfg, montage, out_dir=out, subject_id=str(r["subject_id"]),
+                                  synthetic=synthetic, session=session)
         row = qc.summary_row()
         row["group"] = r.get("group", "")
         rows.append(row)
@@ -246,6 +284,8 @@ def preprocess_cohort(subjects_csv: str | Path, raw_dir: str | Path, cfg: Projec
         "iclabel_available": bool(ok["ica_iclabel_available"].all()) if len(ok) else None,
         "total_time_s": round(time.perf_counter() - t_start, 1), "montage": montage.name,
         "channel_hash": montage.channel_hash, "config_hash": cfg.hash,
+        "preprocess_config_hash": cfg.section_hash("data", "preprocess"),
+        "synthetic": bool(summary["synthetic"].all()) if len(summary) else None,
     }
     (out / "qc_summary.json").write_text(json.dumps(totals, indent=2), encoding="utf-8")
     logger.info("cohort preprocessing: %d ok, %d rejected, %.1f s total", totals["n_ok"], totals["n_rejected"],

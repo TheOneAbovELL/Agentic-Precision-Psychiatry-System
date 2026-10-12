@@ -79,7 +79,10 @@ def detect_bad_channels(raw: mne.io.BaseRaw, cfg: BadChannelsConfig, montage: Mo
     # Per-channel statistics are MEDIANS over short windows, so a transient burst (a few seconds of
     # muscle) cannot make a channel look persistently noisy; a genuinely bad electrode is bad in most windows.
     win = max(int(round(cfg.metric_window_s * sfreq)), 1)
-    n_win = max(x.shape[1] // win, 1)
+    if x.shape[1] < win:
+        raise PreprocessingError(f"recording ({x.shape[1] / sfreq:.2f} s) shorter than "
+                                 f"bad_channels.metric_window_s={cfg.metric_window_s}")
+    n_win = x.shape[1] // win
     xw = x[:, : n_win * win].reshape(len(names), n_win, win)
     std_w = xw.std(axis=2)                                    # (channels, windows)
     std = np.median(std_w, axis=1)

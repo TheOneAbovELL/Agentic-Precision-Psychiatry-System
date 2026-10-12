@@ -211,3 +211,54 @@ def test_build_subjects_table_separates_valid_and_rejected(syn, cfg, tmp_path: P
     assert "could not be read" in reasons["garbage.edf"]
     assert set(subjects["path"]).isdisjoint(set(rejected["path"]))   # a rejected file never reaches the table
     assert (tmp_path / "subjects.csv").exists() and (tmp_path / "rejected.csv").exists()
+
+
+def test_second_file_for_one_subject_is_refused_unless_session_given(syn, cfg, tmp_path: Path) -> None:
+    m = load_montage("test8")
+    cohort = tmp_path / "c"
+    cohort.mkdir()
+    pa = write_recording(make_raw(syn, "test8", seed=1), cohort / "a", "edf")
+    pb = write_recording(make_raw(syn, "test8", seed=2), cohort / "b", "edf")
+    pd.DataFrame([{"subject_id": "sub-X", "path": pa.name}, {"subject_id": "sub-X", "path": pb.name}]
+                 ).to_csv(cohort / "metadata.csv", index=False)
+    subjects, rejected = build_subjects_table(cohort, m, cfg)
+    assert list(subjects["subject_id"]) == ["sub-X"] and len(rejected) == 1
+    assert "second recording for subject 'sub-X'" in rejected["reason"][0] and "session" in rejected["reason"][0]
+    pd.DataFrame([{"subject_id": "sub-X", "session": "ses-1", "path": pa.name},
+                  {"subject_id": "sub-X", "session": "ses-2", "path": pb.name}]).to_csv(cohort / "metadata.csv", index=False)
+    subjects, rejected = build_subjects_table(cohort, m, cfg)
+    assert len(subjects) == 2 and list(subjects["session"]) == ["ses-1", "ses-2"] and len(rejected) == 0
+
+
+def test_blank_subject_id_falls_back_to_filename_not_nan(syn, cfg, tmp_path: Path, caplog) -> None:
+    m = load_montage("test8")
+    cohort = tmp_path / "c"
+    cohort.mkdir()
+    pa = write_recording(make_raw(syn, "test8", seed=1), cohort / "alpha", "edf")
+    pb = write_recording(make_raw(syn, "test8", seed=2), cohort / "beta", "edf")
+    pd.DataFrame([{"subject_id": None, "path": pa.name}, {"subject_id": None, "path": pb.name}]
+                 ).to_csv(cohort / "metadata.csv", index=False)
+    subjects, rejected = build_subjects_table(cohort, m, cfg)
+    assert sorted(subjects["subject_id"]) == ["alpha", "beta"] and len(rejected) == 0
+
+
+def test_synthetic_column_propagates(syn, cfg, tmp_path: Path) -> None:
+    from qeeg_pipeline.data.synthetic import generate_cohort
+    m = load_montage("test8")
+    generate_cohort(syn, m, tmp_path, duration_s=35.0, subjects_per_archetype=1)
+    subjects, _ = build_subjects_table(tmp_path, m, cfg)
+    assert subjects["synthetic"].all() and len(subjects) == len(syn.archetypes)
+    raw, _ = load_recording(tmp_path / subjects["path"][0])
+    assert raw.info["subject_info"]["his_id"] == "SYNTHETIC"
+
+
+def test_csv_in_volts_and_sidecar_mismatch(syn, tmp_path: Path) -> None:
+    m = load_montage("test8")
+    raw = make_raw(syn, "test8", duration=3.0)
+    pd.DataFrame(raw.get_data().T, columns=m.channels).to_csv(tmp_path / "v.csv", index=False)   # volts
+    (tmp_path / "v.json").write_text(json.dumps({"sfreq": syn.fs_hz, "units": "V"}), encoding="utf-8")
+    loaded, _ = load_recording(tmp_path / "v.csv")
+    assert np.allclose(loaded.get_data(), raw.get_data(), atol=1e-12)
+    (tmp_path / "v.json").write_text(json.dumps({"sfreq": syn.fs_hz, "units": "V", "ch_names": ["A", "B"]}), encoding="utf-8")
+    with pytest.raises(LoadError, match="sidecar lists 2 channels but CSV has 8"):
+        load_recording(tmp_path / "v.csv")

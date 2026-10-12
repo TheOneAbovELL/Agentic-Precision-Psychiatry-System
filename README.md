@@ -1,9 +1,10 @@
 # Agentic Precision-Psychiatry Recommendation System on Multi-Branch qEEG Subtyping
 
-Minor project (3rd-year engineering). An n8n-orchestrated research pipeline:
+Minor project (3rd-year engineering). An n8n-orchestrated research pipeline. The channel count is
+NOT hard-coded: it comes from a montage file (19- and 32-channel layouts ship; see docs/montage_upgrade.md).
 
 ```
-19-channel EEG file -> validate -> preprocess -> qEEG features -> CNN+GCN+Transformer subtype
+N-channel EEG file  -> validate -> preprocess -> qEEG features -> CNN+GCN+Transformer subtype
                     -> knowledge-base lookup + LLM rationale -> clinician report (HTML/PDF)
 ```
 
@@ -13,8 +14,10 @@ Minor project (3rd-year engineering). An n8n-orchestrated research pipeline:
 
 ## Status
 
-Phase 0 (setup). Open decisions are listed in [docs/decisions.md](docs/decisions.md).
-Nothing past Phase 0 runs yet.
+Synthetic build sprint in progress: see [docs/progress/STATUS_DASHBOARD.md](docs/progress/STATUS_DASHBOARD.md).
+Blocks A–C (foundation, synthetic data layer, preprocessing) are done; models and the agent follow.
+Open decisions are listed in [docs/decisions.md](docs/decisions.md) and
+[docs/progress/OPEN_QUESTIONS.md](docs/progress/OPEN_QUESTIONS.md).
 
 ## Setup (Windows, CPU-only)
 

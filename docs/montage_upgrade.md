@@ -34,14 +34,16 @@ real caps differ), `test8` (TEST, used only to prove nothing assumes 19 or 32).
 
 ## Reducing 32 to 19 channels
 
-`reduce_montage(source, target)` returns the channel names to keep, in target order. The loader
-does this only when `data.validation.allow_channel_reduction: true`, and logs that it did.
+`reduce_montage(source, target)` returns the channel names to keep, in target order (a utility for
+scripts and tests). The loader itself reduces by name inside `map_channels`/`align_to_montage`: extra
+EEG channels are dropped only when `data.validation.allow_channel_reduction: true`, and the QC record
+marks `channel_reduction: true`.
 A recording that lacks a required channel is rejected with the exact missing names, unless
 `max_missing_channels` allows interpolation of that many.
 
-## What invalidates a checkpoint
+## What invalidates a checkpoint (planned for the training engine, WU-22)
 
-Each checkpoint stores `montage_name`, the ordered channel list, `channel_hash`, `sampling_rate`,
+Each checkpoint will store `montage_name`, the ordered channel list, `channel_hash`, `sampling_rate`,
 `epoch_length_s`, `feature_set_version` and `config_hash`. Loading with a different channel hash
 raises a clear error; it never silently runs on mismatched channels. Changing any of: channel list
 or order, target sampling rate, epoch length, or feature set means **retrain**.

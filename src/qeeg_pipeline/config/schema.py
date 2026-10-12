@@ -181,7 +181,7 @@ class FusionConfig(_Base):
 
 
 class ModelConfig(_Base):
-    n_classes: int = Field(6, ge=2)
+    n_classes: int = Field(ge=2)                        # from configs/model.yaml; no default in code
     branches: dict[str, BranchConfig]
     fusion: FusionConfig = FusionConfig()
     subject_aggregation: str = "mean_probability"
@@ -314,6 +314,12 @@ class ProjectConfig(_Base):
     @property
     def hash(self) -> str:
         return config_hash(self)
+
+    def section_hash(self, *sections: str) -> str:
+        """Hash of selected stages only (e.g. data+preprocess), so an API port change does not
+        invalidate processed data."""
+        return config_hash({s: getattr(self, s).model_dump(mode="json")
+                            for s in sections if getattr(self, s) is not None})
 
     def resolve(self, relative: str | Path) -> Path:
         """Absolute path of a repo-relative config path."""

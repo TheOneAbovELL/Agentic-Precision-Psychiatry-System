@@ -1,6 +1,9 @@
 # Configuration
 
-All parameters live in YAML under `configs/`; code holds no paths or magic numbers.
+All parameters live in YAML under `configs/`. Pydantic models give engineering defaults for a few
+fields (e.g. band-pass 1–45 Hz, 2 s epochs) so a missing key is never a crash, but every base YAML
+sets them explicitly and the shipped files are the source of truth; `n_classes` and `data.montage`
+have no code default at all.
 
 ```
 configs/

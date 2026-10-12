@@ -50,7 +50,9 @@ rest is broken rather than interesting. Interpolation replaces it by a smooth es
 neighbours — fine for a few channels, misleading for many, hence the cap.
 
 Tests: an injected flat, a ×10-noisy and an unrelated-noise channel are each found with the right
-reason and, after interpolation, correlate r > 0.5 with the true clean signal; on five clean
+reason and, after interpolation, correlate with the true clean signal at least 0.6× as well as their
+neighbours do (on synthetic data that is r ≈ 0.2–0.3, because only ~30 % of each channel is shared;
+on a smooth spatial field the same code recovers a channel with r > 0.95); on five clean
 synthetic subjects at most 5 % of channels are flagged; four flat channels trigger rejection.
 
 ## 3. Reference (`epoching.py`, WU-10) — applied **before** ICA (D-010)

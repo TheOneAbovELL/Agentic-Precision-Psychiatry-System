@@ -11,7 +11,6 @@ epochs is excluded rather than quietly contributing noise.
 from __future__ import annotations
 
 import logging
-import math
 from typing import Any
 
 import mne
@@ -79,8 +78,10 @@ def make_epochs(raw: mne.io.BaseRaw, cfg: EpochConfig, min_clean_epochs: int | N
                 n_total - n_kept, cfg.reject_peak_to_peak_uv, cfg.flat_uv)
     if min_clean_epochs is not None and n_kept < min_clean_epochs:
         details["excluded_subject"] = True
-        raise PreprocessingError(f"only {n_kept} clean epochs (< min_clean_epochs_per_subject={min_clean_epochs}); "
+        err = PreprocessingError(f"only {n_kept} clean epochs (< min_clean_epochs_per_subject={min_clean_epochs}); "
                                  f"subject excluded")
+        err.step_log = log  # type: ignore[attr-defined]  # the evidence travels with the rejection
+        raise err
     return epochs, log
 
 
@@ -88,6 +89,3 @@ def epochs_to_array_uv(epochs: mne.Epochs) -> np.ndarray:
     """(n_epochs, n_channels, n_times) float32 in microvolts."""
     return (epochs.get_data(copy=True) * 1e6).astype(np.float32)
 
-
-def seconds_to_samples(seconds: float, sfreq: float) -> int:
-    return int(math.floor(seconds * sfreq + 1e-9))

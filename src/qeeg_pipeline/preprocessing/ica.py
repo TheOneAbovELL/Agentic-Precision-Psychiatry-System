@@ -76,13 +76,14 @@ def estimate_rank(raw: mne.io.BaseRaw, n_interpolated: int, average_reference: b
 
 
 def eog_proxy_names(raw: mne.io.BaseRaw, cfg: IcaConfig) -> list[str]:
+    """Channels averaged into the EOG proxy; EMPTY (rule disabled, logged) if none exist."""
     if cfg.eog_proxy_channels:
         names = [c for c in cfg.eog_proxy_channels if c in raw.ch_names]
     else:
         names = [c for c in raw.ch_names if c.upper().startswith("FP")]
-    if not names:  # no frontal channel at all: fall back to the first channel, logged
-        names = [raw.ch_names[0]]
-        logger.warning("no Fp channel for an EOG proxy; using %s", names)
+    if not names:
+        logger.warning("no Fp/EOG proxy channel in this montage: the EOG-correlation rule is DISABLED "
+                       "(set ica.eog_proxy_channels to use another channel)")
     return names
 
 
@@ -130,10 +131,16 @@ def run_ica(raw: mne.io.BaseRaw, cfg: IcaConfig, *, seed: int, n_interpolated: i
 
     # evidence 1: correlation with the frontal EOG proxy
     proxy_names = eog_proxy_names(raw_fit, cfg)
-    proxy = raw_fit.get_data(picks=proxy_names).mean(axis=0)
     sources = ica.get_sources(raw_fit).get_data()
-    eog_corr = np.array([abs(np.corrcoef(s, proxy)[0, 1]) for s in sources])
-    eog_corr = np.nan_to_num(eog_corr)
+    if proxy_names:
+        proxy = raw_fit.get_data(picks=proxy_names).mean(axis=0)
+        eog_corr = np.nan_to_num(np.array([abs(np.corrcoef(s, proxy)[0, 1]) for s in sources]))
+    else:
+        eog_corr = np.zeros(n_fitted)
+    eog_rule_active = bool(proxy_names) and cfg.eog_corr_threshold is not None
+    if not eog_rule_active and not cfg.icalabel_reject_labels:
+        logger.warning("ICA has no active removal criterion (EOG rule inactive, no ICLabel labels): "
+                       "components are fitted but nothing can be removed")
 
     # evidence 2: ICLabel (optional)
     labels: list[str | None] = [None] * n_fitted
@@ -149,7 +156,8 @@ def run_ica(raw: mne.io.BaseRaw, cfg: IcaConfig, *, seed: int, n_interpolated: i
     for i in range(n_fitted):
         try:
             per_comp.append(float(ica.get_explained_variance_ratio(raw_fit, components=[i], ch_type="eeg")["eeg"]))
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("explained variance for component %d unavailable (%s)", i, exc)
             per_comp.append(float("nan"))
 
     # the rule
@@ -157,7 +165,7 @@ def run_ica(raw: mne.io.BaseRaw, cfg: IcaConfig, *, seed: int, n_interpolated: i
     for i in range(n_fitted):
         flags: list[str] = []
         score = 0.0
-        if cfg.eog_corr_threshold is not None and eog_corr[i] >= cfg.eog_corr_threshold:
+        if eog_rule_active and eog_corr[i] >= cfg.eog_corr_threshold:
             flags.append(f"eog_corr={eog_corr[i]:.2f}>={cfg.eog_corr_threshold}")
             score = max(score, eog_corr[i])
         if (icl is not None and labels[i] in (cfg.icalabel_reject_labels or [])
