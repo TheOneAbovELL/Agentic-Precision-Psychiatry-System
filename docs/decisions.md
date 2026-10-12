@@ -147,3 +147,13 @@ No real or sample dataset is downloaded in this session. Six placeholder archety
 (`archetype_0..5`) with artificial spectral/connectivity differences test the plumbing; nothing
 measured on them is a research result. The real dataset, montage, labels and subtype source
 remain open (D-001..D-004).
+
+## D-009 — Synthetic background gets a common spatial component — **ASSUMED** (agent)
+*2026-10-12, during WU-08*
+
+Calibrating the bad-channel detector showed clean synthetic channels correlated only r≈0.13 with
+their neighbours, far below real EEG (0.5–0.9), because the 1/f background was independent per
+channel. `common_fraction` (now 0.3) applies to the background as well as the bands, giving
+neighbour correlations in a realistic range so the `uncorrelated` detector has a margin. The three
+cohorts were regenerated (new synthetic config hash); nothing downstream had used them yet.
+Also added `noisy_min_ratio`/`hf_min_ratio` guards to the noisy detector (see docs/preprocessing.md).

@@ -133,9 +133,11 @@ def generate_subject(cfg: SyntheticConfig, montage: Montage, arche: ArchetypeCon
     subject_gain = float(np.exp(rng.normal(0.0, cfg.subject_variability)))
     data = np.zeros((n_ch, n_t), dtype=np.float64)
 
-    # 1) background
+    # 1) background: a common 1/f part seen by every channel (volume conduction) plus an independent part
+    common_bg = pink_noise(rng, n_t, fs, cfg.background_exponent, cfg.background_amp_uv) * np.sqrt(cfg.common_fraction)
     for i in range(n_ch):
-        data[i] += pink_noise(rng, n_t, fs, cfg.background_exponent, cfg.background_amp_uv)
+        data[i] += common_bg + pink_noise(rng, n_t, fs, cfg.background_exponent,
+                                          cfg.background_amp_uv) * np.sqrt(1.0 - cfg.common_fraction)
 
     # 2) band oscillations: common part (all channels) + independent part, scaled per channel
     for band, center in cfg.band_centers_hz.items():
