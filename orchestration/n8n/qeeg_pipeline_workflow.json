@@ -1,0 +1,121 @@
+{
+  "name": "qEEG pipeline - file to clinician report",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "={{ $env.QEEG_WATCHED_FOLDER || 'data/watched' }}",
+        "events": ["add"],
+        "options": {"awaitWriteFinish": true, "ignoreInitial": true}
+      },
+      "id": "n1", "name": "Watch folder", "type": "n8n-nodes-base.localFileTrigger", "typeVersion": 1, "position": [0, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {"assignments": [
+          {"id": "a1", "name": "path", "value": "={{ $json.path }}", "type": "string"},
+          {"id": "a2", "name": "subject_id", "value": "={{ $json.path.split(/[\\\\/]/).pop().replace(/\\.[^.]+$/, '') }}", "type": "string"},
+          {"id": "a3", "name": "base_url", "value": "={{ $env.QEEG_API_URL || 'http://127.0.0.1:8000' }}", "type": "string"}
+        ]},
+        "options": {}
+      },
+      "id": "n2", "name": "Set request", "type": "n8n-nodes-base.set", "typeVersion": 3.4, "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST", "url": "={{ $json.base_url }}/validate", "sendBody": true, "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({path: $json.path, subject_id: $json.subject_id}) }}", "options": {}
+      },
+      "id": "n3", "name": "Validate", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [440, 300],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {"options": {"caseSensitive": true, "leftValue": "", "typeValidation": "strict"},
+                       "conditions": [{"id": "c1", "leftValue": "={{ $json.ok }}", "rightValue": true, "operator": {"type": "boolean", "operation": "true"}}],
+                       "combinator": "and"},
+        "options": {}
+      },
+      "id": "n4", "name": "Valid?", "type": "n8n-nodes-base.if", "typeVersion": 2, "position": [660, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST", "url": "={{ $('Set request').item.json.base_url }}/preprocess", "sendBody": true, "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({path: $('Set request').item.json.path, subject_id: $('Set request').item.json.subject_id}) }}", "options": {}
+      },
+      "id": "n5", "name": "Preprocess", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [880, 200],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST", "url": "={{ $('Set request').item.json.base_url }}/features", "sendBody": true, "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({processed_path: $json.processed_path}) }}", "options": {}
+      },
+      "id": "n6", "name": "Features", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [1100, 200],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST", "url": "={{ $('Set request').item.json.base_url }}/predict", "sendBody": true, "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({path: $('Set request').item.json.path, subject_id: $('Set request').item.json.subject_id}) }}", "options": {}
+      },
+      "id": "n7", "name": "Predict", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [1320, 200],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST", "url": "={{ $('Set request').item.json.base_url }}/recommend", "sendBody": true, "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({prediction: $json.prediction}) }}", "options": {}
+      },
+      "id": "n8", "name": "Recommend", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [1540, 200],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST", "url": "={{ $('Set request').item.json.base_url }}/report", "sendBody": true, "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({prediction: $('Predict').item.json.prediction, recommendation: $json.recommendation, output_name: $('Set request').item.json.subject_id}) }}", "options": {}
+      },
+      "id": "n9", "name": "Report", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [1760, 200],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {"fileSelector": "={{ $json.html_path }}", "options": {}},
+      "id": "n10", "name": "Read report", "type": "n8n-nodes-base.readWriteFile", "typeVersion": 1, "position": [1980, 200]
+    },
+    {
+      "parameters": {"operation": "write", "fileName": "={{ ($env.QEEG_REPORTS_FOLDER || 'reports/n8n') + '/' + $('Set request').item.json.subject_id + '_report.html' }}", "options": {}},
+      "id": "n11", "name": "Save report", "type": "n8n-nodes-base.readWriteFile", "typeVersion": 1, "position": [2200, 200]
+    },
+    {
+      "parameters": {
+        "jsCode": "const stage = $prevNode.name;\nconst file = $('Set request').first().json.path;\nconst err = $input.first().json;\nconst detail = err.error?.message || err.error || err.reasons || err.detail || JSON.stringify(err);\nreturn [{ json: { stage, file, detail, at: new Date().toISOString() } }];"
+      },
+      "id": "n12", "name": "Record error", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [1100, 520]
+    },
+    {
+      "parameters": {"operation": "toJson", "options": {}},
+      "id": "n13", "name": "Error to file", "type": "n8n-nodes-base.convertToFile", "typeVersion": 1.1, "position": [1320, 520]
+    },
+    {
+      "parameters": {"operation": "write", "fileName": "={{ ($env.QEEG_ERRORS_FOLDER || 'errors') + '/' + $('Set request').item.json.subject_id + '_' + $json.stage + '.json' }}", "options": {}},
+      "id": "n14", "name": "Save error", "type": "n8n-nodes-base.readWriteFile", "typeVersion": 1, "position": [1540, 520]
+    }
+  ],
+  "connections": {
+    "Watch folder": {"main": [[{"node": "Set request", "type": "main", "index": 0}]]},
+    "Set request": {"main": [[{"node": "Validate", "type": "main", "index": 0}]]},
+    "Validate": {"main": [[{"node": "Valid?", "type": "main", "index": 0}], [{"node": "Record error", "type": "main", "index": 0}]]},
+    "Valid?": {"main": [[{"node": "Preprocess", "type": "main", "index": 0}], [{"node": "Record error", "type": "main", "index": 0}]]},
+    "Preprocess": {"main": [[{"node": "Features", "type": "main", "index": 0}], [{"node": "Record error", "type": "main", "index": 0}]]},
+    "Features": {"main": [[{"node": "Predict", "type": "main", "index": 0}], [{"node": "Record error", "type": "main", "index": 0}]]},
+    "Predict": {"main": [[{"node": "Recommend", "type": "main", "index": 0}], [{"node": "Record error", "type": "main", "index": 0}]]},
+    "Recommend": {"main": [[{"node": "Report", "type": "main", "index": 0}], [{"node": "Record error", "type": "main", "index": 0}]]},
+    "Report": {"main": [[{"node": "Read report", "type": "main", "index": 0}], [{"node": "Record error", "type": "main", "index": 0}]]},
+    "Read report": {"main": [[{"node": "Save report", "type": "main", "index": 0}]]},
+    "Record error": {"main": [[{"node": "Error to file", "type": "main", "index": 0}]]},
+    "Error to file": {"main": [[{"node": "Save error", "type": "main", "index": 0}]]}
+  },
+  "settings": {"executionOrder": "v1"},
+  "meta": {"description": "n8n orchestrates only: every stage is an HTTP call to the FastAPI service; no ML logic lives here. Error branch records {stage, file, detail} to errors/. Version-controlled in orchestration/n8n/."},
+  "versionId": "1",
+  "pinData": {}
+}
