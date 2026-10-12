@@ -1,0 +1,6 @@
+# Optional packages. The pipeline runs without them (pure-PyTorch GCN, correlation-based ICA labelling).
+# They are installed in the development venv; see docs/progress/ASSUMPTIONS.md.
+--extra-index-url https://download.pytorch.org/whl/cpu
+mne-icalabel==0.10.0
+torch_geometric==2.8.0.post1
+onnxruntime

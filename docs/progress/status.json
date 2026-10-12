@@ -1,0 +1,330 @@
+{
+  "project": "qeeg-pipeline (minor project, synthetic build sprint)",
+  "session_started": "2026-10-12",
+  "updated_at": "2026-10-12T04:13:56+00:00",
+  "current_block": "A",
+  "tests": {
+    "passed": 24,
+    "total": 24,
+    "coverage_pct": null,
+    "last_run": "2026-10-12T04:13+00:00"
+  },
+  "disk_mb": {
+    "data": 0.0,
+    "experiments": 0.0,
+    "models/checkpoints": 0.0,
+    "reports": 0.0,
+    "tests/fixtures": 0.0,
+    "total": 0.0
+  },
+  "gates": [
+    {
+      "id": "A",
+      "title": "Foundation",
+      "result": "pending",
+      "at": null,
+      "evidence": null
+    },
+    {
+      "id": "B",
+      "title": "Data layer and synthetic cohort",
+      "result": "pending",
+      "at": null,
+      "evidence": null
+    },
+    {
+      "id": "C",
+      "title": "Preprocessing",
+      "result": "pending",
+      "at": null,
+      "evidence": null
+    },
+    {
+      "id": "D",
+      "title": "Feature extraction",
+      "result": "pending",
+      "at": null,
+      "evidence": null
+    },
+    {
+      "id": "E",
+      "title": "Labels, models, training, evaluation",
+      "result": "pending",
+      "at": null,
+      "evidence": null
+    },
+    {
+      "id": "F",
+      "title": "Agent, serving, orchestration",
+      "result": "pending",
+      "at": null,
+      "evidence": null
+    }
+  ],
+  "work_units": [
+    {
+      "id": "WU-01",
+      "block": "A",
+      "title": "Skeleton, environment, progress system",
+      "status": "done",
+      "note": "pip install -e . OK; 24 tests pass; dashboard renders",
+      "updated_at": "2026-10-12T04:13+00:00"
+    },
+    {
+      "id": "WU-02",
+      "block": "A",
+      "title": "Config system (Pydantic + YAML, inheritance, hash)",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-03",
+      "block": "A",
+      "title": "Core utilities (seeding, logging, run IDs, tracker, disk guard)",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-04",
+      "block": "A",
+      "title": "Montage module and channel mapping",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-05",
+      "block": "B",
+      "title": "Synthetic EEG generator",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-06",
+      "block": "B",
+      "title": "Loader and validator",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-07",
+      "block": "C",
+      "title": "Filtering and resampling",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-08",
+      "block": "C",
+      "title": "Bad-channel detection and interpolation",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-09",
+      "block": "C",
+      "title": "ICA with logged decision rule",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-10",
+      "block": "C",
+      "title": "Re-reference, epoching and rejection",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-11",
+      "block": "C",
+      "title": "Preprocessing orchestrator and QC report",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-12",
+      "block": "D",
+      "title": "Spectral features",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-13",
+      "block": "D",
+      "title": "Connectivity",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-14",
+      "block": "D",
+      "title": "Nonlinear features",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-15",
+      "block": "D",
+      "title": "Feature assembly and graph tensors",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-16",
+      "block": "E",
+      "title": "Labels and subject-level splits",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-17",
+      "block": "E",
+      "title": "Classical baselines",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-18",
+      "block": "E",
+      "title": "1D-CNN branch",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-19",
+      "block": "E",
+      "title": "GCN branch",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-20",
+      "block": "E",
+      "title": "Transformer branch",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-21",
+      "block": "E",
+      "title": "Fusion model",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-22",
+      "block": "E",
+      "title": "Training engine",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-23",
+      "block": "E",
+      "title": "Evaluation",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-24",
+      "block": "E",
+      "title": "Experiment runner and ablations",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-25",
+      "block": "F",
+      "title": "Subtype profile schema and placeholder knowledge base",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-26",
+      "block": "F",
+      "title": "Biomarker comparison",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-27",
+      "block": "F",
+      "title": "Recommendation Agent",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-28",
+      "block": "F",
+      "title": "Clinician report",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-29",
+      "block": "F",
+      "title": "Inference service layer",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-30",
+      "block": "F",
+      "title": "FastAPI service",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-31",
+      "block": "F",
+      "title": "n8n orchestration",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-32",
+      "block": "F",
+      "title": "End-to-end test and benchmark harness",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    },
+    {
+      "id": "WU-33",
+      "block": "F",
+      "title": "Documentation and handover",
+      "status": "not_started",
+      "note": "",
+      "updated_at": null
+    }
+  ]
+}

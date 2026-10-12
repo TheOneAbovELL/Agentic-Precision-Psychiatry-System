@@ -1,0 +1,14 @@
+# Assumptions
+
+Every assumption the agent made without owner confirmation. `ASSUMED` until the owner confirms,
+then `CONFIRMED` (or superseded, with a pointer to the decision).
+
+| ID | Assumption | Why | How to change it | Status |
+|---|---|---|---|---|
+| A-001 | Python 3.13.3 is used instead of the requested 3.11 | Only 3.13 is installed; MNE 1.13, PyTorch 2.14 CPU, PyG 2.8 and antropy all install and import on it | Install 3.11, recreate the venv at `%USERPROFILE%\.venvs\eeg-minor`, `pip install -r requirements.txt -r requirements-optional.txt -e .` | ASSUMED (Q-06) |
+| A-002 | Code lives in `src/qeeg_pipeline/` rather than flat top-level packages | Required for a clean editable install and to stop tests importing uninstalled local folders by accident | Not recommended; would need a path change in every import | ASSUMED |
+| A-003 | Virtual environment lives outside the repo (`%USERPROFILE%\.venvs\eeg-minor`) | Repo is inside OneDrive; syncing ~1.5 GB of site-packages is slow and conflict-prone | Create `.venv` in the repo (already git-ignored) | ASSUMED |
+| A-004 | Mains frequency 50 Hz by default | Project is in India | `preprocess.notch_hz` in config | ASSUMED (Q-09) |
+| A-005 | Both shipped montages (`std19_1020`, `std32_1010`) are marked `status: ASSUMED` | The clinical montage is not confirmed (Q-01); the 32-channel list is one common layout, real caps differ | Edit the YAML `status` to `confirmed` once the guide confirms, or add a new montage file | ASSUMED |
+| A-006 | Default synthetic sampling rate 250 Hz, target_fs 250 Hz, 2 s epochs | Sprint prompt defaults; sampling rate is never assumed for real files (read from headers) | `configs/synthetic.yaml`, `configs/preprocess.yaml` | ASSUMED |
+| A-007 | Repo root is the `Minor Project` folder (the Master Prompt's `project/`) | Folder already existed | Move the folder (Q-10) | ASSUMED |

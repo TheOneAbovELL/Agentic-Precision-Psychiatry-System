@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qeeg-pipeline"
+version = "0.1.0"
+description = "Channel-agnostic qEEG subtyping and recommendation pipeline (minor project, synthetic-data build)"
+requires-python = ">=3.11"
+readme = "README.md"
+# Runtime dependencies are pinned in requirements.txt (core) and requirements-optional.txt.
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q -m 'not slow'"
+markers = [
+    "slow: long-running tests, excluded from the default suite (run with -m slow)",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning:torch_geometric",
+    "ignore:.*torch.jit.script.*:FutureWarning",
+]
+
+[tool.coverage.run]
+source = ["qeeg_pipeline"]
+branch = true

@@ -129,3 +129,21 @@ diagram or paper itself (PDF/image into `docs/sources/`), and from it, for **eac
 The `Minor Project` folder is the repo root (the spec's `project/`). Layout follows master prompt
 section 5. Added `docs/phases/` for per-phase notes and `docs/improvements.md` for proposals.
 `pytest.ini` sets `tests/` as the test root.
+
+## D-007 — `src/` package layout and sprint restructure — **ASSUMED** (agent)
+*2026-10-12*
+
+The sprint prompt (WU-01) requires `pip install -e .`. Flat top-level packages named
+`models`, `features`, `api` etc. collide with common names and cannot be installed cleanly, so
+all code moved to `src/qeeg_pipeline/<subpackage>/`. Repo-level folders `configs/`, `data/`,
+`experiments/`, `reports/`, `models/checkpoints/`, `knowledge_base/`, `orchestration/`, `docs/`,
+`tests/`, `scripts/` stay at the root. Progress tracking moved to `docs/progress/` per the sprint
+prompt; `docs/decisions.md` remains the append-only decision log.
+
+## D-008 — Sprint runs on synthetic data only — **DECIDED** (owner, via sprint prompt)
+*2026-10-12*
+
+No real or sample dataset is downloaded in this session. Six placeholder archetypes
+(`archetype_0..5`) with artificial spectral/connectivity differences test the plumbing; nothing
+measured on them is a research result. The real dataset, montage, labels and subtype source
+remain open (D-001..D-004).

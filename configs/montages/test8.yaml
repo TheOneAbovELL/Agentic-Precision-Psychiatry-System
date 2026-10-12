@@ -1,0 +1,14 @@
+# Tiny 8-channel montage used only by tests, to prove that no code assumes 19 or 32 channels.
+name: test8
+status: TEST
+description: Eight channels for tests.
+position_template: standard_1005
+channels: [Fp1, Fp2, C3, Cz, C4, Pz, O1, O2]
+aliases: {}
+position_names: {}
+homologous_pairs: [[Fp1, Fp2], [C3, C4], [O1, O2]]
+regions:
+  frontal: [Fp1, Fp2]
+  central: [C3, Cz, C4]
+  parietal: [Pz]
+  occipital: [O1, O2]

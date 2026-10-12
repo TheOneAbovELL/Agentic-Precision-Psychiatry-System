@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import torch
 
-from training.seeding import set_seed
+from qeeg_pipeline.training.seeding import set_seed
 
 CORE_PACKAGES = [
     "mne", "mne_icalabel", "mne_connectivity", "numpy", "scipy", "pandas",

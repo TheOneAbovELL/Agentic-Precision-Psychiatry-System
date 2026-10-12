@@ -1,0 +1,21 @@
+# 32-channel extension: the 19 channels of std19_1020 plus 13 common 10-10 sites. Real 32-channel
+# caps differ between manufacturers, so replace this list with the actual recording's channels
+# once known (docs/montage_upgrade.md). Status stays ASSUMED until then.
+name: std32_1010
+status: ASSUMED
+description: 19 standard 10-20 channels plus 13 extra 10-10 sites (assumed layout).
+position_template: standard_1005
+channels: [Fp1, Fp2, F7, F3, Fz, F4, F8, T3, C3, Cz, C4, T4, T5, P3, Pz, P4, T6, O1, O2,
+           FC1, FC2, FC5, FC6, CP1, CP2, CP5, CP6, TP9, TP10, PO9, PO10, Oz]
+aliases: {T7: T3, T8: T4, P7: T5, P8: T6}
+position_names: {T3: T7, T4: T8, T5: P7, T6: P8}
+homologous_pairs: [[Fp1, Fp2], [F7, F8], [F3, F4], [T3, T4], [C3, C4], [T5, T6], [P3, P4], [O1, O2],
+                   [FC1, FC2], [FC5, FC6], [CP1, CP2], [CP5, CP6], [TP9, TP10], [PO9, PO10]]
+regions:
+  frontal: [Fp1, Fp2, F7, F3, Fz, F4, F8]
+  frontocentral: [FC5, FC1, FC2, FC6]
+  central: [C3, Cz, C4]
+  centroparietal: [CP5, CP1, CP2, CP6]
+  temporal: [T3, T4, T5, T6, TP9, TP10]
+  parietal: [P3, Pz, P4]
+  occipital: [O1, Oz, O2, PO9, PO10]
