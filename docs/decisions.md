@@ -167,3 +167,13 @@ the ICA component count to respect the rank drop caused by interpolation and ave
 ICLabel expects average-referenced data. Fitting ICA after the reference makes both exact:
 `n_components = rank = n_channels − n_interpolated − 1`. Changing the order means editing
 `preprocess_recording` in `preprocessing/pipeline.py` and re-running everything (new config hash).
+
+## D-011 — Bad-channel statistics are windowed medians — **ASSUMED** (agent)
+*2026-10-12, Gate C dry run*
+
+The first cohort run rejected sub-008 and sub-009 (no injected bad channel) because all four temporal
+channels tripped the high-frequency detector: the generator's muscle bursts (a few seconds per minute
+on T* channels) raised the whole-recording HF share ≥ 2× the median. Transient contamination belongs
+to epoch rejection/ICA, not channel interpolation, so per-channel std and HF share are now medians over
+2 s windows (`bad_channels.metric_window_s`). Thresholds were not loosened. A persistently bad electrode
+is bad in most windows and is still caught (tests unchanged and passing).

@@ -75,13 +75,23 @@ def detect_bad_channels(raw: mne.io.BaseRaw, cfg: BadChannelsConfig, montage: Mo
         raise PreprocessingError(f"unknown bad_channels.method '{cfg.method}' (implemented: robust_stats)")
     names = list(raw.ch_names)
     x = data_uv(raw, picks=names)
-    std = x.std(axis=1)
+    sfreq = float(raw.info["sfreq"])
+    # Per-channel statistics are MEDIANS over short windows, so a transient burst (a few seconds of
+    # muscle) cannot make a channel look persistently noisy; a genuinely bad electrode is bad in most windows.
+    win = max(int(round(cfg.metric_window_s * sfreq)), 1)
+    n_win = max(x.shape[1] // win, 1)
+    xw = x[:, : n_win * win].reshape(len(names), n_win, win)
+    std_w = xw.std(axis=2)                                    # (channels, windows)
+    std = np.median(std_w, axis=1)
     log_std = np.log(np.maximum(std, 1e-9))
     z_std = robust_z(log_std)
 
-    sfreq = float(raw.info["sfreq"])
-    hf = raw.copy().filter(cfg.hf_cut_hz, None, verbose="ERROR") if cfg.hf_cut_hz < sfreq / 2 - 1 else None
-    hf_share = (data_uv(hf, picks=names).std(axis=1) / np.maximum(std, 1e-9)) if hf is not None else np.zeros(len(names))
+    if cfg.hf_cut_hz < sfreq / 2 - 1:
+        hf = data_uv(raw.copy().filter(cfg.hf_cut_hz, None, verbose="ERROR"), picks=names)
+        hf_w = hf[:, : n_win * win].reshape(len(names), n_win, win).std(axis=2)
+        hf_share = np.median(hf_w / np.maximum(std_w, 1e-9), axis=1)
+    else:
+        hf_share = np.zeros(len(names))
     z_hf = robust_z(hf_share)
 
     # neighbour correlation: flat channels are excluded as neighbours (their correlation is undefined)

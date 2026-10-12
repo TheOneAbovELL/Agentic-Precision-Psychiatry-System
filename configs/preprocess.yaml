@@ -16,6 +16,7 @@ bad_channels:
   hf_noise_z: null
   hf_min_ratio: 2.0
   hf_cut_hz: 25.0
+  metric_window_s: 2.0         # channel statistics are medians over 2 s windows (robust to transient bursts)
   min_neighbour_corr: null
   neighbour_k: 4
 ica:

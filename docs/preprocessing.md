@@ -27,7 +27,9 @@ rate equals `target_fs` for 250→200, 500→250 and 250→250; input array is u
 
 ## 2. Bad channels (`bad_channels.py`, WU-08)
 
-Three detectors on band-passed data in µV, thresholds all in `preprocess.bad_channels`:
+Three detectors on band-passed data in µV, thresholds all in `preprocess.bad_channels`. Channel
+statistics (std, high-frequency share) are **medians over `metric_window_s` = 2 s windows**, so a few
+seconds of muscle or movement cannot make a healthy electrode look persistently noisy (D-011):
 
 | Detector | Rule | synthetic_dev |
 |---|---|---|

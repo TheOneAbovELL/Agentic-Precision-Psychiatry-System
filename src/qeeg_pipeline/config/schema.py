@@ -70,6 +70,7 @@ class BadChannelsConfig(_Base):
     hf_noise_z: float | None = Field(None, gt=0)        # robust z of high-frequency share above this -> noisy ...
     hf_min_ratio: float = Field(2.0, ge=1)              # ... AND share at least this multiple of the median share
     hf_cut_hz: float = Field(25.0, gt=0)                # "high frequency" starts here
+    metric_window_s: float = Field(2.0, gt=0)           # channel stats are medians over windows of this length
     min_neighbour_corr: float | None = Field(None, ge=0, le=1)  # median corr with nearest neighbours below this -> uncorrelated
     neighbour_k: int = Field(4, ge=1)
 

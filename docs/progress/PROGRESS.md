@@ -265,7 +265,7 @@ tests/test_bad_channels.py: 13 passed
  - smooth spatial field: zeroed channel recovered with r > 0.95 on all three montages (mechanism check)
  - 5 clean subjects x 19 ch: 0/95 flagged (<= 5 % required)
  - 4 flat channels -> PreprocessingError "exceed max_interpolate=3"
-Full suite: 133 passed in ~23 s
+Full suite: 136 passed in ~22 s
 ```
 
 **Decisions**: D-009 — calibrating the detector exposed that the synthetic background was spatially
@@ -276,3 +276,47 @@ louder reached z > 5.
 
 **Limitation (honest)**: interpolation quality can only be judged properly on real EEG; the synthetic
 cohort caps it at the common-variance share.
+
+---
+
+## WU-09 — ICA with a logged decision rule — ✅ done — 2026-10-12 (commit `581f0c4`)
+
+**Built**: `preprocessing/ica.py`. ICA fitted on a 1 Hz high-passed copy with `n_components = rank`
+(`estimate_rank` = min(SVD rank, channels − interpolated − 1 for average reference)), method picard
+with `extended=True, ortho=False` (reproduces extended infomax, which ICLabel was trained on), applied
+to the kept data. Rule: eye if |r| with the frontal `Fp*` proxy ≥ 0.5; ICLabel second opinion
+(artifact label with p ≥ 0.8) when `mne-icalabel` imports, otherwise a loud warning and the correlation
+rule alone; strongest evidence first; cap `max_components_removed` = 3. Every component logged
+(index, |r|, label, probability, explained variance, flagged-by, verdict, reason). New pinned
+dependency `python-picard==0.8.2` (the config already named picard; it was simply not installed).
+**Docs**: `docs/preprocessing.md` §4. **Tests**: `tests/test_ica.py` (8).
+
+**Evidence**
+```
+tests/test_ica.py: 8 passed
+ - 30 blinks/min subjects on 8, 19, 32 ch: Fp 0.5-4 Hz power after ICA < 50 % of before; O1 alpha within 25 %
+ - 1 <= components removed <= 3; every decision has a reason starting "removed:" or "kept"
+ - same seed twice -> identical removed set and identical output (atol 1e-12)
+ - cap=1 -> at most one removed, surplus logged "kept (cap ...)"; enabled=false -> data untouched, dec=None
+ - average reference -> rank 18 of 19; one interpolated (linear combination) -> rank <= 17 and n_components <= 17
+ - montage without Fp -> WARNING "no Fp channel for an EOG proxy" and proxy falls back to the first channel
+ICLabel ran in all tests (second opinion available); it warns that data is 1-45 Hz not 1-100 Hz (documented).
+```
+
+## WU-10 — Re-reference, epoching and rejection — ✅ done — 2026-10-12 (commit `f4f9717`)
+
+**Built**: `preprocessing/epoching.py`: `rereference` (average / none / channel), `make_epochs`
+(fixed windows, overlap, peak-to-peak and flat rejection with per-epoch reasons, exclusion below
+`min_clean_epochs_per_subject` with the count in the message), `expected_epoch_count` (in samples,
+as MNE counts), `epochs_to_array_uv`. **Decision D-010**: reference is applied before ICA.
+**Tests**: `tests/test_epoching.py` (13).
+
+**Evidence**
+```
+tests/test_epoching.py: 13 passed
+ - average reference: channel mean |.| < 1e-12 at every sample; 'Cz' reference zeroes Cz; 'none' unchanged; unknown -> error
+ - counts: 60 s/2 s/0 -> 30; overlap 1 s -> 59; 61 s -> 30; 10 s/4 s/2 s -> 4; 1 s -> 0 ; measured == arithmetic on 8/19/32 ch
+ - 12 blinks/min, ptp > 120 µV: every blink epoch dropped, every drop cites an F* channel, <= 2 non-blink drops
+ - 4 s flat segment -> those two epochs dropped
+ - 15 s subject -> PreprocessingError "only 7 clean epochs (< min_clean_epochs_per_subject=10); subject excluded"
+```
