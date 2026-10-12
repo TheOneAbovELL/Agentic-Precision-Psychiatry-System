@@ -106,6 +106,7 @@ def test_same_seed_repeats_and_resume_continues(setup, tmp_path: Path) -> None:
     assert len(resumed.history) == 3 and resumed.history[:2] == short.history[:2]
 
 
+@pytest.mark.slow
 def test_cross_validation_runner_and_test_once(setup, tmp_path: Path) -> None:
     cfg, m, spec = setup["cfg"], setup["montage"], setup["spec"]
     res = run_cross_validation(cfg, m, setup["features_dir"], setup["labels"], spec, setup["class_names"],

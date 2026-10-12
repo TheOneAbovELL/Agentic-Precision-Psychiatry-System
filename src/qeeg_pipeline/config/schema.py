@@ -209,7 +209,7 @@ class BranchConfig(_Base):
     channel_mix: bool = True
     # gcn
     edge_sparsification: str | None = None              # informational; adjacency is built by features.graph
-    hidden: int = Field(32, ge=1)
+    hidden: int = Field(32, ge=1)  # not-a-channel-count (layer width)
     n_layers: int = Field(2, ge=1)
     pooling: str = "attention"                           # mean | attention (attention exposes node importance)
     band_mode: str = "mean"                              # mean | first : how the per-band adjacencies are combined
@@ -218,7 +218,7 @@ class BranchConfig(_Base):
     token_type: str | None = None                        # patch | channel
     depth: int | None = Field(None, ge=1)
     heads: int | None = Field(None, ge=1)
-    d_model: int = Field(32, ge=1)
+    d_model: int = Field(32, ge=1)  # not-a-channel-count (layer width)
     patch_len: int = Field(25, ge=1)                     # samples per time patch (token_type=patch)
     positional: str = "sinusoidal"                       # sinusoidal | learned
 

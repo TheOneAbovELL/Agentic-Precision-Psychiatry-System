@@ -92,7 +92,7 @@ def build_model(cfg: ModelConfig, *, n_channels: int, n_times: int, n_node_featu
         if name not in cfg.branches:
             raise ValueError(f"branch '{name}' is not in model.branches")
         bc = cfg.branches[name]
-        emb = bc.embedding_dim or 32
+        emb = bc.embedding_dim or 32  # not-a-channel-count (embedding width)
         if name == "cnn":
             mods[name] = CNNBranch(n_channels, n_times, embedding_dim=emb, n_blocks=bc.n_blocks, base_filters=bc.base_filters,
                                    kernel_size=bc.kernel_size, pool=bc.pool, dropout=bc.dropout, channel_mix=bc.channel_mix)

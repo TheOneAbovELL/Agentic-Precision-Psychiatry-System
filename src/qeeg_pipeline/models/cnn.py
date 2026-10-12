@@ -13,7 +13,7 @@ from torch import nn
 
 
 class CNNBranch(nn.Module):
-    def __init__(self, n_channels: int, n_times: int, *, embedding_dim: int = 32, n_blocks: int = 3,
+    def __init__(self, n_channels: int, n_times: int, *, embedding_dim: int = 32, n_blocks: int = 3,  # not-a-channel-count
                  base_filters: int = 16, kernel_size: int = 7, pool: int = 2, dropout: float = 0.25,
                  channel_mix: bool = True, n_classes: int | None = None) -> None:
         super().__init__()

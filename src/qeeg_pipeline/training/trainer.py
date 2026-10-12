@@ -218,7 +218,7 @@ class Trainer:
                     nn.utils.clip_grad_norm_(self.model.parameters(), tc.grad_clip)
                 self.scaler.step(self.optimizer)
                 self.scaler.update()
-                total += float(loss)
+                total += float(loss.detach())
                 n_batches += 1
             if self.scheduler is not None:
                 self.scheduler.step()

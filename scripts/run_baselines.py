@@ -13,6 +13,9 @@ import logging
 import sys
 from pathlib import Path
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # Windows consoles default to cp1252
+
 import pandas as pd
 
 from qeeg_pipeline.config import load_config
