@@ -310,8 +310,13 @@ class AgentConfig(_Base):
 class ApiConfig(_Base):
     host: str = "127.0.0.1"
     port: int = Field(8000, ge=1, le=65535)
-    watched_folder: str | None = None
+    watched_folder: str | None = None                   # n8n file trigger folder (WU-31)
     reports_dir: str = "reports"
+    checkpoint_path: str | None = None                  # trained fusion checkpoint used by /predict and /run_all
+    reference_stats_path: str | None = None             # ReferenceStats JSON for the agent's biomarker z-scores
+    work_dir: str = "data/interim/api"                  # uploads and per-request processed files
+    max_upload_mb: float = Field(50.0, gt=0)
+    allowed_input_roots: list[str] = ["data"]           # server-side paths accepted by the JSON endpoints (repo-relative)
 
 
 # ---- synthetic cohort (development data only) -----------------------------------------------------

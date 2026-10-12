@@ -693,3 +693,37 @@ Two offline runs -> identical output (except timestamp/seconds).
 ```
 Found by the tests: the template's own words "not a prescription" tripped the validator — the validator
 is deliberately that strict; the template wording was changed, not the rule.
+
+---
+
+## WU-28 — Clinician report — ✅ done — 2026-10-12
+**Built**: `recommendation/templates/clinician_report.html` (Jinja2, self-contained, autoescaped) with
+the sprint's sections: watermark header, subject, predicted subtype + model confidence + the sentence
+"Model confidence is a property of the classifier. It is not clinical certainty", low-confidence banner,
+supporting-findings table (value, reference mean ± sd (n), z, direction, status/reason/note), embedded
+band-power bar chart and connectivity heat-map (matplotlib PNG, no timestamps → deterministic),
+recommendation block ("copied from the knowledge-base record; not chosen by the system"), rationale
+with its source and any LLM rejection reasons, references with verification status, QC summary,
+disclaimer. `recommendation/report.py`: `render_report` (watermark shown unless VERIFIED KB in
+clinical_review AND real data), `check_report` (fails on a missing section, missing disclaimer or
+missing confidence sentence, or a wrong watermark state), `write_report` (HTML; PDF via weasyprint or
+xhtml2pdf if importable — neither is installed here, logged, HTML only).
+**Evidence** (`tests/test_report_inference.py`, 3 report tests): renders for all six archetypes; low
+confidence banner only for the 0.3 case; watermark absent only for VERIFIED + clinical_review + real
+data, present for every other combination; a page missing sections or the disclaimer fails the build.
+
+## WU-29 — Inference service layer — ✅ done — 2026-10-12
+**Built**: `qeeg_pipeline/inference.py::predict_subject(path, cfg, montage, checkpoint)`: loads the
+checkpoint (refuses another montage, feature version or feature config), validates + preprocesses
+(refuses rejected recordings and a different `preprocess_hash`), extracts features, standardises with
+the checkpoint's stored training statistics, runs every clean epoch, aggregates (mean probability),
+applies the fold-median temperature stored in the final checkpoint, returns `PredictionResult`
+(probabilities, confidence, subject features for the agent, band power by region, subject-mean
+connectivity, QC, provenance, timings). `scripts/fit_reference_stats.py` fits the agent's biomarker
+references on a run's **development** subjects only. **Decision**: `preprocess_hash` = montage +
+`preprocess` section (validation policy excluded) — the old data+preprocess hash made a change of
+`allow_channel_reduction` look like different preprocessing.
+**Evidence** (1 inference test + the chained report test): two runs → identical probabilities; a
+19-channel file into the 8-channel model → "extra EEG channel" refusal, and with reduction allowed →
+`channel_reduction: true` plus a WARNING "REDUCED to montage 'test8'"; checkpoint on another montage →
+"refusing to run on 'std19_1020'"; missing checkpoint → "checkpoint not found".

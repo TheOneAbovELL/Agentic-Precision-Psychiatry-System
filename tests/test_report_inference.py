@@ -26,20 +26,9 @@ SCHEMA = "knowledge_base/subtype_profiles.schema.json"
 
 
 @pytest.fixture(scope="module")
-def trained(tiny_cohort, tmp_path_factory):
-    """A 2-epoch CNN+GCN model on the tiny cohort + reference stats on its dev split."""
-    cfg = tiny_cohort["cfg"]
-    cfg = cfg.model_copy(update={
-        "train": cfg.train.model_copy(update={"max_epochs": 2, "batch_size": 16}),
-        "model": cfg.model.model_copy(update={"n_classes": 3, "class_names": tiny_cohort["class_names"]})})
-    run_dir = tmp_path_factory.mktemp("run")
-    spec = make_splits(tiny_cohort["labels"], tiny_cohort["class_names"], test_fraction=0.25, n_folds=2, seed=0)
-    run_cross_validation(cfg, tiny_cohort["montage"], tiny_cohort["features_dir"], tiny_cohort["labels"], spec,
-                         tiny_cohort["class_names"], branches=["cnn", "gcn"], run_dir=run_dir, tag="t", seed=0)
-    kb = load_knowledge_base(KB, SCHEMA, "development")
-    table = pd.read_csv(tiny_cohort["features_dir"] / "subject_table.csv")
-    stats = ReferenceStats().fit(table, spec.dev, kb, tiny_cohort["montage"])
-    return {**tiny_cohort, "cfg": cfg, "ckpt": run_dir / "t_final_best.pt", "kb": kb, "stats": stats, "spec": spec}
+def trained(trained_model):
+    """Shared session fixture from conftest (2-epoch CNN+GCN on the tiny cohort)."""
+    return trained_model
 
 
 def test_predict_subject_twice_identical_and_report_renders(trained, tmp_path: Path) -> None:

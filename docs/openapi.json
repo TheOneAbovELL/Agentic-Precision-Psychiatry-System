@@ -1,0 +1,857 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "qEEG subtyping and recommendation pipeline",
+  "description": "AI-generated clinical decision support for qualified clinician review. Endpoints wrap library functions; no logic lives here.",
+  "version": "0.1.0"
+ },
+ "paths": {
+  "/health": {
+   "get": {
+    "summary": "Health",
+    "operationId": "health_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HealthResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/upload": {
+   "post": {
+    "summary": "Upload",
+    "operationId": "upload_upload_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_upload_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Upload Upload Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/validate": {
+   "post": {
+    "summary": "Validate",
+    "operationId": "validate_validate_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PathRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ValidateResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/preprocess": {
+   "post": {
+    "summary": "Preprocess",
+    "operationId": "preprocess_preprocess_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PathRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PreprocessResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/features": {
+   "post": {
+    "summary": "Features",
+    "operationId": "features_features_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FeaturesRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FeaturesResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/predict": {
+   "post": {
+    "summary": "Predict",
+    "operationId": "predict_predict_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PathRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PredictResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/recommend": {
+   "post": {
+    "summary": "Recommend",
+    "operationId": "recommend_recommend_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RecommendRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecommendResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/report": {
+   "post": {
+    "summary": "Report",
+    "operationId": "report_report_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReportRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/run_all": {
+   "post": {
+    "summary": "Run All",
+    "operationId": "run_all_run_all_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PathRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunAllResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "Body_upload_upload_post": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "contentMediaType": "application/octet-stream",
+      "title": "File"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file"
+    ],
+    "title": "Body_upload_upload_post"
+   },
+   "FeaturesRequest": {
+    "properties": {
+     "processed_path": {
+      "type": "string",
+      "title": "Processed Path"
+     }
+    },
+    "type": "object",
+    "required": [
+     "processed_path"
+    ],
+    "title": "FeaturesRequest"
+   },
+   "FeaturesResponse": {
+    "properties": {
+     "subject_id": {
+      "type": "string",
+      "title": "Subject Id"
+     },
+     "features_path": {
+      "type": "string",
+      "title": "Features Path"
+     },
+     "n_epochs": {
+      "type": "integer",
+      "title": "N Epochs"
+     },
+     "n_node_features": {
+      "type": "integer",
+      "title": "N Node Features"
+     },
+     "n_flat": {
+      "type": "integer",
+      "title": "N Flat"
+     },
+     "bands": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Bands"
+     },
+     "connectivity_measure": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Connectivity Measure"
+     },
+     "feature_set_version": {
+      "type": "string",
+      "title": "Feature Set Version"
+     }
+    },
+    "type": "object",
+    "required": [
+     "subject_id",
+     "features_path",
+     "n_epochs",
+     "n_node_features",
+     "n_flat",
+     "bands",
+     "connectivity_measure",
+     "feature_set_version"
+    ],
+    "title": "FeaturesResponse"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "HealthResponse": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "version": {
+      "type": "string",
+      "title": "Version"
+     },
+     "montage": {
+      "type": "string",
+      "title": "Montage"
+     },
+     "n_channels": {
+      "type": "integer",
+      "title": "N Channels"
+     },
+     "checkpoint": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Checkpoint"
+     },
+     "checkpoint_loaded": {
+      "type": "boolean",
+      "title": "Checkpoint Loaded"
+     },
+     "knowledge_base_status": {
+      "type": "string",
+      "title": "Knowledge Base Status"
+     },
+     "knowledge_base_mode": {
+      "type": "string",
+      "title": "Knowledge Base Mode"
+     },
+     "reference_stats": {
+      "type": "boolean",
+      "title": "Reference Stats"
+     },
+     "config_hash": {
+      "type": "string",
+      "title": "Config Hash"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status",
+     "version",
+     "montage",
+     "n_channels",
+     "checkpoint",
+     "checkpoint_loaded",
+     "knowledge_base_status",
+     "knowledge_base_mode",
+     "reference_stats",
+     "config_hash"
+    ],
+    "title": "HealthResponse"
+   },
+   "PathRequest": {
+    "properties": {
+     "path": {
+      "type": "string",
+      "title": "Path",
+      "description": "recording path on the server (inside api.allowed_input_roots) or an /upload result"
+     },
+     "subject_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Subject Id"
+     },
+     "synthetic": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Synthetic",
+      "description": "flag the data as synthetic; null = read from the file header"
+     }
+    },
+    "type": "object",
+    "required": [
+     "path"
+    ],
+    "title": "PathRequest"
+   },
+   "PredictResponse": {
+    "properties": {
+     "prediction": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Prediction"
+     }
+    },
+    "type": "object",
+    "required": [
+     "prediction"
+    ],
+    "title": "PredictResponse"
+   },
+   "PreprocessResponse": {
+    "properties": {
+     "subject_id": {
+      "type": "string",
+      "title": "Subject Id"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "processed_path": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Processed Path"
+     },
+     "qc_path": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Qc Path"
+     },
+     "epochs_kept": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Epochs Kept"
+     },
+     "epochs_total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Epochs Total"
+     },
+     "channels_interpolated": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Channels Interpolated"
+     },
+     "ica_removed": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "title": "Ica Removed"
+     },
+     "preprocess_config_hash": {
+      "type": "string",
+      "title": "Preprocess Config Hash"
+     }
+    },
+    "type": "object",
+    "required": [
+     "subject_id",
+     "status",
+     "processed_path",
+     "qc_path",
+     "epochs_kept",
+     "epochs_total",
+     "channels_interpolated",
+     "ica_removed",
+     "preprocess_config_hash"
+    ],
+    "title": "PreprocessResponse"
+   },
+   "RecommendRequest": {
+    "properties": {
+     "prediction": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Prediction"
+     }
+    },
+    "type": "object",
+    "required": [
+     "prediction"
+    ],
+    "title": "RecommendRequest"
+   },
+   "RecommendResponse": {
+    "properties": {
+     "recommendation": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Recommendation"
+     }
+    },
+    "type": "object",
+    "required": [
+     "recommendation"
+    ],
+    "title": "RecommendResponse"
+   },
+   "ReportRequest": {
+    "properties": {
+     "prediction": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Prediction"
+     },
+     "recommendation": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Recommendation"
+     },
+     "output_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Output Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "prediction",
+     "recommendation"
+    ],
+    "title": "ReportRequest"
+   },
+   "ReportResponse": {
+    "properties": {
+     "html_path": {
+      "type": "string",
+      "title": "Html Path"
+     },
+     "pdf_path": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pdf Path"
+     },
+     "watermarked": {
+      "type": "boolean",
+      "title": "Watermarked"
+     },
+     "n_bytes": {
+      "type": "integer",
+      "title": "N Bytes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "html_path",
+     "pdf_path",
+     "watermarked",
+     "n_bytes"
+    ],
+    "title": "ReportResponse"
+   },
+   "RunAllResponse": {
+    "properties": {
+     "prediction": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Prediction"
+     },
+     "recommendation": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Recommendation"
+     },
+     "report": {
+      "$ref": "#/components/schemas/ReportResponse"
+     },
+     "timing_s": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "type": "object",
+      "title": "Timing S"
+     }
+    },
+    "type": "object",
+    "required": [
+     "prediction",
+     "recommendation",
+     "report",
+     "timing_s"
+    ],
+    "title": "RunAllResponse"
+   },
+   "ValidateResponse": {
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "title": "Ok"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Reasons"
+     },
+     "warnings": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Warnings"
+     },
+     "channels_found": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Channels Found"
+     },
+     "sfreq": {
+      "type": "number",
+      "title": "Sfreq"
+     },
+     "duration_s": {
+      "type": "number",
+      "title": "Duration S"
+     },
+     "channel_reduction": {
+      "type": "boolean",
+      "title": "Channel Reduction"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ok",
+     "reasons",
+     "warnings",
+     "channels_found",
+     "sfreq",
+     "duration_s",
+     "channel_reduction"
+    ],
+    "title": "ValidateResponse"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   }
+  }
+ }
+}
