@@ -1,0 +1,16 @@
+{
+  "n_subjects": 60,
+  "n_ok": 60,
+  "n_rejected": 0,
+  "rejected": [],
+  "epochs_kept_total": 1800,
+  "epochs_kept_mean": 30.0,
+  "epochs_dropped_mean": 0.0,
+  "subjects_with_interpolation": 19,
+  "ica_removed_mean": 1.0,
+  "iclabel_available": true,
+  "total_time_s": 256.7,
+  "montage": "std19_1020",
+  "channel_hash": "c9d657143d18d919",
+  "config_hash": "9db3ce355db1"
+}
