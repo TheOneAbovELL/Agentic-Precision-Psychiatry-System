@@ -13,7 +13,7 @@ from typing import Iterable, Mapping, Sequence
 
 import yaml
 
-MONTAGE_DIR = Path(__file__).resolve().parents[1] / "configs" / "montages"
+from qeeg_pipeline.paths import MONTAGE_DIR  # noqa: E402
 VALID_STATUS = {"CONFIRMED", "ASSUMED", "TEST"}
 
 _PREFIX_RE = re.compile(r"^EEG[\s_\-]*", re.IGNORECASE)
@@ -42,7 +42,7 @@ class Montage:
     channels: tuple[str, ...]
     status: str = "ASSUMED"
     description: str = ""
-    position_template: str = "standard_1005"
+    position_template: str = "colin27_1005"
     aliases: Mapping[str, str] = field(default_factory=dict)
     position_names: Mapping[str, str] = field(default_factory=dict)
     homologous_pairs: tuple[tuple[str, str], ...] = ()
@@ -139,7 +139,7 @@ def load_montage(name_or_path: str | Path, montage_dir: Path | None = None) -> M
         channels=tuple(spec["channels"]),
         status=spec.get("status", "ASSUMED"),
         description=spec.get("description", ""),
-        position_template=spec.get("position_template", "standard_1005"),
+        position_template=spec.get("position_template", "colin27_1005"),
         aliases=dict(spec.get("aliases") or {}),
         position_names=dict(spec.get("position_names") or {}),
         homologous_pairs=tuple(tuple(p) for p in spec.get("homologous_pairs") or ()),

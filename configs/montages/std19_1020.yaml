@@ -1,10 +1,10 @@
 # 19-channel standard 10-20 montage. The channel layout is NOT clinically confirmed (see
-# docs/progress/ASSUMPTIONS.md A-001): some sources say 32 channels. Status stays ASSUMED
+# docs/progress/ASSUMPTIONS.md A-005): some sources say 32 channels. Status stays ASSUMED
 # until the owner/guide confirms it against the real recording.
 name: std19_1020
 status: ASSUMED
 description: Standard 10-20 layout, 19 scalp channels, legacy T3/T4/T5/T6 names.
-position_template: standard_1005   # MNE template used only to look up 3-D electrode positions
+position_template: colin27_1005   # MNE template used only to look up 3-D electrode positions
 channels: [Fp1, Fp2, F7, F3, Fz, F4, F8, T3, C3, Cz, C4, T4, T5, P3, Pz, P4, T6, O1, O2]
 aliases: {T7: T3, T8: T4, P7: T5, P8: T6}       # alternative name -> canonical name above
 position_names: {T3: T7, T4: T8, T5: P7, T6: P8}  # canonical name -> name in the MNE template

@@ -2,7 +2,7 @@
 name: test8
 status: TEST
 description: Eight channels for tests.
-position_template: standard_1005
+position_template: colin27_1005
 channels: [Fp1, Fp2, C3, Cz, C4, Pz, O1, O2]
 aliases: {}
 position_names: {}
