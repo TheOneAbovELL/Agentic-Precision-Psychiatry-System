@@ -544,3 +544,104 @@ for every branch, determinism, GCN permutation invariance (mean and attention po
 sinusoidal positions; learned positions refuse with a clear error), every branch subset builds and its
 loss falls, branch dropout never zeroes all branches. Parameter counts (dev profile, 8 ch): CNN 20.5k,
 GCN 3.0k, Transformer 33k, fusion MLP 6.6k → 63k total.
+
+---
+
+## WU-22 — Training engine — ✅ done — 2026-10-12 (commit `9ceeb95`)
+**Built**: `training/data.py` (`load_subject_arrays`, `Standardiser` — per-channel z-score of raw
+epochs and per-feature z-score of node features, fitted on training subjects only and refusing anything
+else; `EpochDataset` with subject per epoch and subject-level class counts), `training/trainer.py`
+(`Trainer`: class-weighted CE, AdamW/Adam/SGD + cosine from config, grad clipping, AMP only on CUDA,
+seeded `DataLoader`, early stopping on a **subject-level** validation metric (`train.monitor`, default
+macro-F1), per-epoch JSONL log, best + last checkpoints; `checkpoint_metadata` with montage name,
+ordered channels, channel hash, sampling rate, epoch length, n_times, n_node_features, bands, feature-set
+version, preprocess/features/config hashes, class names, branches, standardiser, seed, git;
+`load_checkpoint` rebuilds the model from its own metadata and **refuses another montage or feature
+version**; resume from `*_last.pt`; `run_cross_validation` trains per fold, fits a temperature on each
+fold's validation logits, then fits ONCE on all development subjects for the median best epoch count and
+evaluates the held-out test subjects once, raw and temperature-scaled, with a bootstrap CI).
+**Tests**: `tests/test_trainer.py` (4; the CV-runner case is `slow`) on the shared tiny cohort
+(`tests/conftest.py`: test8, 3 archetypes × 4 subjects × 32 s, preprocessed + featurised once per session).
+
+**Evidence**
+```
+tests/test_trainer.py: 4 passed (31.7 s incl. the 25 s fixture build)
+ - standardised epochs/node features have |mean| < 0.05; fit on a non-training subject -> FeatureArtifactError
+ - 3-epoch run writes t_best.pt, t_last.pt, t_history.jsonl; metadata lists montage, channels, hashes,
+   standardiser.fitted_on_subjects == the fold's training subjects
+ - reload -> identical logits (atol 1e-5); load on std19_1020 -> CheckpointError "refusing to run on 'std19_1020'"
+ - same seed twice -> identical val probabilities (1e-4) and losses; resume from epoch 2 reproduces the first 2 rows
+ - CV runner: fold checkpoints' train_subjects == fold.train (never val/test); final model's == dev only
+```
+**Known limitation**: `torch.use_deterministic_algorithms(warn_only=True)` — repeat-run equality is
+asserted to 1e-4 on CPU; GPU runs may differ at that level.
+
+## WU-24 — Experiment runner and ablations — ✅ done — 2026-10-12 (commit `9e937cc`)
+**Built**: `scripts/run_experiments.py` — one command: baselines (+ shuffled control), feature-family
+ablation (logreg on spectral / +connectivity / +nonlinear columns of the same table), every single branch,
+every pair, the full fusion model, the fusion shuffled-label control, and a 19→32-channel robustness
+run of the fusion model on `synthetic_std32_small`; all on the same subject-level folds; writes
+`comparison.csv`, `reports/models/SYNTHETIC_comparison_<cohort>.{csv,png}`,
+`SYNTHETIC_calibration_fusion_<cohort>.png` and `SYNTHETIC_results_<cohort>.md` headed
+"SYNTHETIC – PLUMBING CHECK ONLY"; prunes resume-only `*_last.pt` after a successful run.
+A `--quick` smoke mode (3 epochs) ran first (3.3 min).
+
+**Evidence — full run `experiments-synthetic_std19-20261012-075704-9cd97a`, 9.7 min on CPU (6 cores)**
+```
+model                              CV macro-F1     CV ECE   test macro-F1 [95% CI]   test ECE raw->T   params
+baseline logreg                    0.978 ± 0.038   0.052    1.000 [1.00, 1.00]       0.043
+baseline rf                        0.978 ± 0.038   0.280    1.000 [1.00, 1.00]       0.184
+baseline gb                        0.670 ± 0.153   0.186    0.911 [0.67, 1.00]       0.086
+logreg, shuffled labels            0.100 ± 0.084                                               (chance 0.167)
+features: spectral                 0.978 ± 0.038            1.000
+features: spectral+connectivity    1.000 ± 0.000            1.000
+features: +nonlinear               0.978 ± 0.038            1.000
+cnn                                0.865 ± 0.234   0.202    1.000 [1.00, 1.00]       0.165 -> 0.139   23.3k
+gcn                                0.939 ± 0.063   0.301    0.733 [0.60, 0.91]       0.147 -> 0.105    5.5k
+transformer                        0.943 ± 0.056   0.318    0.911 [0.67, 1.00]       0.284 -> 0.317   44.3k
+cnn+gcn                            0.981 ± 0.033   0.189    1.000 [1.00, 1.00]       0.063 -> 0.085   28.4k
+cnn+transformer                    0.877 ± 0.167   0.183    1.000 [1.00, 1.00]       0.093 -> 0.099   67.1k
+gcn+transformer                    0.951 ± 0.045   0.218    0.911 [0.67, 1.00]       0.143 -> 0.083   49.3k
+cnn+gcn+transformer (fusion)       0.981 ± 0.033   0.179    0.911 [0.67, 1.00]       0.141 -> 0.136   72.2k
+fusion, shuffled labels            0.215 ± 0.065                                               (chance 0.167)
+fusion on std32_1010 (18 subj)     0.694 ± 0.118   0.494    0.778 [0.50, 1.00]       0.355            82.9k
+every fold stopped early (best epochs 1-13 of 30); all 60 + 18 subjects, 3 + 2 folds, one test evaluation each
+```
+
+**What these synthetic results do and do not show (written analysis for Gate E)**
+1. *Plumbing works end to end*: every model trains on the same subject-level folds, selects on its
+   validation subjects, is evaluated once on 12 held-out subjects, and every artifact (splits,
+   checkpoints with montage/feature hashes, standardisers) is on disk and reproducible by seed.
+2. *No leakage detectable*: shuffled labels give 0.100 (logreg) and 0.215 ± 0.065 (fusion) against a
+   chance macro-F1 of 0.167. The fusion control is 0.05 above chance — within one fold-sd and one
+   validation subject (1/16 ≈ 0.06) — so it is noise, not leakage; I-013 proposes repeating the
+   shuffle with several seeds so this statement rests on more than one draw.
+3. *A simple model ties the deep model*: logistic regression on the subject table reaches 0.978, the
+   best deep configuration 0.981 ± 0.033. On archetypes that differ by construction in band power,
+   nothing more than a linear model is needed; this says nothing about real EEG and is reported as is.
+4. *RQ2 cannot be answered here*: adding connectivity moves the ablation from 0.978 to 1.000 and adding
+   nonlinear features back to 0.978 — each change is a single validation subject. The ablation
+   machinery is verified; the question itself waits for real data.
+5. *Calibration*: the deep models are over-confident on 16-subject validation folds (ECE 0.18–0.32);
+   temperature scaling fitted on validation folds helps some (gcn+transformer 0.143 → 0.083) and not
+   others (transformer 0.284 → 0.317) — with 12 test subjects the ECE estimate itself is noisy. The
+   reliability plot and every table label the quantity as *model confidence*, not clinical certainty.
+6. *Robustness*: the identical code trains the fusion model on 32 channels (18 subjects, 2 folds,
+   0.694 ± 0.118). Low because of N, not channels; the point is that no code changed.
+7. *Variance*: with 16 validation subjects per fold, one subject is 0.06 of accuracy; most differences
+   in the table are inside that. Fold sd is reported everywhere; bootstrap CIs on 12 test subjects
+   span [0.67, 1.00] and should be read as "too few subjects", which is exactly the message for the
+   real-data phase (D-002).
+
+---
+
+### Checkpoint 4 (after WU-24, Gate E) — 2026-10-12
+
+- **Solid**: subject-level splits + leakage tests; fold-wise scaling/standardisation proven by
+  instrumentation; checkpoints that refuse the wrong montage; one-shot test evaluation; a runner that
+  produces the whole comparison in under 10 minutes on CPU.
+- **Shaky / honest**: everything saturates on synthetic archetypes (logreg ties fusion); fold sd and
+  12-subject CIs dominate the table; per-epoch wPLI adjacency is noisy (I-008); deep models are
+  over-confident on 16-subject folds (I-014); early stopping is noisy (I-015).
+- **Budget**: default suite 71–125 s depending on machine load; full suite 175 s; disk 131.5 MB —
+  Block F must add little data (reports, logs) and prune experiment checkpoints by policy.

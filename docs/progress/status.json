@@ -1,21 +1,21 @@
 {
   "project": "qeeg-pipeline (minor project, synthetic build sprint)",
   "session_started": "2026-10-12",
-  "updated_at": "2026-10-12T06:28:44+00:00",
-  "current_block": "E",
+  "updated_at": "2026-10-12T08:11:26+00:00",
+  "current_block": "F",
   "tests": {
-    "passed": 212,
-    "total": 212,
+    "passed": 251,
+    "total": 251,
     "coverage_pct": 93.0,
-    "last_run": "2026-10-12T06:14+00:00"
+    "last_run": "2026-10-12T08:11+00:00"
   },
   "disk_mb": {
     "data": 115.69,
-    "experiments": 0.18,
+    "experiments": 14.37,
     "models/checkpoints": 0.0,
-    "reports": 1.37,
+    "reports": 1.46,
     "tests/fixtures": 0.0,
-    "total": 117.24
+    "total": 131.52
   },
   "gates": [
     {
@@ -49,9 +49,9 @@
     {
       "id": "E",
       "title": "Labels, models, training, evaluation",
-      "result": "pending",
-      "at": null,
-      "evidence": null
+      "result": "pass",
+      "at": "2026-10-12T08:11+00:00",
+      "evidence": "docs/progress/gates/E.txt"
     },
     {
       "id": "F",
@@ -234,9 +234,9 @@
       "id": "WU-22",
       "block": "E",
       "title": "Training engine",
-      "status": "not_started",
-      "note": "",
-      "updated_at": null
+      "status": "done",
+      "note": "4 tests; checkpoints refuse wrong montage",
+      "updated_at": "2026-10-12T08:11+00:00"
     },
     {
       "id": "WU-23",
@@ -250,9 +250,9 @@
       "id": "WU-24",
       "block": "E",
       "title": "Experiment runner and ablations",
-      "status": "not_started",
-      "note": "",
-      "updated_at": null
+      "status": "done",
+      "note": "full run 9.7 min; fusion 0.981 vs shuffled 0.215",
+      "updated_at": "2026-10-12T08:11+00:00"
     },
     {
       "id": "WU-25",
