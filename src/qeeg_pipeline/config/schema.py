@@ -267,9 +267,14 @@ class TrainConfig(_Base):
     cluster_k: int | None = Field(None, ge=2)           # ClusterLabels: number of clusters (fitted on training subjects only)
     class_imbalance: str | None = None
     optimizer: OptimizerConfig = OptimizerConfig()
+    scheduler: str = "cosine"                           # cosine | none
     batch_size: int | None = Field(None, ge=1)
     max_epochs: int | None = Field(None, ge=1)
     early_stopping_patience: int | None = Field(None, ge=1)
+    monitor: str = "macro_f1"                           # subject-level validation metric for early stopping / best checkpoint
+    grad_clip: float | None = Field(1.0, gt=0)
+    num_workers: int = Field(0, ge=0)
+    test_epochs: str = "median_best"                    # epochs for the final dev->test fit: median_best | max_epochs
     device: str = "cpu"
     experiments_dir: str = "experiments"
 
