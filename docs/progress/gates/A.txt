@@ -1,0 +1,28 @@
+GATE A - Foundation - 2026-10-12 - PASS
+branch block-a-foundation @ 5f7f40a (+ this gate record)
+
+1. Full test suite green
+   > pytest --cov=qeeg_pipeline
+   69 passed in 34.71s ; coverage TOTAL 590 stmts, 92%
+
+2. Dashboard current
+   > python scripts/status.py --disk --tests 69/69 --coverage 92
+   dashboard written to docs\progress\STATUS_DASHBOARD.md ; WU-01..04 done
+
+3. Clean install from requirements.txt works (fresh venv, short path C:\Users\omjee\.venvs\cleanchk)
+   > python -m venv ... ; pip install -r requirements.txt -r requirements-optional.txt -e .
+   INSTALL EXIT: 0
+   > pytest -p no:cacheprovider
+   69 passed in 29.18s
+   Note: a first attempt in the deep scratchpad path failed with WinError 206 (path too long) at
+   pkg_resources test data - a Windows path-length limit, not a requirements problem. Documented in
+   README setup notes (keep venvs at short paths).
+
+4. No hard-coded channel counts
+   > grep -rnE "(^|[^[:alnum:]_.])19([^[:alnum:]_.]|$)" --include=*.py src scripts  (code, not comments)
+   none
+   tests/test_montage.py::test_no_hard_coded_channel_count_in_code PASSED
+
+5. Disk under budget
+   tracked data folders (data/, experiments/, models/checkpoints/, reports/, tests/fixtures/): 0.0 MB
+   whole tree excluding .git: 328 KB
