@@ -12,11 +12,21 @@ bad_channels:
   max_interpolate: null
   flat_std_uv: null
   noisy_z: null
+  noisy_min_ratio: 3.0         # noisy also needs std >= 3x the median channel std
+  hf_noise_z: null
+  hf_min_ratio: 2.0
+  hf_cut_hz: 25.0
+  metric_window_s: 2.0         # channel statistics are medians over 2 s windows (robust to transient bursts)
   min_neighbour_corr: null
+  neighbour_k: 4
 ica:
+  enabled: true
   method: picard               # default; candidates: picard / infomax (ICLabel was trained on extended infomax)
   n_components: null
   fit_highpass_hz: 1.0         # ICA is fitted on a ~1 Hz high-passed copy, then applied to the kept data
+  decim: null
+  max_iter: 500
+  eog_proxy_channels: null     # default: channels starting with Fp
   max_components_removed: null
   eog_corr_threshold: null
   icalabel_reject_labels: null # written rule decided in Phase 2, logged per component

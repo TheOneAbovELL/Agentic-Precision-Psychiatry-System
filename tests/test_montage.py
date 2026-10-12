@@ -118,16 +118,36 @@ def test_invalid_montages_raise() -> None:
 
 
 # ---- the section-3 contract scan -------------------------------------------------------------------
-HARD_CODED = re.compile(r"(?<![\w.])19(?![\w.])")  # a bare literal 19, not part of an identifier or float
-SCAN_DIRS = ["src/qeeg_pipeline", "scripts"]
+# Numeric tokens 19 or 32 in CODE (strings, docstrings and comments are not code). A line may opt out
+# with the marker below when the number is provably not a channel count (e.g. 2**32 for a seed).
+CHANNEL_COUNT_LITERALS = {"19", "32"}
+OPT_OUT = "not-a-channel-count"
+SCAN_DIRS = ["src/qeeg_pipeline", "scripts", "tests"]
+
+
+def hard_coded_channel_counts(path: Path) -> list[str]:
+    import io
+    import tokenize
+
+    src = path.read_text(encoding="utf-8")
+    lines = src.splitlines()
+    hits = []
+    for tok in tokenize.generate_tokens(io.StringIO(src).readline):
+        if tok.type == tokenize.NUMBER and tok.string in CHANNEL_COUNT_LITERALS:
+            line = lines[tok.start[0] - 1]
+            if OPT_OUT not in line:
+                rel = path.relative_to(REPO_ROOT) if path.is_relative_to(REPO_ROOT) else path.name
+                hits.append(f"{rel}:{tok.start[0]}: {line.strip()}")
+    return hits
 
 
 def test_no_hard_coded_channel_count_in_code() -> None:
-    offenders: list[str] = []
-    for d in SCAN_DIRS:
-        for path in (REPO_ROOT / d).rglob("*.py"):
-            for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-                code = line.split("#", 1)[0]  # comments may mention the number
-                if HARD_CODED.search(code):
-                    offenders.append(f"{path.relative_to(REPO_ROOT)}:{i}: {line.strip()}")
+    offenders = [h for d in SCAN_DIRS for p in (REPO_ROOT / d).rglob("*.py") for h in hard_coded_channel_counts(p)]
     assert not offenders, "literal channel count found:\n" + "\n".join(offenders)
+
+
+def test_scanner_catches_a_literal(tmp_path: Path) -> None:
+    bad = tmp_path / "bad.py"
+    bad.write_text('x = 19\ny = "19 channels"\nz = 2**32  # not-a-channel-count\n', encoding="utf-8")
+    hits = [h for h in hard_coded_channel_counts(bad)]
+    assert len(hits) == 1 and hits[0].endswith("x = 19")

@@ -149,7 +149,8 @@ def validate_recording(raw: mne.io.BaseRaw, info: RecordingInfo, montage: Montag
         res.reasons.append(f"missing {len(mapping.missing)} required channel(s) {mapping.missing} "
                            f"(max_missing_channels={v.max_missing_channels})")
     elif mapping.missing:
-        res.warnings.append(f"missing channels {mapping.missing} will be interpolated")
+        res.warnings.append(f"missing channels {mapping.missing} added as zero signals marked bad "
+                            "(interpolated only if preprocess.bad_channels.interpolate is true)")
     if mapping.extra:
         if v.allow_channel_reduction:
             res.reduced = True
@@ -252,15 +253,27 @@ def build_subjects_table(raw_dir: str | Path, montage: Montage, cfg: DataConfig,
     if meta is not None and "path" in meta.columns:
         meta_by_path = {str(Path(r["path"])): dict(r) for _, r in meta.iterrows()}
 
+    if meta is None or "subject_id" not in (meta.columns if meta is not None else []):
+        logger.warning("%s has no metadata.csv with subject_id: subject IDs are INFERRED from file names. "
+                       "Several files of one person would count as separate subjects, which breaks "
+                       "subject-level splits. Supply a metadata.csv for real data.", root)
+
     accepted: list[dict[str, Any]] = []
     rejected: list[dict[str, Any]] = []
     seen_hashes: dict[str, str] = {}
+    seen_subjects: dict[str, str] = {}
     for path in discover_files(root):
         rel = str(path.relative_to(root))
         m = meta_by_path.get(rel, {})
-        subject_id = str(m.get("subject_id") or path.stem.replace("_raw", ""))
+        sid_meta = m.get("subject_id")
+        subject_id = str(sid_meta) if sid_meta is not None and not pd.isna(sid_meta) else path.stem.replace("_raw", "")
         group = m.get("archetype", m.get("group", ""))
-        base = {"subject_id": subject_id, "group": group, "path": rel, "montage": montage.name}
+        group = "" if group is None or (isinstance(group, float) and pd.isna(group)) else group
+        session = m.get("session")
+        session = "" if session is None or (isinstance(session, float) and pd.isna(session)) else str(session)
+        synthetic = bool(m.get("synthetic", False)) if not pd.isna(m.get("synthetic", False)) else False
+        base = {"subject_id": subject_id, "session": session, "group": group, "path": rel,
+                "montage": montage.name, "synthetic": synthetic}
         try:
             raw, info = load_recording(path)
         except LoadError as exc:
@@ -273,6 +286,17 @@ def build_subjects_table(raw_dir: str | Path, montage: Montage, cfg: DataConfig,
                 res.reasons.append(f"duplicate content of {seen_hashes[res.content_hash]}")
             else:
                 seen_hashes[res.content_hash] = rel
+        key = f"{subject_id}/{session}" if session else subject_id
+        if res.ok:
+            if key in seen_subjects:
+                # Two accepted files for one subject(+session) would overwrite each other downstream and
+                # silently split one person across folds. Refuse until a session column disambiguates them.
+                res.ok = False
+                res.reasons.append(f"second recording for subject '{subject_id}'"
+                                   f"{' session ' + session if session else ''} (first: {seen_subjects[key]}); "
+                                   "add a 'session' column to metadata.csv to keep both")
+            else:
+                seen_subjects[key] = rel
         record = {**info.to_record(), **base, "n_channels_mapped": montage.n_channels - len(res.mapping.missing)
                   if res.mapping else 0, "reduced": res.reduced, "flat_channels": "|".join(res.flat_channels),
                   "notes": "; ".join(res.warnings), "content_hash": res.content_hash or ""}

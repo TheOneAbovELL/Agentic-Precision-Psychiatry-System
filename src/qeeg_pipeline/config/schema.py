@@ -61,20 +61,30 @@ class DataConfig(_Base):
 
 # ---- preprocess ----------------------------------------------------------------------------------
 class BadChannelsConfig(_Base):
-    method: str | None = None
+    method: str | None = None                           # robust_stats (the only implemented method)
     interpolate: bool = True
     max_interpolate: int | None = Field(None, ge=0)     # reject the recording above this many
-    flat_std_uv: float | None = Field(None, gt=0)
-    noisy_z: float | None = Field(None, gt=0)           # robust z-score of channel std
-    min_neighbour_corr: float | None = Field(None, ge=0, le=1)
+    flat_std_uv: float | None = Field(None, gt=0)       # std below this (µV) -> flat
+    noisy_z: float | None = Field(None, gt=0)           # robust z of log(std) above this -> noisy ...
+    noisy_min_ratio: float = Field(3.0, ge=1)           # ... AND std at least this multiple of the median std
+    hf_noise_z: float | None = Field(None, gt=0)        # robust z of high-frequency share above this -> noisy ...
+    hf_min_ratio: float = Field(2.0, ge=1)              # ... AND share at least this multiple of the median share
+    hf_cut_hz: float = Field(25.0, gt=0)                # "high frequency" starts here
+    metric_window_s: float = Field(2.0, gt=0)           # channel stats are medians over windows of this length
+    min_neighbour_corr: float | None = Field(None, ge=0, le=1)  # median corr with nearest neighbours below this -> uncorrelated
+    neighbour_k: int = Field(4, ge=1)
 
 
 class IcaConfig(_Base):
-    method: str = "picard"
-    n_components: int | float | None = None
+    enabled: bool = True
+    method: str = "picard"                              # picard | fastica | infomax
+    n_components: int | float | None = None             # None -> data rank minus 1 (average reference)
     fit_highpass_hz: float = Field(1.0, ge=0)           # ICA is fitted on a high-passed copy
+    decim: int | None = Field(None, ge=1)               # fit on every k-th sample for speed
+    max_iter: int = Field(500, ge=1)
     max_components_removed: int | None = Field(None, ge=0)
-    eog_corr_threshold: float | None = Field(None, gt=0, le=1)
+    eog_corr_threshold: float | None = Field(None, gt=0, le=1)   # |corr| with the frontal EOG proxy
+    eog_proxy_channels: list[str] | None = None         # default: channels whose name starts with Fp
     icalabel_reject_labels: list[str] | None = None
     icalabel_min_probability: float | None = Field(None, ge=0, le=1)
 
@@ -171,7 +181,7 @@ class FusionConfig(_Base):
 
 
 class ModelConfig(_Base):
-    n_classes: int = Field(6, ge=2)
+    n_classes: int = Field(ge=2)                        # from configs/model.yaml; no default in code
     branches: dict[str, BranchConfig]
     fusion: FusionConfig = FusionConfig()
     subject_aggregation: str = "mean_probability"
@@ -269,7 +279,7 @@ class SyntheticConfig(_Base):
     band_width_hz: dict[str, float]
     band_amp_uv: dict[str, float]                       # RMS of each band's oscillation before multipliers
     region_profile: dict[str, dict[str, float]] = {}    # band -> region -> default multiplier
-    common_fraction: float = Field(0.2, ge=0, le=1)     # share of each band's power that is common to all channels
+    common_fraction: float = Field(0.3, ge=0, le=1)     # share of background and band power common to all channels
     subject_variability: float = Field(0.15, ge=0)      # sd of log-normal per-subject gain
     artifacts: ArtifactConfig = ArtifactConfig()
     archetypes: list[ArchetypeConfig]
@@ -304,6 +314,12 @@ class ProjectConfig(_Base):
     @property
     def hash(self) -> str:
         return config_hash(self)
+
+    def section_hash(self, *sections: str) -> str:
+        """Hash of selected stages only (e.g. data+preprocess), so an API port change does not
+        invalidate processed data."""
+        return config_hash({s: getattr(self, s).model_dump(mode="json")
+                            for s in sections if getattr(self, s) is not None})
 
     def resolve(self, relative: str | Path) -> Path:
         """Absolute path of a repo-relative config path."""

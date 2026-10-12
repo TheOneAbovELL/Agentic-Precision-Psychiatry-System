@@ -1,13 +1,13 @@
 path,format,n_channels_found,channels_found,sfreq_found,duration_s,subject_id,group,montage,n_channels_mapped,reduced,flat_channels,notes,content_hash,status
-sub-001.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-001,archetype_0,test8,8,False,,,41fbecd6605c936e,valid
-sub-002.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-002,archetype_0,test8,8,False,O2,flat channels ['O2'],a1f6432ba8bb9629,valid
-sub-003.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-003,archetype_1,test8,8,False,,,96c1179ba31a4b23,valid
-sub-004.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-004,archetype_1,test8,8,False,,,7c2e1ba635be4a55,valid
-sub-005.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-005,archetype_2,test8,8,False,,,cee8b26f2f4fc1bc,valid
-sub-006.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-006,archetype_2,test8,8,False,,,b362b27e131ab7f0,valid
-sub-007.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-007,archetype_3,test8,8,False,C4,flat channels ['C4'],d57180e1d754b6f7,valid
-sub-008.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-008,archetype_3,test8,8,False,,,9ed916e1feef7fc1,valid
-sub-009.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-009,archetype_4,test8,8,False,,,8d6e1452627108f2,valid
-sub-010.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-010,archetype_4,test8,8,False,,,eb616f503a5df668,valid
-sub-011.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-011,archetype_5,test8,8,False,,,4839b45940155944,valid
-sub-012.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-012,archetype_5,test8,8,False,,,d8d12b19b01c5eb5,valid
+sub-001.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-001,archetype_0,test8,8,False,,,41e37d08a0564397,valid
+sub-002.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-002,archetype_0,test8,8,False,,,197cc70d8afc8687,valid
+sub-003.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-003,archetype_1,test8,8,False,,,7c2d918c7d9006a8,valid
+sub-004.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-004,archetype_1,test8,8,False,,,01e0fcfefde71e85,valid
+sub-005.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-005,archetype_2,test8,8,False,Fp1,flat channels ['Fp1'],cbe4c1b6ee610d95,valid
+sub-006.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-006,archetype_2,test8,8,False,,,bc92534a17240d95,valid
+sub-007.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-007,archetype_3,test8,8,False,,,f23ab2360919384a,valid
+sub-008.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-008,archetype_3,test8,8,False,,,65cca5f9a01ac318,valid
+sub-009.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-009,archetype_4,test8,8,False,,,da87a465fa2da777,valid
+sub-010.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-010,archetype_4,test8,8,False,,,f4dbceaec1a6caff,valid
+sub-011.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-011,archetype_5,test8,8,False,,,c94771c3707e2446,valid
+sub-012.edf,edf,8,Fp1|Fp2|C3|Cz|C4|Pz|O1|O2,250.0,40.0,sub-012,archetype_5,test8,8,False,,,dc8a00de18b7cac4,valid

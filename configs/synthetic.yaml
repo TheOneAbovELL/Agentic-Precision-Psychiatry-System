@@ -16,7 +16,7 @@ meas_date: "2000-01-01T00:00:00"      # fixed so output files are byte-identical
 
 background_exponent: 1.0              # 1/f background
 background_amp_uv: 6.0
-common_fraction: 0.2                  # share of each band common to all channels (crude volume conduction)
+common_fraction: 0.3                  # share of background AND each band common to all channels (crude volume conduction; gives neighbour correlations ~0.3-0.5 as in real EEG)
 subject_variability: 0.15             # log-normal sd of a per-subject global gain
 
 band_centers_hz: {delta: 2.5, theta: 6.0, alpha: 10.0, beta: 20.0, gamma: 36.0}

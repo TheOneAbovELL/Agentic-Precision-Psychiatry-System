@@ -31,7 +31,10 @@ def test_pyg_gcn_forward() -> None:
     """A tiny GCNConv forward pass proves PyG matches the installed torch build."""
     from torch_geometric.nn import GCNConv
 
-    x = torch.randn(19, 4)                       # 19 electrodes, 4 node features
-    edge_index = torch.tensor([[0, 1], [1, 0]])  # one undirected edge
+    from qeeg_pipeline.montage import load_montage
+
+    n = load_montage("test8").n_channels          # electrodes come from a montage, never a literal
+    x = torch.randn(n, 4)                         # n electrodes, 4 node features
+    edge_index = torch.tensor([[0, 1], [1, 0]])   # one undirected edge
     out = GCNConv(4, 8)(x, edge_index)
-    assert out.shape == (19, 8)
+    assert out.shape == (n, 8)

@@ -1,0 +1,28 @@
+GATE C - Preprocessing - 2026-10-12 - PASS
+branch block-c-preprocessing (WU-07..11 + D-011 fix + audit fixes)
+
+1. Before/after spectra plots saved
+   reports/preprocessing/SYNTHETIC_before_after_psd_{std19_1020,std32_1010,test8}.png
+   reports/preprocessing/SYNTHETIC_qc_overview_{std19_1020,std32_1010,test8}.png
+   Read: 10 Hz posterior alpha preserved; < 4 Hz frontal blink energy reduced; uniform drop across
+   frequencies = average reference removing the generator's common component (expected).
+
+2. QC summary reviewed (whole cohorts, fixed detector)
+   std19: 60/60 ok, 30.0 epochs kept mean, 0 dropped, 19 subjects interpolated (= 19 injected bad
+          channels, 0 extra), ICA removed 1.0/subject (|r| with Fp proxy >= 0.89; ICLabel 'eye blink' 50/60)
+   std32_small: 18/18 ok, 15.0 epochs, 1 interpolated ; test8: 12/12 ok, 20.0 epochs, 2 interpolated
+   reports/preprocessing/SYNTHETIC_qc_summary_<cohort>.{csv,json}
+   (A re-run with the post-audit code is in progress to stamp the SYNTHETIC flag and stage hash into
+    the artifacts; the signal processing itself did not change after the D-011 fix.)
+
+3. All preprocessing tests green across montages
+   > pytest --cov=qeeg_pipeline      176 passed in 84.5 s ; TOTAL 1558 stmts 94%
+   filtering 11, bad channels 15, ICA 8, epoching 13, pipeline 12 - each shape test on test8/std19/std32
+
+4. Parameter note: docs/progress/PROGRESS.md (WU-11 "Parameter choices and why"), docs/preprocessing.md
+
+5. Mid-session audit run and acted on: docs/progress/audits/mid_session_audit.md
+   2 high + 6 medium fixed with tests; 12 low fixed; 7 low logged with reasons
+
+6. Hard-coded count scan (tokenizer, 19 and 32, src+scripts+tests): PASS
+   Disk: data 92.8 MB (raw 46, processed 46), reports 1 MB -> under the 150 MB warning

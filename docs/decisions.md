@@ -147,3 +147,33 @@ No real or sample dataset is downloaded in this session. Six placeholder archety
 (`archetype_0..5`) with artificial spectral/connectivity differences test the plumbing; nothing
 measured on them is a research result. The real dataset, montage, labels and subtype source
 remain open (D-001..D-004).
+
+## D-009 — Synthetic background gets a common spatial component — **ASSUMED** (agent)
+*2026-10-12, during WU-08*
+
+Calibrating the bad-channel detector showed clean synthetic channels correlated only r≈0.13 with
+their neighbours, far below real EEG (0.5–0.9), because the 1/f background was independent per
+channel. `common_fraction` (now 0.3) applies to the background as well as the bands, giving
+neighbour correlations in a realistic range so the `uncorrelated` detector has a margin. The three
+cohorts were regenerated (new synthetic config hash); nothing downstream had used them yet.
+Also added `noisy_min_ratio`/`hf_min_ratio` guards to the noisy detector (see docs/preprocessing.md).
+
+## D-010 — Order of preprocessing steps: reference before ICA — **ASSUMED** (agent)
+*2026-10-12, WU-09/10*
+
+Order: validate → filter/notch/resample → bad channels + interpolation → **average reference → ICA**
+→ epoch → reject. The sprint groups "re-reference" with epoching (WU-10) but the pitfall table requires
+the ICA component count to respect the rank drop caused by interpolation and average referencing, and
+ICLabel expects average-referenced data. Fitting ICA after the reference makes both exact:
+`n_components = rank = n_channels − n_interpolated − 1`. Changing the order means editing
+`preprocess_recording` in `preprocessing/pipeline.py` and re-running everything (new config hash).
+
+## D-011 — Bad-channel statistics are windowed medians — **ASSUMED** (agent)
+*2026-10-12, Gate C dry run*
+
+The first cohort run rejected sub-008 and sub-009 (no injected bad channel) because all four temporal
+channels tripped the high-frequency detector: the generator's muscle bursts (a few seconds per minute
+on T* channels) raised the whole-recording HF share ≥ 2× the median. Transient contamination belongs
+to epoch rejection/ICA, not channel interpolation, so per-channel std and HF share are now medians over
+2 s windows (`bad_channels.metric_window_s`). Thresholds were not loosened. A persistently bad electrode
+is bad in most windows and is still caught (tests unchanged and passing).

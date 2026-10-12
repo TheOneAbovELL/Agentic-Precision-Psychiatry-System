@@ -27,6 +27,6 @@ def set_seed(seed: int) -> None:
 
 def seed_worker(worker_id: int) -> None:
     """DataLoader ``worker_init_fn``: derive each worker's seed from torch's base seed."""
-    worker_seed = torch.initial_seed() % 2**32
+    worker_seed = torch.initial_seed() % 2**32  # not-a-channel-count
     np.random.seed(worker_seed)
     random.seed(worker_seed)

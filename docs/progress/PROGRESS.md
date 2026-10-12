@@ -228,3 +228,168 @@ land in `subjects.csv` with disjoint paths.
 **Fixed along the way**: rejected rows carried the absolute path instead of the relative one
 (dict-merge order; caught by the table test); `metadata.csv` was being treated as a CSV recording
 (now known table names are skipped with a log line, never silently).
+
+---
+
+## WU-07 — Filtering and resampling — ✅ done — 2026-10-12
+
+**Built**: `preprocessing/base.py` (`StepLog`, `PreprocessingError`), `preprocessing/filtering.py`:
+notch at mains + harmonics below Nyquist → zero-phase FIR band-pass (MNE "auto" transition bands
+reproduced in `fir_transition_bandwidths` and logged, with FIR length) → resample to `target_fs`.
+Operates on continuous data, never mutates the input. **Docs**: `docs/preprocessing.md` §1.
+**Tests**: `tests/test_filtering.py` (10).
+
+**Evidence**
+```
+tests/test_filtering.py: 10 passed
+ - 50 Hz tone power after notch-only (0.5-110 Hz band) < 2 % of before; alpha 8-12 Hz within 15 %
+ - full 1-45 Hz default: 50 Hz < 2 %, alpha within 15 %, FIR 'zero' phase, 1 Hz / 11.25 Hz transitions at 250 Hz
+ - 250->200, 500->250, 250->250: output sfreq == target_fs, duration preserved to 10 ms
+ - band-pass edge above Nyquist -> ValueError naming Nyquist
+```
+
+## WU-08 — Bad-channel detection and interpolation — ✅ done — 2026-10-12
+
+**Built**: `preprocessing/bad_channels.py`: `detect_bad_channels` (flat: std < 0.1 µV; noisy: robust z
+of log std > 5 **and** ≥ 3× median std, or high-frequency share z > 5 **and** ≥ 2× median; uncorrelated:
+median |r| with 4 nearest electrodes by montage 3-D distance < 0.1, flat neighbours excluded; channels
+marked bad on load always included; every channel's metrics kept), `interpolate_bad_channels`
+(spherical splines, `max_interpolate` = 3, rejection above with names and reasons).
+**Tests**: `tests/test_bad_channels.py` (13).
+
+**Evidence**
+```
+tests/test_bad_channels.py: 13 passed
+ - injected flat / x10-noisy / unrelated-noise channel each found with the right reason on 8, 19, 32 ch
+ - repaired channels: r > 0.15 with truth and >= 0.6 x their neighbours' r (synthetic ceiling ~0.3)
+ - smooth spatial field: zeroed channel recovered with r > 0.95 on all three montages (mechanism check)
+ - 5 clean subjects x 19 ch: 0/95 flagged (<= 5 % required)
+ - 4 flat channels -> PreprocessingError "exceed max_interpolate=3"
+Full suite: 136 passed in ~22 s
+```
+
+**Decisions**: D-009 — calibrating the detector exposed that the synthetic background was spatially
+independent (neighbour r ≈ 0.13 vs 0.5–0.9 in real EEG). `common_fraction` (0.3) now applies to the
+background too; the three cohorts, subjects tables and spectra plots were regenerated (sizes unchanged,
+46.0 MB on disk). Ratio guards were added because on homogeneous data the MAD is tiny and a channel 30 %
+louder reached z > 5.
+
+**Limitation (honest)**: interpolation quality can only be judged properly on real EEG; the synthetic
+cohort caps it at the common-variance share.
+
+---
+
+## WU-09 — ICA with a logged decision rule — ✅ done — 2026-10-12 (commit `581f0c4`)
+
+**Built**: `preprocessing/ica.py`. ICA fitted on a 1 Hz high-passed copy with `n_components = rank`
+(`estimate_rank` = min(SVD rank, channels − interpolated − 1 for average reference)), method picard
+with `extended=True, ortho=False` (reproduces extended infomax, which ICLabel was trained on), applied
+to the kept data. Rule: eye if |r| with the frontal `Fp*` proxy ≥ 0.5; ICLabel second opinion
+(artifact label with p ≥ 0.8) when `mne-icalabel` imports, otherwise a loud warning and the correlation
+rule alone; strongest evidence first; cap `max_components_removed` = 3. Every component logged
+(index, |r|, label, probability, explained variance, flagged-by, verdict, reason). New pinned
+dependency `python-picard==0.8.2` (the config already named picard; it was simply not installed).
+**Docs**: `docs/preprocessing.md` §4. **Tests**: `tests/test_ica.py` (8).
+
+**Evidence**
+```
+tests/test_ica.py: 8 passed
+ - 30 blinks/min subjects on 8, 19, 32 ch: Fp 0.5-4 Hz power after ICA < 50 % of before; O1 alpha within 25 %
+ - 1 <= components removed <= 3; every decision has a reason starting "removed:" or "kept"
+ - same seed twice -> identical removed set and identical output (atol 1e-12)
+ - cap=1 -> at most one removed, surplus logged "kept (cap ...)"; enabled=false -> data untouched, dec=None
+ - average reference -> rank 18 of 19; one interpolated (linear combination) -> rank <= 17 and n_components <= 17
+ - montage without Fp -> WARNING "no Fp channel for an EOG proxy" and proxy falls back to the first channel
+ICLabel ran in all tests (second opinion available); it warns that data is 1-45 Hz not 1-100 Hz (documented).
+```
+
+## WU-10 — Re-reference, epoching and rejection — ✅ done — 2026-10-12 (commit `f4f9717`)
+
+**Built**: `preprocessing/epoching.py`: `rereference` (average / none / channel), `make_epochs`
+(fixed windows, overlap, peak-to-peak and flat rejection with per-epoch reasons, exclusion below
+`min_clean_epochs_per_subject` with the count in the message), `expected_epoch_count` (in samples,
+as MNE counts), `epochs_to_array_uv`. **Decision D-010**: reference is applied before ICA.
+**Tests**: `tests/test_epoching.py` (13).
+
+**Evidence**
+```
+tests/test_epoching.py: 13 passed
+ - average reference: channel mean |.| < 1e-12 at every sample; 'Cz' reference zeroes Cz; 'none' unchanged; unknown -> error
+ - counts: 60 s/2 s/0 -> 30; overlap 1 s -> 59; 61 s -> 30; 10 s/4 s/2 s -> 4; 1 s -> 0 ; measured == arithmetic on 8/19/32 ch
+ - 12 blinks/min, ptp > 120 µV: every blink epoch dropped, every drop cites an F* channel, <= 2 non-blink drops
+ - 4 s flat segment -> those two epochs dropped
+ - 15 s subject -> PreprocessingError "only 7 clean epochs (< min_clean_epochs_per_subject=10); subject excluded"
+```
+
+---
+
+## WU-11 — Preprocessing orchestrator and QC report — ✅ done — 2026-10-12 (commits `27c630c`, `f7c5ab2`)
+
+**Built**: `preprocessing/pipeline.py`: `preprocess_recording` (load → validate → align → filter →
+bad channels → reference → ICA → epochs; never raises for a bad recording, the `QCRecord` carries
+`status: rejected`, the stage and the reason), `save_processed`/`load_processed` (int16 + per-file
+scale; precision = max|x|/32767 ≈ 0.005 µV; montage name, channel list, channel hash, config hash,
+sampling rate, epoch length, kept indices, reference, format version stored in the file),
+`preprocess_cohort` (`qc_summary.csv` / `.json`). Per-subject QC JSON: step logs, every ICA decision,
+interpolated channels with reasons, epoch drop reasons, per-step timings, mean PSD before (after
+filtering) and after (after ICA). `scripts/preprocess_cohort.py` + before/after PSD and QC overview
+plots. **Tests**: `tests/test_pipeline.py` (9).
+
+**Evidence — tests**
+```
+tests/test_pipeline.py: 9 passed
+ - end-to-end on 8/19/32 ch: status ok, sfreq_out == 250, average reference, 20/20 epochs, n_components <= ch-1,
+   steps == [filter_and_resample, bad_channels, rereference, ica, epoching], npz shape (kept, ch, 500),
+   channel_hash/config_hash/montage stored, finite, µV-scale
+ - two runs -> byte-equal epoch arrays and identical ICA removals
+ - int16 round trip error < max/32767
+ - unreadable file -> rejected at 'load' with a QC JSON; min_clean_epochs=1000 -> rejected at 'epoching'
+   with ICA info retained (shows how far it got)
+ - cohort runner: summary has no missing values for processed subjects; qc_summary.json counts correct
+ - no literal 19/32 in src/qeeg_pipeline/preprocessing
+Full suite: 167 passed in 80 s, coverage 93 % (1500 statements)
+```
+
+**Evidence — whole synthetic cohorts (fixed detector, D-011)**
+```
+cohort                  subjects ok/total  epochs kept (mean)  interpolated subj  ICA removed (mean)  time
+synthetic_std19 (19ch)       60/60          1800 (30.0, 0 dropped)      19               1.0        257 s*
+synthetic_std32_small        18/18           270 (15.0, 0 dropped)       1               1.1        102 s
+synthetic_test8 (8ch)        12/12           240 (20.0, 0 dropped)       2               1.0         20 s
+* ran concurrently with another job; 174 s when alone (~2.9 s per 60 s recording, ICA dominates)
+cross-check vs generator metadata (std19): injected bad channels found 19/19, extra interpolations 0/60
+ICA removals (std19): |r| with Fp proxy median 0.97, min 0.89; ICLabel agreed 'eye blink' 50/60, said 'brain' 10/60;
+                      no kept component was labelled 'eye blink' with p > 0.8
+before the D-011 fix: 53/60 (7 rejected: 4 temporal channels flagged by whole-recording HF share on muscle bursts)
+plots: reports/preprocessing/SYNTHETIC_before_after_psd_<montage>.png, SYNTHETIC_qc_overview_<montage>.png
+summaries: reports/preprocessing/SYNTHETIC_qc_summary_<cohort>.{csv,json}
+```
+
+**Parameter choices and why** (synthetic_dev; all in `configs/profiles/synthetic_dev.yaml`): 1–45 Hz
+band-pass + 50 Hz notch (Master Prompt default, India mains); target 250 Hz; bad-channel thresholds
+flat 0.1 µV, noisy z > 5 and ≥ 3× median, HF z > 5 and ≥ 2× median, neighbour r < 0.1, max 3
+interpolated; average reference; ICA picard (extended) on 1 Hz high-passed copy, rank components,
+eye |r| ≥ 0.5, ICLabel p ≥ 0.8, cap 3; 2 s epochs, ptp > 250 µV, flat < 0.1 µV, min 10 clean epochs.
+These are development values; none is a research choice for the real dataset.
+
+**Observations (honest)**: with blinks removed by ICA the 250 µV peak-to-peak rule never fired on
+synthetic data (0 epochs dropped anywhere); the rejection path is exercised by tests, not by the
+cohort. ICLabel's 10/60 'brain' labels on a component with |r| ≥ 0.89 to the Fp proxy show why the
+correlation rule is primary and ICLabel is a second opinion on this data. The before/after PSD drop
+across all frequencies is the average reference removing the generator's common component, not
+over-cleaning.
+
+---
+
+### Checkpoint 2 (after WU-11) — 2026-10-12
+
+- **Solid**: the whole chain runs on 8/19/32 channels from the same code and config; every rejection
+  carries a reason; processed files carry montage/config hashes; determinism holds end to end.
+- **Shaky**: default suite now takes 80 s (budget ~120 s) — ICA tests dominate; mark the heaviest as
+  `slow` if it grows. ICLabel on 1–45 Hz data warns every call (documented). Interpolation quality
+  and the epoch-rejection path are only weakly exercised by synthetic data.
+- **Changed because of evidence**: D-009 (synthetic spatial correlation), D-010 (reference before ICA),
+  D-011 (windowed-median channel statistics).
+- Disk: 92.8 MB tracked data (raw 46 + processed 46 + reports 1); budget warn 150 / fail 200.
+- Hard-coded count scan: `pytest tests/test_montage.py::test_no_hard_coded_channel_count_in_code` and
+  the preprocessing-specific scan both pass.
