@@ -32,7 +32,7 @@ preprocess:
   min_clean_epochs_per_subject: 10
 features:
   psd:
-    window_s: 2.0
+    window_s: 1.0            # 1 s Welch segments inside a 2 s epoch (3 segments at 50 % overlap, 1 Hz resolution)
   connectivity:
     measure: wpli
 train:

@@ -1,5 +1,6 @@
-# Feature extraction config (Phase 3).
-bands_hz:                      # default band edges; confirm against the authoritative subtype source
+# Feature extraction config (Phase 3 / Block D). Band edges are engineering defaults; confirm them
+# against the authoritative subtype source before any real-data run (docs/decisions.md D-003).
+bands_hz:
   delta: [1.0, 4.0]
   theta: [4.0, 8.0]
   alpha: [8.0, 13.0]
@@ -7,18 +8,27 @@ bands_hz:                      # default band edges; confirm against the authori
   gamma: [30.0, 45.0]
 psd:
   method: welch
-  window_s: null
+  window_s: null                 # Welch segment length; null -> whole epoch (set in the profile)
   overlap: 0.5
 spectral:
   absolute_power: true
   relative_power: true
-  peak_frequency_range_hz: null
+  peak_frequency_range_hz: [7.0, 13.0]   # alpha peak frequency search range
+  peak_frequency_name: alpha
   ratios: [theta_beta]
-  frontal_alpha_asymmetry_pairs: null   # only where justified, e.g. [[F4, F3]]
+  asymmetry_bands: [alpha]
+  asymmetry_pairs: null          # null -> all homologous pairs defined by the montage; or an explicit list
+  regional: true
 connectivity:
-  measure: null                # to be chosen and justified in Phase 3 (e.g. wpli vs coherence)
+  measure: null                  # chosen and justified in Block D (wpli default in the profile; coh / plv alternatives)
+  mode: multitaper
+  freq_step_hz: 1.0
+  n_cycles_factor: 0.5
+  diagonal: 0.0
 nonlinear:
   hjorth: true
   sample_entropy: true
+  sample_entropy_order: 2
   fractal_dimension: higuchi
+  higuchi_kmax: 10
 families_enabled: [spectral, connectivity, nonlinear]

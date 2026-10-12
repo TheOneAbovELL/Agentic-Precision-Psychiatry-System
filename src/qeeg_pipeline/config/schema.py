@@ -133,19 +133,28 @@ class PsdConfig(_Base):
 class SpectralConfig(_Base):
     absolute_power: bool = True
     relative_power: bool = True
-    peak_frequency_range_hz: list[float] | None = None
-    ratios: list[str] = []
-    frontal_alpha_asymmetry_pairs: list[list[str]] | None = None
+    peak_frequency_range_hz: list[float] | None = None  # e.g. [7, 13] for the alpha peak; null disables
+    peak_frequency_name: str = "alpha"
+    ratios: list[str] = []                              # "<band>_<band>", e.g. theta_beta
+    asymmetry_bands: list[str] = ["alpha"]              # log(right) - log(left) power per homologous pair
+    asymmetry_pairs: list[list[str]] | None = None      # null -> every homologous pair the montage defines
+    regional: bool = True                               # mean band power per montage region
 
 
 class ConnectivityConfig(_Base):
-    measure: str | None = None
+    measure: str | None = None                          # wpli | coh | plv (None -> family disabled)
+    mode: str = "multitaper"                            # multitaper | cwt_morlet (mne_connectivity)
+    freq_step_hz: float = Field(1.0, gt=0)              # frequency grid inside each band
+    n_cycles_factor: float = Field(0.5, gt=0)           # n_cycles = freq * factor (0.5 -> 0.5 s windows)
+    diagonal: float = 0.0                               # value on the diagonal (self-connection excluded)
 
 
 class NonlinearConfig(_Base):
     hjorth: bool = True
     sample_entropy: bool = True
+    sample_entropy_order: int = Field(2, ge=1)
     fractal_dimension: str | None = "higuchi"
+    higuchi_kmax: int = Field(10, ge=2)
 
 
 class FeaturesConfig(_Base):
