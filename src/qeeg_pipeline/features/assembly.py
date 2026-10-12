@@ -37,7 +37,7 @@ from qeeg_pipeline.preprocessing.pipeline import load_processed
 
 logger = logging.getLogger(__name__)
 
-FEATURE_FILE_VERSION = 1
+FEATURE_FILE_VERSION = 2   # v2: conn stored as float16, adjacency rebuilt on load
 
 
 class FeatureArtifactError(RuntimeError):
@@ -144,6 +144,7 @@ def extract_subject_features(processed_path: str | Path, cfg: ProjectConfig, mon
     measure = None
     if "connectivity" in fams and fcfg.connectivity.measure:
         conn, band_names, cinfo = compute_connectivity(epochs, sfreq, montage, fcfg.bands_hz, fcfg.connectivity)
+        conn = conn.astype(np.float16).astype(np.float32)   # the on-disk precision, so adjacency is identical after reload
         measure = cinfo["measure"]
         info["connectivity"] = {k: v for k, v in cinfo.items() if k not in ("freqs_hz", "n_cycles")}
         if fcfg.node_connectivity_strength:
@@ -186,17 +187,24 @@ def save_subject_features(sf: SubjectFeatures, path: str | Path) -> Path:
                                            "regional_names", "band_names", "connectivity_measure", "flat_names",
                                            "families", "info")}
     header["file_version"] = FEATURE_FILE_VERSION
+    # connectivity is in [0, 1]: float16 (precision ~1e-3) halves the file; adjacency is rebuilt on load
+    # from the stored graph config, so it is not written at all.
     np.savez(p, header=json.dumps(header, default=str), node=sf.node, pairs=sf.pairs, regional=sf.regional,
-             conn=sf.conn, adjacency=sf.adjacency, flat=sf.flat)
+             conn=sf.conn.astype(np.float16), flat=sf.flat)
     return p
 
 
 def load_subject_features(path: str | Path) -> SubjectFeatures:
     with np.load(path, allow_pickle=False) as z:
         h = json.loads(str(z["header"]))
-        arrays = {k: z[k] for k in ("node", "pairs", "regional", "conn", "adjacency", "flat")}
+        if h.get("file_version") != FEATURE_FILE_VERSION:
+            raise FeatureArtifactError(f"{Path(path).name}: feature file version {h.get('file_version')} != {FEATURE_FILE_VERSION}")
+        arrays = {k: z[k] for k in ("node", "pairs", "regional", "flat")}
+        conn = z["conn"].astype(np.float32)
     h.pop("file_version", None)
-    return SubjectFeatures(**h, **arrays)
+    graph = GraphConfig.model_validate(h["info"]["graph"])
+    adjacency = build_adjacency(conn, graph) if conn.shape[1] else conn.copy()
+    return SubjectFeatures(**h, **arrays, conn=conn, adjacency=adjacency)
 
 
 def check_compatible(sf: SubjectFeatures, montage: Montage, preprocess_config_hash: str | None = None,

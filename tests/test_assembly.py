@@ -21,7 +21,8 @@ from qeeg_pipeline.features.registry import FEATURE_SET_VERSION
 from qeeg_pipeline.montage import load_montage
 from qeeg_pipeline.preprocessing.pipeline import preprocess_cohort
 
-MONTAGES = ["test8", "std19_1020", "std32_1010"]
+# 32 channels is marked slow: the default suite covers 8 and 19 channels; gates run `-m "slow or not slow"`
+MONTAGES = ["test8", "std19_1020", pytest.param("std32_1010", marks=pytest.mark.slow)]
 
 
 @pytest.fixture(scope="module")
@@ -30,23 +31,26 @@ def cfg():
 
 
 @pytest.fixture(scope="module")
-def processed(cfg, tmp_path_factory) -> dict[str, Path]:
-    """Two archetypes x 1 subject per montage, preprocessed once for the module."""
-    out = {}
-    for mname in MONTAGES:
-        d = tmp_path_factory.mktemp(mname)
-        syn = cfg.synthetic.model_copy(update={"subjects_per_archetype": 1, "archetypes": cfg.synthetic.archetypes[:2]})
-        generate_cohort(syn, load_montage(mname), d, duration_s=36.0)
-        build_subjects_table(d, load_montage(mname), cfg.data, subjects_csv=d / "subjects.csv")
-        preprocess_cohort(d / "subjects.csv", d, cfg, load_montage(mname), d / "proc")
-        out[mname] = d
-    return out
+def processed(cfg, tmp_path_factory):
+    """Lazy per-montage builder: two archetypes x 1 subject, preprocessed once per montage when first requested."""
+    cache: dict[str, Path] = {}
+
+    def get(mname: str) -> Path:
+        if mname not in cache:
+            d = tmp_path_factory.mktemp(mname)
+            syn = cfg.synthetic.model_copy(update={"subjects_per_archetype": 1, "archetypes": cfg.synthetic.archetypes[:2]})
+            generate_cohort(syn, load_montage(mname), d, duration_s=36.0)
+            build_subjects_table(d, load_montage(mname), cfg.data, subjects_csv=d / "subjects.csv")
+            preprocess_cohort(d / "subjects.csv", d, cfg, load_montage(mname), d / "proc")
+            cache[mname] = d
+        return cache[mname]
+    return get
 
 
 @pytest.mark.parametrize("mname", MONTAGES)
 def test_shapes_hashes_and_round_trip(cfg, processed, mname: str, tmp_path: Path) -> None:
     m = load_montage(mname)
-    d = processed[mname]
+    d = processed(mname)
     p = sorted((d / "proc").glob("*.npz"))[0]
     sf = extract_subject_features(p, cfg, m)
     n_bands = len(cfg.features.bands_hz)
@@ -63,11 +67,13 @@ def test_shapes_hashes_and_round_trip(cfg, processed, mname: str, tmp_path: Path
     fp = save_subject_features(sf, tmp_path / "x.npz")
     back = load_subject_features(fp)
     assert back.node_names == sf.node_names and np.array_equal(back.flat, sf.flat) and back.info["timing_s"]
+    assert np.allclose(back.conn, sf.conn, atol=1e-3) and np.allclose(back.adjacency, sf.adjacency, atol=1e-3)  # float16 on disk
+    assert back.adjacency.shape == sf.adjacency.shape and (back.adjacency[..., np.arange(m.n_channels), np.arange(m.n_channels)] == 0).all()
     check_compatible(back, m, cfg.section_hash("data", "preprocess"), features_config_hash=cfg.section_hash("features"))
 
 
 def test_mismatched_montage_is_refused(cfg, processed) -> None:
-    p = sorted((processed["std19_1020"] / "proc").glob("*.npz"))[0]
+    p = sorted((processed("std19_1020") / "proc").glob("*.npz"))[0]
     with pytest.raises(FeatureArtifactError, match="processed with montage 'std19_1020'"):
         extract_subject_features(p, cfg, load_montage("std32_1010"))
     sf = extract_subject_features(p, cfg, load_montage("std19_1020"))
@@ -117,7 +123,7 @@ def test_adjacency_sparsification() -> None:
 @pytest.mark.parametrize("mname", MONTAGES)
 def test_cohort_extraction_and_subject_table(cfg, processed, mname: str, tmp_path: Path) -> None:
     m = load_montage(mname)
-    d = processed[mname]
+    d = processed(mname)
     subjects = pd.read_csv(d / "subjects.csv")
     groups = dict(zip(subjects["subject_id"], subjects["group"]))
     index = extract_cohort_features(d / "proc", cfg, m, tmp_path, groups=groups)
@@ -133,7 +139,7 @@ def test_cohort_extraction_and_subject_table(cfg, processed, mname: str, tmp_pat
 
 def test_disabled_family_changes_shapes(cfg, processed) -> None:
     m = load_montage("test8")
-    p = sorted((processed["test8"] / "proc").glob("*.npz"))[0]
+    p = sorted((processed("test8") / "proc").glob("*.npz"))[0]
     only_spec = cfg.model_copy(update={"features": cfg.features.model_copy(update={"families_enabled": ["spectral"]})})
     sf = extract_subject_features(p, only_spec, m)
     assert sf.conn.shape[1] == 0 and sf.connectivity_measure is None and sf.families == ["spectral"]

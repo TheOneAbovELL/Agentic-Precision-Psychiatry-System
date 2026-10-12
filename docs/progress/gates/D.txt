@@ -1,0 +1,33 @@
+GATE D - Feature extraction - 2026-10-12 - PASS
+branch block-d-features (WU-12..15, fft connectivity backend D-012)
+
+1. Feature sanity plots saved (reports/features/)
+   SYNTHETIC_bandpower_by_archetype_{std19_1020,std32_1010,test8}.png
+     relative band power per region: archetype_1 frontal theta 0.47 vs ~0.2 others; archetype_2 alpha
+     ~0.25 vs 0.4-0.7 and beta 0.25-0.42 vs ~0.1; posterior alpha dominance in every archetype;
+     archetype_4 slightly raised frontal/parietal alpha (coupling source); archetype_5 raised beta/gamma.
+   SYNTHETIC_connectivity_by_archetype_{...}.png
+     mean alpha wPLI: archetype_4 shows the frontal<->parietal block (~0.55) above a ~0.4 background;
+     the ~0.4 background on every archetype is the short-epoch wPLI bias documented in D-012.
+   SYNTHETIC_nonlinear_by_archetype_{...}.png
+     subject-mean sample entropy / Higuchi FD / Hjorth: archetype_1 lowest (slow), archetype_2 and 5
+     highest (fast); clean group separation without overlap for a1 and a2.
+
+2. All feature tests green (8/19/32 ch)
+   > pytest -m "slow or not slow" --cov   212 passed in 121.5 s ; TOTAL 2086 stmts 93%   (default suite: 207 in 71 s; 32-ch ICA/pipeline/assembly cases are "slow")
+   families 26 (spectral 8, connectivity 6 + fft 6 + guards, nonlinear 5, registry 1), assembly 21
+
+3. Feature dictionary generated: docs/feature_dictionary.md (from features/registry.py, version 0.1.0)
+
+4. Runtime per subject (fft backend, synthetic_dev profile)
+   std19: 60 subjects, 456 flat features, 0.46 s/subject, 27.0 s total
+   std32_small: 18 subjects, 758 flat features, 0.75 s/subject, 12.9 s
+   test8: 12 subjects, 204 flat features, 0.76 s/subject (includes one-off numba JIT ~10 s), 8.7 s
+   (mne multitaper reference backend: 23 s/subject - kept for comparison, not used by default)
+
+5. No NaN / inf: extract_subject_features raises FeatureArtifactError on any non-finite value; 90/90 ok.
+   Hashes: every feature file carries channel hash, preprocess hash f4076ecb8af8, features hash,
+   feature-set version 0.1.0, synthetic=true; mismatches refused (tests).
+
+6. Disk: data 115.7 MB (raw 46, processed epochs 46, features 24), reports 1.4 MB -> total 117 MB
+   (warn 150 / fail 200). Feature files store connectivity as float16 and rebuild adjacency on load.

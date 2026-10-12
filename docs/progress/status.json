@@ -1,21 +1,21 @@
 {
   "project": "qeeg-pipeline (minor project, synthetic build sprint)",
   "session_started": "2026-10-12",
-  "updated_at": "2026-10-12T05:42:25+00:00",
-  "current_block": "D",
+  "updated_at": "2026-10-12T06:14:28+00:00",
+  "current_block": "E",
   "tests": {
-    "passed": 176,
-    "total": 176,
-    "coverage_pct": 94.0,
-    "last_run": "2026-10-12T05:32+00:00"
+    "passed": 212,
+    "total": 212,
+    "coverage_pct": 93.0,
+    "last_run": "2026-10-12T06:14+00:00"
   },
   "disk_mb": {
-    "data": 91.81,
+    "data": 115.69,
     "experiments": 0.0,
     "models/checkpoints": 0.0,
-    "reports": 0.97,
+    "reports": 1.37,
     "tests/fixtures": 0.0,
-    "total": 92.78
+    "total": 117.06
   },
   "gates": [
     {
@@ -42,9 +42,9 @@
     {
       "id": "D",
       "title": "Feature extraction",
-      "result": "pending",
-      "at": null,
-      "evidence": null
+      "result": "pass",
+      "at": "2026-10-12T06:14+00:00",
+      "evidence": "docs/progress/gates/D.txt"
     },
     {
       "id": "E",
@@ -178,9 +178,9 @@
       "id": "WU-15",
       "block": "D",
       "title": "Feature assembly and graph tensors",
-      "status": "not_started",
-      "note": "",
-      "updated_at": null
+      "status": "done",
+      "note": "21 tests; fft backend 0.46 s/subject",
+      "updated_at": "2026-10-12T06:14+00:00"
     },
     {
       "id": "WU-16",

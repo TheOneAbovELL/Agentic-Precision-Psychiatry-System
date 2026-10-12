@@ -16,7 +16,8 @@ from qeeg_pipeline.montage import load_montage
 from qeeg_pipeline.paths import REPO_ROOT
 from qeeg_pipeline.preprocessing.pipeline import load_processed, preprocess_cohort, preprocess_recording
 
-MONTAGES = ["test8", "std19_1020", "std32_1010"]
+# 32 channels is marked slow: the default suite covers 8 and 19 channels; gates run `-m "slow or not slow"`
+MONTAGES = ["test8", "std19_1020", pytest.param("std32_1010", marks=pytest.mark.slow)]
 
 
 @pytest.fixture(scope="module")
@@ -25,21 +26,24 @@ def cfg():
 
 
 @pytest.fixture(scope="module")
-def cohorts(cfg, tmp_path_factory) -> dict[str, Path]:
-    """Two short subjects per montage, generated once for the module."""
-    out = {}
-    for mname in MONTAGES:
-        d = tmp_path_factory.mktemp(mname)
-        syn = cfg.synthetic.model_copy(update={"subjects_per_archetype": 1, "archetypes": cfg.synthetic.archetypes[:2]})
-        generate_cohort(syn, load_montage(mname), d, duration_s=40.0)
-        build_subjects_table(d, load_montage(mname), cfg.data, subjects_csv=d / "subjects.csv")
-        out[mname] = d
-    return out
+def cohorts(cfg, tmp_path_factory):
+    """Lazy per-montage builder: two short subjects, generated once per montage when first requested."""
+    cache: dict[str, Path] = {}
+
+    def get(mname: str) -> Path:
+        if mname not in cache:
+            d = tmp_path_factory.mktemp(mname)
+            syn = cfg.synthetic.model_copy(update={"subjects_per_archetype": 1, "archetypes": cfg.synthetic.archetypes[:2]})
+            generate_cohort(syn, load_montage(mname), d, duration_s=40.0)
+            build_subjects_table(d, load_montage(mname), cfg.data, subjects_csv=d / "subjects.csv")
+            cache[mname] = d
+        return cache[mname]
+    return get
 
 
 @pytest.mark.parametrize("mname", MONTAGES)
 def test_end_to_end_single_recording(cfg, cohorts, mname: str, tmp_path: Path) -> None:
-    d = cohorts[mname]
+    d = cohorts(mname)
     m = load_montage(mname)
     meta = pd.read_csv(d / "metadata.csv")
     qc = preprocess_recording(d / meta["path"][0], cfg, m, out_dir=tmp_path, subject_id="sub-001")
@@ -60,7 +64,7 @@ def test_end_to_end_single_recording(cfg, cohorts, mname: str, tmp_path: Path) -
 
 
 def test_deterministic(cfg, cohorts, tmp_path: Path) -> None:
-    d = cohorts["test8"]
+    d = cohorts("test8")
     meta = pd.read_csv(d / "metadata.csv")
     a = preprocess_recording(d / meta["path"][0], cfg, load_montage("test8"), out_dir=tmp_path / "a")
     b = preprocess_recording(d / meta["path"][0], cfg, load_montage("test8"), out_dir=tmp_path / "b")
@@ -81,7 +85,7 @@ def test_int16_round_trip_precision(cfg, cohorts, tmp_path: Path) -> None:
 
 
 def test_rejections_are_recorded_not_hidden(cfg, cohorts, tmp_path: Path) -> None:
-    d = cohorts["std19_1020"]
+    d = cohorts("std19_1020")
     m = load_montage("std19_1020")
     (d / "broken.edf").write_bytes(b"nonsense")
     qc = preprocess_recording(d / "broken.edf", cfg, m, out_dir=tmp_path)
@@ -98,7 +102,7 @@ def test_rejections_are_recorded_not_hidden(cfg, cohorts, tmp_path: Path) -> Non
 
 def test_unexpected_exception_becomes_a_rejection(cfg, cohorts, tmp_path: Path, monkeypatch) -> None:
     import qeeg_pipeline.preprocessing.pipeline as pl
-    d = cohorts["test8"]
+    d = cohorts("test8")
     meta = pd.read_csv(d / "metadata.csv")
 
     def boom(*a, **k):
@@ -110,7 +114,7 @@ def test_unexpected_exception_becomes_a_rejection(cfg, cohorts, tmp_path: Path, 
 
 
 def test_synthetic_flag_and_stage_hash_travel_with_artifacts(cfg, cohorts, tmp_path: Path) -> None:
-    d = cohorts["test8"]
+    d = cohorts("test8")
     summary = preprocess_cohort(d / "subjects.csv", d, cfg, load_montage("test8"), tmp_path)
     assert summary["synthetic"].all()
     _, meta = load_processed(summary["output_path"][0])
@@ -127,7 +131,7 @@ def test_synthetic_flag_and_stage_hash_travel_with_artifacts(cfg, cohorts, tmp_p
 
 def test_duplicate_subject_ids_refused_and_limit_is_round_robin(cfg, cohorts, tmp_path: Path) -> None:
     from qeeg_pipeline.preprocessing.base import PreprocessingError
-    d = cohorts["std19_1020"]
+    d = cohorts("std19_1020")
     subj = pd.read_csv(d / "subjects.csv")
     dup = pd.concat([subj, subj.iloc[[0]]])
     dup.to_csv(tmp_path / "dup.csv", index=False)
@@ -140,7 +144,7 @@ def test_duplicate_subject_ids_refused_and_limit_is_round_robin(cfg, cohorts, tm
 
 @pytest.mark.parametrize("mname", MONTAGES)
 def test_cohort_runner_summary_complete(cfg, cohorts, mname: str, tmp_path: Path) -> None:
-    d = cohorts[mname]
+    d = cohorts(mname)
     summary = preprocess_cohort(d / "subjects.csv", d, cfg, load_montage(mname), tmp_path)
     assert len(summary) == 2 and (summary["status"] == "ok").all()
     ok_cols = [c for c in summary.columns if c not in ("reject_stage", "reject_reason", "interpolated", "ica_removed")]

@@ -461,3 +461,23 @@ connectivity 23.3 s (780 ms/epoch, mne multitaper, 45 freqs)  -> connectivity is
 **Problem found**: 780 ms/epoch connectivity makes the 60-subject cohort ~25 min and the test suite
 unusable. Resolution: a vectorised Welch-segment ``fft`` backend (same wPLI/coh/PLV definitions) added
 beside the ``mne`` reference behind ``connectivity.backend``, with a parity test (see D-012 below).
+
+**WU-15 addendum (after D-012)**: with the `fft` backend the std19 cohort extracts in 27.0 s
+(0.46 s/subject, 456 flat features; std32: 0.75 s/subject, 758 features). Feature files store
+connectivity as float16 and rebuild adjacency on load (file version 2); extraction rounds `conn` to the
+same precision so in-memory and reloaded adjacency are identical. Disk after extraction: 117 MB.
+Gate D plots: `reports/features/SYNTHETIC_{bandpower,connectivity,nonlinear}_by_archetype_<montage>.png`.
+
+---
+
+### Checkpoint 3 (after WU-15) — 2026-10-12
+
+- **Solid**: four feature artifacts per subject with hashes checked; scaler that refuses non-training
+  subjects; registry-driven dictionary; whole cohorts extract in < 30 s.
+- **Shaky / honest**: per-epoch wPLI on 2 s epochs is estimator-noise dominated (I-008); synthetic
+  archetypes are trivially separable in band power (the plots make that obvious), so Block E scores
+  are plumbing checks only. The `mne` backend remains the reference but is 50× slower.
+- **Suite**: default 207 tests / 71 s; full 212 / 121 s; 32-channel ICA/pipeline/assembly cases are
+  `slow` (I-007 applied). Hard-coded count scan passes (tokenizer, 19 and 32, src+scripts+tests).
+- Disk 117 MB (warn 150). Budget note: Block E checkpoints must stay small (int8/float16 where sensible,
+  prune non-best epochs).
