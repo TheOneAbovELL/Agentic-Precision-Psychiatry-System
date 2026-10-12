@@ -62,14 +62,14 @@ def test_shapes_hashes_and_round_trip(cfg, processed, mname: str, tmp_path: Path
     assert sf.flat.shape[1] == m.n_channels * sf.node.shape[-1] + sf.pairs.shape[1] + sf.regional.shape[1] + n_bands
     assert np.isfinite(sf.flat).all() and np.isfinite(sf.adjacency).all() and np.isfinite(sf.node).all()
     assert sf.channel_hash == m.channel_hash and sf.feature_set_version == FEATURE_SET_VERSION and sf.synthetic
-    assert sf.preprocess_config_hash == cfg.section_hash("data", "preprocess")
+    assert sf.preprocess_config_hash == cfg.preprocess_hash
     assert sf.load_epochs().shape == (sf.n_epochs, m.n_channels, int(2.0 * sf.sfreq))
     fp = save_subject_features(sf, tmp_path / "x.npz")
     back = load_subject_features(fp)
     assert back.node_names == sf.node_names and np.array_equal(back.flat, sf.flat) and back.info["timing_s"]
     assert np.allclose(back.conn, sf.conn, atol=1e-3) and np.allclose(back.adjacency, sf.adjacency, atol=1e-3)  # float16 on disk
     assert back.adjacency.shape == sf.adjacency.shape and (back.adjacency[..., np.arange(m.n_channels), np.arange(m.n_channels)] == 0).all()
-    check_compatible(back, m, cfg.section_hash("data", "preprocess"), features_config_hash=cfg.section_hash("features"))
+    check_compatible(back, m, cfg.preprocess_hash, features_config_hash=cfg.section_hash("features"))
 
 
 def test_mismatched_montage_is_refused(cfg, processed) -> None:

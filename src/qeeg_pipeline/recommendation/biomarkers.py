@@ -1,0 +1,162 @@
+"""WU-26: deterministic biomarker comparison - the agent's "supporting qEEG findings" without any LLM.
+
+For each characteristic biomarker of a profile, resolve it against the subject's flat feature vector and
+the montage (region mean of a per-channel feature, a homologous-pair asymmetry, a single channel, or a
+global connectivity summary), look up the training-cohort reference (mean, sd, n stored at training
+time), and report value, z-score and whether the direction matches. Anything that cannot be resolved
+on this montage or feature set is reported as ``not_evaluable`` with the reason, never dropped.
+"""
+from __future__ import annotations
+
+import json
+import logging
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any, Iterable, Mapping
+
+import numpy as np
+import pandas as pd
+
+from qeeg_pipeline.montage import Montage
+from qeeg_pipeline.recommendation.knowledge_base import Biomarker, KnowledgeBase, SubtypeProfile
+
+logger = logging.getLogger(__name__)
+
+REFERENCE_STATS_VERSION = 1
+
+
+class ReferenceError(ValueError):
+    pass
+
+
+def resolve_biomarker(bm: Biomarker, flat: Mapping[str, float], montage: Montage) -> tuple[str, float | None, str]:
+    """Return ``(resolved_name, value, reason)``; value None means not evaluable (reason says why)."""
+    feature, target = bm.feature, bm.region_or_pair
+    # 1) global connectivity summary or any feature that already exists as a flat column
+    if feature.startswith("conn_global"):
+        name = f"{feature}_{bm.band}" if bm.band and not feature.endswith(bm.band) else feature
+        return (name, float(flat[name]), "") if name in flat else (name, None, f"feature '{name}' not in the feature set")
+    # 2) homologous pair asymmetry: feature "asym_<band>" + pair "L_R"
+    if feature.startswith("asym_"):
+        if "_" not in target:
+            return (feature, None, f"asymmetry needs a LEFT_RIGHT pair, got '{target}'")
+        name = f"{feature}_{target}"
+        if name in flat:
+            return name, float(flat[name]), ""
+        left, right = target.split("_", 1)
+        if left not in montage.channels or right not in montage.channels:
+            return name, None, f"pair {target} is not in montage '{montage.name}'"
+        return name, None, f"asymmetry '{name}' was not computed (pair not in the montage's homologous_pairs)"
+    # 3) per-channel feature over a region, a channel, or all channels
+    if target == "global":
+        chans = list(montage.channels)
+    elif target in montage.regions:
+        chans = list(montage.regions[target])
+    elif target in montage.channels:
+        chans = [target]
+    else:
+        return (f"{target}:{feature}", None, f"'{target}' is neither a region, a channel nor a pair of montage '{montage.name}'")
+    cols = [f"{c}__{feature}" for c in chans]
+    present = [c for c in cols if c in flat]
+    if not present:
+        return (f"{target}:{feature}", None, f"feature '{feature}' is not in the feature set")
+    if len(present) < len(cols):
+        logger.warning("biomarker %s@%s: %d/%d channels available", feature, target, len(present), len(cols))
+    return f"{target}:{feature}", float(np.mean([flat[c] for c in present])), ""
+
+
+@dataclass
+class ReferenceStats:
+    """Per resolved-biomarker mean/sd/n from TRAINING subjects, stored at training time."""
+    stats: dict[str, dict[str, float]] = field(default_factory=dict)
+    fitted_on_subjects: list[str] = field(default_factory=list)
+    montage: str = ""
+    kb_hash: str = ""
+    version: int = REFERENCE_STATS_VERSION
+
+    def fit(self, table: pd.DataFrame, train_subjects: Iterable[str], kb: KnowledgeBase, montage: Montage) -> "ReferenceStats":
+        allowed = set(train_subjects)
+        rows = table.set_index("subject_id")
+        missing = sorted(allowed - set(rows.index))
+        if missing:
+            raise ReferenceError(f"training subjects without feature rows: {missing[:10]}")
+        values: dict[str, list[float]] = {}
+        for sid in sorted(allowed):
+            flat = rows.loc[sid].to_dict()
+            for p in kb.profiles:
+                for bm in p.characteristic_biomarkers:
+                    name, v, _ = resolve_biomarker(bm, flat, montage)
+                    if v is not None:
+                        values.setdefault(name, []).append(v)
+        self.stats = {k: {"mean": float(np.mean(v)), "std": float(np.std(v, ddof=1)) if len(v) > 1 else 0.0, "n": len(v)}
+                      for k, v in values.items()}
+        self.fitted_on_subjects, self.montage, self.kb_hash = sorted(allowed), montage.name, kb.content_hash
+        return self
+
+    def save(self, path: str | Path) -> Path:
+        p = Path(path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(asdict(self), indent=1), encoding="utf-8")
+        return p
+
+    @classmethod
+    def load(cls, path: str | Path) -> "ReferenceStats":
+        d = json.loads(Path(path).read_text(encoding="utf-8"))
+        if d.get("version") != REFERENCE_STATS_VERSION:
+            raise ReferenceError(f"{path}: reference stats version {d.get('version')} != {REFERENCE_STATS_VERSION}")
+        return cls(**d)
+
+
+@dataclass
+class BiomarkerFinding:
+    feature: str
+    region_or_pair: str
+    band: str | None
+    expected_direction: str
+    resolved_name: str
+    status: str                       # evaluated | not_evaluable
+    value: float | None = None
+    reference_mean: float | None = None
+    reference_sd: float | None = None
+    reference_n: int | None = None
+    z: float | None = None
+    direction_match: bool | None = None
+    meets_threshold: bool | None = None
+    reason: str = ""
+    note: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def compare_biomarkers(flat: Mapping[str, float], profile: SubtypeProfile, montage: Montage, stats: ReferenceStats,
+                       ) -> list[BiomarkerFinding]:
+    out: list[BiomarkerFinding] = []
+    for bm in profile.characteristic_biomarkers:
+        name, value, reason = resolve_biomarker(bm, flat, montage)
+        f = BiomarkerFinding(bm.feature, bm.region_or_pair, bm.band, bm.direction, name, "not_evaluable", note=bm.note)
+        if value is None:
+            f.reason = reason
+        elif name not in stats.stats:
+            f.value, f.reason = value, f"no training reference for '{name}' (stats fitted on montage {stats.montage})"
+        else:
+            ref = stats.stats[name]
+            sd = ref["std"] if ref["std"] > 1e-12 else None
+            f.status, f.value = "evaluated", value
+            f.reference_mean, f.reference_sd, f.reference_n = ref["mean"], ref["std"], int(ref["n"])
+            if sd is None:
+                f.reason = "reference sd is zero; z undefined"
+                f.z = None
+            else:
+                f.z = float((value - ref["mean"]) / sd)
+                f.direction_match = (f.z > 0) if bm.direction == "increased" else (f.z < 0)
+                f.meets_threshold = (abs(f.z) >= bm.threshold_z) if bm.threshold_z is not None else None
+        out.append(f)
+    return out
+
+
+def findings_summary(findings: list[BiomarkerFinding]) -> dict[str, Any]:
+    ev = [f for f in findings if f.status == "evaluated" and f.z is not None]
+    return {"n_biomarkers": len(findings), "n_evaluated": len(ev), "n_not_evaluable": len(findings) - len(ev),
+            "n_direction_match": sum(1 for f in ev if f.direction_match),
+            "mean_abs_z": float(np.mean([abs(f.z) for f in ev])) if ev else None}

@@ -59,4 +59,5 @@ model:
     transformer: {enabled: true, embedding_dim: 32, token_type: patch, depth: 2, heads: 2}
   fusion: {rule: concat_mlp, branch_dropout: 0.1}
 agent:
+  mode: development          # placeholder knowledge base -> every output watermarked
   low_confidence_threshold: 0.5

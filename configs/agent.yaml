@@ -1,11 +1,16 @@
-# Recommendation Agent config (Phases 8-9).
-knowledge_base_path: knowledge_base/subtype_profiles.placeholder.json   # PLACEHOLDER until the authoritative source is supplied (WU-25)
+# Recommendation Agent config (Phases 8-9 / WU-25..27). See docs/knowledge_base_howto.md.
+knowledge_base_path: knowledge_base/subtype_profiles.placeholder.json   # PLACEHOLDER until the authoritative source is supplied (D-003)
 knowledge_base_schema: knowledge_base/subtype_profiles.schema.json
+mode: development              # development (placeholders allowed, outputs watermarked) | clinical_review (VERIFIED content only)
 llm:
-  provider: null
-  model: null
-  temperature: 0.0
-  max_tokens: null
-low_confidence_threshold: null # decided with the owner/guide
+  provider: offline            # offline = deterministic template, no network; anthropic = needs ANTHROPIC_API_KEY
+  model: null                  # anthropic: the-model-id
+  temperature: 0.0             # only for providers that accept sampling parameters (current models do not)
+  effort: low                  # anthropic: output_config.effort
+  max_tokens: 2000
+  timeout_s: 60.0
+low_confidence_threshold: null # decided with the owner/guide; the dev profile uses 0.5
 disclaimer: "AI-generated clinical decision support for qualified clinician review."
+low_confidence_text: "low confidence - clinician review required"
 log_dir: reports/agent_logs
+reference_stats_path: null     # ReferenceStats JSON written by the training run (biomarker z-scores)

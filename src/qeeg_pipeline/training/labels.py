@@ -61,6 +61,9 @@ class FileLabels:
     def __post_init__(self) -> None:
         if "subject_id" not in self.table.columns or self.column not in self.table.columns:
             raise LabelError(f"FileLabels needs columns 'subject_id' and '{self.column}'")
+        dup = self.table[self.table.duplicated("subject_id", keep=False)]
+        if len(dup) and dup.groupby("subject_id")[self.column].nunique().gt(1).any():
+            raise LabelError(f"conflicting labels for subjects {sorted(dup['subject_id'].unique())[:10]}")
         self._map = self.table.drop_duplicates("subject_id").set_index("subject_id")[self.column]
 
     def labels(self, subject_ids: list[str]) -> pd.Series:
@@ -114,6 +117,8 @@ class RuleLabels:
             raise LabelError("RuleLabels has no rules: the authoritative thresholds have not been supplied (D-003)")
         out = {}
         for sid in subject_ids:
+            if sid not in self.features.index:
+                raise LabelError(f"no feature row for subject {sid}")
             row = self.features.loc[sid]
             matches = [r.name for r in self.rules if self._match(row, r)]
             if matches:

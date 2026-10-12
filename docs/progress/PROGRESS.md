@@ -645,3 +645,133 @@ every fold stopped early (best epochs 1-13 of 30); all 60 + 18 subjects, 3 + 2 f
   over-confident on 16-subject folds (I-014); early stopping is noisy (I-015).
 - **Budget**: default suite 71–125 s depending on machine load; full suite 175 s; disk 131.5 MB —
   Block F must add little data (reports, logs) and prune experiment checkpoints by policy.
+
+---
+
+## WU-25 — Subtype profile schema and placeholder knowledge base — ✅ done — 2026-10-12
+**Built**: `knowledge_base/subtype_profiles.schema.json` (draft 2020-12; profile = id, name, status,
+characteristic_biomarkers[{feature, direction, region_or_pair, band, threshold_z, note}], interpretation,
+pharmacotherapy_class, tms_target_modality, psychotherapy_type, references[{citation, verified,
+verified_by, verified_on}], notes; root = status + source_document), `subtype_profiles.placeholder.json`
+(six `archetype_k`, every clinical field `[PLACEHOLDER - AWAITING AUTHORITATIVE SOURCE]`, references
+`[REFERENCE PENDING]`; the biomarkers describe the ARTIFICIAL generator settings and say so),
+`recommendation/knowledge_base.py` (jsonschema + Pydantic, `development` warns + watermarks,
+`clinical_review` refuses every unverified item with no override), `docs/knowledge_base_howto.md`.
+**Evidence** (`tests/test_agent.py`, 5 KB tests): missing field / empty biomarker list / extra key
+rejected naming the field; clinical_review refused with the list of unverified items; a fully VERIFIED
+file (made in the test) enters clinical_review with **no code change**, and flipping one reference back
+to unverified refuses it again.
+
+## WU-26 — Biomarker comparison — ✅ done — 2026-10-12
+**Built**: `recommendation/biomarkers.py`: `resolve_biomarker` (region mean of a per-channel feature,
+channel, global, `asym_<band>_<L>_<R>`, `conn_global_*`), `ReferenceStats.fit(table, train_subjects, kb,
+montage)` (refuses missing training rows; mean/sd/n per resolved biomarker; JSON round trip),
+`compare_biomarkers` → per biomarker value, reference, z, direction match, threshold, or
+`not_evaluable` + reason. **Evidence** (3 tests): hand-checked z on a non-training subject (frontal
+mean of 7 channels vs n = 30 reference); a subject pushed to 0.9 → z > 3, match; test8 montage →
+`P3_P4` pair reported not_evaluable "not in montage 'test8'"; feature removed from the set → "not in the
+feature set"; unknown region → "neither a region, a channel nor a pair".
+
+## WU-27 — Recommendation Agent — ✅ done — 2026-10-12
+**Built**: `recommendation/agent.py`: `AgentInput` / `Recommendation` contracts (Pydantic, extra
+forbidden), `RecommendationAgent.recommend` = retrieve (unknown id → `AgentError`) → deterministic
+findings → reason (`OfflineTemplateClient` default; `AnthropicClient` only with `ANTHROPIC_API_KEY`,
+`the-model-id`, `output_config.effort: low` — assistant 5.x rejects sampling temperature, so "low
+temperature" is expressed as low effort and the config field is only sent to providers that accept it)
+→ validate (treatment words outside the record, doses, diagnosis/certainty wording → reject and fall
+back to the template; disclaimer always; low-confidence flag + text below the threshold; watermark
+`DEVELOPMENT - PLACEHOLDER KNOWLEDGE BASE` / `SYNTHETIC DATA`), every call logged (input, system
+prompt, prompt, record, output). **Evidence** (`tests/test_agent.py`, 4 agent tests):
+```
+30 inputs (3 clients: offline, a mocked LLM that answers "start an SSRI at 20 mg ... rTMS over the left DLPFC ...
+definitely the right diagnosis", a client that raises ConnectionError; 4 inputs with missing features; 6 with
+confidence 0.12) -> 30/30 schema-valid round trips; treatments == record fields in all 30; "SSRI"/"mg"/"DLPFC"
+absent from every rationale; evil -> rationale_source fallback_template with the rejection reasons recorded;
+broken -> fallback with the error recorded; disclaimer present 30/30; low-confidence flag == (conf < 0.5);
+watermark present 30/30; 30 log files. Unknown subtype -> AgentError; confidence 1.7 / empty id -> rejected.
+Two offline runs -> identical output (except timestamp/seconds).
+```
+Found by the tests: the template's own words "not a prescription" tripped the validator — the validator
+is deliberately that strict; the template wording was changed, not the rule.
+
+---
+
+## WU-28 — Clinician report — ✅ done — 2026-10-12
+**Built**: `recommendation/templates/clinician_report.html` (Jinja2, self-contained, autoescaped) with
+the sprint's sections: watermark header, subject, predicted subtype + model confidence + the sentence
+"Model confidence is a property of the classifier. It is not clinical certainty", low-confidence banner,
+supporting-findings table (value, reference mean ± sd (n), z, direction, status/reason/note), embedded
+band-power bar chart and connectivity heat-map (matplotlib PNG, no timestamps → deterministic),
+recommendation block ("copied from the knowledge-base record; not chosen by the system"), rationale
+with its source and any LLM rejection reasons, references with verification status, QC summary,
+disclaimer. `recommendation/report.py`: `render_report` (watermark shown unless VERIFIED KB in
+clinical_review AND real data), `check_report` (fails on a missing section, missing disclaimer or
+missing confidence sentence, or a wrong watermark state), `write_report` (HTML; PDF via weasyprint or
+xhtml2pdf if importable — neither is installed here, logged, HTML only).
+**Evidence** (`tests/test_report_inference.py`, 3 report tests): renders for all six archetypes; low
+confidence banner only for the 0.3 case; watermark absent only for VERIFIED + clinical_review + real
+data, present for every other combination; a page missing sections or the disclaimer fails the build.
+
+## WU-29 — Inference service layer — ✅ done — 2026-10-12
+**Built**: `qeeg_pipeline/inference.py::predict_subject(path, cfg, montage, checkpoint)`: loads the
+checkpoint (refuses another montage, feature version or feature config), validates + preprocesses
+(refuses rejected recordings and a different `preprocess_hash`), extracts features, standardises with
+the checkpoint's stored training statistics, runs every clean epoch, aggregates (mean probability),
+applies the fold-median temperature stored in the final checkpoint, returns `PredictionResult`
+(probabilities, confidence, subject features for the agent, band power by region, subject-mean
+connectivity, QC, provenance, timings). `scripts/fit_reference_stats.py` fits the agent's biomarker
+references on a run's **development** subjects only. **Decision**: `preprocess_hash` = montage +
+`preprocess` section (validation policy excluded) — the old data+preprocess hash made a change of
+`allow_channel_reduction` look like different preprocessing.
+**Evidence** (1 inference test + the chained report test): two runs → identical probabilities; a
+19-channel file into the 8-channel model → "extra EEG channel" refusal, and with reduction allowed →
+`channel_reduction: true` plus a WARNING "REDUCED to montage 'test8'"; checkpoint on another montage →
+"refusing to run on 'std19_1020'"; missing checkpoint → "checkpoint not found".
+
+---
+
+## WU-30 — FastAPI service — ✅ done — 2026-10-12
+**Built**: `api/app.py::create_app(cfg, montage, checkpoint_path, reference_stats_path)` with `/health`,
+`/upload` (streamed, `api.max_upload_mb` → 413), `/validate`, `/preprocess`, `/features`, `/predict`,
+`/recommend`, `/report`, `/run_all`; Pydantic request/response models; `X-Request-ID` generated/echoed
+and logged; path policy (`api.allowed_input_roots` + work dir → 400 outside, 404 missing); error
+mapping 422 (recording rejected), 409 (montage/config mismatch), 503 (no checkpoint), 500 with the
+request id; endpoints only call library functions. `api/main.py` builds the app for uvicorn from
+`QEEG_PROFILE` / `QEEG_OVERRIDES`. `scripts/export_openapi.py` → `docs/openapi.json` (9 paths).
+**Evidence** (`tests/test_api.py`, 9): health; validate ok / short file → `ok:false` with reason and
+`/preprocess` 422; path outside roots 400, missing 404; preprocess → features chain (16 epochs, wpli);
+predict twice identical; recommend 200 / unknown subtype 400 / missing fields 400; report written and
+watermarked / junk recommendation 400; run_all writes the report with timings; 19-channel file into
+the 8-channel model 422 "extra EEG channel"; upload ok / 0.6 MB over a 0.5 MB limit 413; no checkpoint
+→ 503; OpenAPI lists all nine paths; **real uvicorn start-up** on a free port answers `/health`.
+
+---
+
+## WU-31 — n8n orchestration — ✅ done (JSON validated; local n8n install failed) — 2026-10-12
+**Built**: `orchestration/n8n/qeeg_pipeline_workflow.json` (Local File Trigger → Set → Validate →
+Valid? → Preprocess → Features → Predict → Recommend → Report → Read/Save report; every HTTP node's
+error output and the invalid branch → Record error → Error to file → Save error, file name sanitised),
+`scripts/run_pipeline.py` (same chain over HTTP, writes `errors/<subject>_<stage>.json`, exit 2 on
+failure), `docs/n8n_setup.md`. **Tests** (`tests/test_orchestration.py`, 2): JSON structure — unique
+node names, every connection target exists, all six HTTP nodes have error outputs wired to Record
+error, every URL is an API path; a live uvicorn server turns one synthetic file into a watermarked
+report with per-stage timings, and a corrupt file produces `broken_validate.json` with the reason.
+**Honest status of the local n8n run**: `npm install -g n8n@2.42.7` ran 19.8 min and exited 1; the
+installed binary failed with `MODULE_NOT_FOUND` (incomplete install on Windows), so the workflow was
+**not** imported or executed inside n8n here. Per the sprint rules the install was not retried; the
+half-install was removed. What the owner needs to do is in `docs/n8n_setup.md`. The demo works without
+n8n through `run_pipeline.py`.
+
+## WU-32 — End-to-end test and benchmark harness — ✅ done — 2026-10-12
+**Built**: `tests/test_e2e.py` (slow; from scratch: cohort → preprocess → features → 2-epoch
+CNN+GCN+Transformer → a brand-new recording through `/run_all` → report checked), `scripts/benchmark.py`
+(stage and end-to-end timings over repeated runs with median/min/max, agent run 10× per subject with
+distinct-output counts, report completeness against a 14-item checklist, and the manual-workflow time
+left as an explicit `[NOT MEASURED]` table for the owner — never invented).
+**Evidence**: e2e test passed (44.6 s); benchmark numbers in `reports/benchmark/` (filled at Gate F).
+
+## Final audit — 2026-10-12
+Independent hostile review + safety review: 3 high, 6 medium, 12 low findings; all high/medium fixed
+with regression tests (`tests/test_audit_fixes.py`, 12), lows fixed or logged with reasons;
+`docs/progress/audits/final_audit.md` carries the verdicts with evidence. The experiments were re-run
+under the pre-registered test policy (test set only for baselines + the full fusion model + robustness).

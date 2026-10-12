@@ -28,6 +28,7 @@ from qeeg_pipeline.preprocessing.base import PreprocessingError
 from qeeg_pipeline.preprocessing.epoching import epochs_to_array_uv, make_epochs, rereference
 from qeeg_pipeline.preprocessing.filtering import filter_and_resample
 from qeeg_pipeline.preprocessing.ica import run_ica
+from qeeg_pipeline.utils.names import safe_name
 
 logger = logging.getLogger(__name__)
 
@@ -133,11 +134,12 @@ def preprocess_recording(path: str | Path, cfg: ProjectConfig, montage: Montage,
                          synthetic: bool = False, session: str = "") -> QCRecord:
     """Run every step; never raises for a bad recording (the QC record says why), only for bugs/config."""
     p = Path(path)
-    sid = subject_id or p.stem.replace("_raw", "")
+    sid = safe_name(subject_id or p.stem.replace("_raw", ""), "subject_id")
+    session = safe_name(session, "session") if session else ""
     pre = cfg.preprocess
     seed = pre.random_seed if seed is None else seed
     qc = QCRecord(subject_id=sid, path=str(p), montage=montage.name, channel_hash=montage.channel_hash,
-                  config_hash=cfg.hash, preprocess_config_hash=cfg.section_hash("data", "preprocess"),
+                  config_hash=cfg.hash, preprocess_config_hash=cfg.preprocess_hash,
                   synthetic=synthetic, session=session)
     out = Path(out_dir)
     stem = f"{sid}_{session}" if session else sid
@@ -152,6 +154,8 @@ def preprocess_recording(path: str | Path, cfg: ProjectConfig, montage: Montage,
     try:
         t0 = time.perf_counter()
         raw, info = load_recording(p)
+        if (raw.info.get("subject_info") or {}).get("his_id") == "SYNTHETIC":   # written by the generator (WU-05)
+            qc.synthetic = synthetic = True
         qc.sfreq_in, qc.duration_s, qc.channels_found = info.sfreq, round(info.duration_s, 3), info.ch_names
         res = validate_recording(raw, info, montage, cfg.data)
         qc.validation_notes, qc.channel_reduction = res.warnings, res.reduced
@@ -289,7 +293,7 @@ def preprocess_cohort(subjects_csv: str | Path, raw_dir: str | Path, cfg: Projec
         "iclabel_available": bool(ok["ica_iclabel_available"].all()) if len(ok) else None,
         "total_time_s": round(time.perf_counter() - t_start, 1), "montage": montage.name,
         "channel_hash": montage.channel_hash, "config_hash": cfg.hash,
-        "preprocess_config_hash": cfg.section_hash("data", "preprocess"),
+        "preprocess_config_hash": cfg.preprocess_hash,
         "synthetic": bool(summary["synthetic"].all()) if len(summary) else None,
     }
     (out / "qc_summary.json").write_text(json.dumps(totals, indent=2), encoding="utf-8")

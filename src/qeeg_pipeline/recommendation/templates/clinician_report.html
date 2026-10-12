@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>qEEG subtype report – {{ rec.subject_id }}</title>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #222; margin: 24px; max-width: 900px; }
+  h1 { font-size: 18px; margin: 0 0 4px 0; }
+  h2 { font-size: 14px; border-bottom: 1px solid #999; margin-top: 20px; padding-bottom: 2px; }
+  .watermark { background: #fff3cd; border: 2px solid #c9a200; color: #5a4a00; padding: 8px 12px; font-weight: bold;
+               letter-spacing: 0.5px; margin-bottom: 12px; }
+  .lowconf { background: #fde2e1; border: 2px solid #b00020; color: #6a0012; padding: 8px 12px; font-weight: bold; margin: 8px 0; }
+  .disclaimer { border: 1px solid #333; padding: 8px 12px; margin-top: 16px; font-weight: bold; }
+  table { border-collapse: collapse; width: 100%; margin-top: 6px; }
+  th, td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; vertical-align: top; }
+  th { background: #eee; }
+  .muted { color: #666; }
+  .charts { display: flex; gap: 16px; flex-wrap: wrap; }
+  .charts img { border: 1px solid #ddd; }
+  .mono { font-family: Consolas, monospace; font-size: 11px; }
+  .kv td:first-child { width: 230px; font-weight: bold; background: #f7f7f7; }
+</style>
+</head>
+<body>
+
+{% if show_watermark %}
+<div class="watermark" id="watermark">{{ banner }} — not for clinical use</div>
+{% endif %}
+
+<h1>qEEG subtype classification and recommendation report</h1>
+<div class="muted">Generated {{ generated_at }} · montage {{ montage_name }} · mode {{ rec.mode }} · knowledge base {{ rec.provenance.knowledge_base_status }} ({{ rec.provenance.knowledge_base_hash }})</div>
+
+<h2 id="sec-subject">1. Subject</h2>
+<table class="kv">
+  <tr><td>Subject ID</td><td>{{ rec.subject_id }}</td></tr>
+  <tr><td>Data source</td><td>{% if rec.synthetic %}SYNTHETIC (generated test data){% else %}recording{% endif %}</td></tr>
+  <tr><td>Model checkpoint</td><td class="mono">{{ rec.provenance.checkpoint_id or "—" }}</td></tr>
+  <tr><td>Config / feature set / preprocessing</td><td class="mono">{{ rec.provenance.config_hash or "—" }} / {{ rec.provenance.feature_set_version or "—" }} / {{ rec.provenance.preprocess_config_hash or "—" }}</td></tr>
+</table>
+
+<h2 id="sec-prediction">2. Predicted subtype and model confidence</h2>
+<table class="kv">
+  <tr><td>Predicted subtype</td><td><b>{{ rec.predicted_subtype }}</b> — {{ rec.subtype_name }}</td></tr>
+  <tr><td>Model confidence</td><td><b>{{ "%.2f"|format(rec.model_confidence) }}</b> (classifier probability for the predicted subtype)</td></tr>
+  <tr><td>Class probabilities</td><td class="mono">{% for k, v in rec.class_probabilities.items() %}{{ k }}: {{ "%.2f"|format(v) }}{% if not loop.last %} · {% endif %}{% endfor %}</td></tr>
+</table>
+<p><b>Model confidence is a property of the classifier. It is not clinical certainty</b> and must not be read as the probability that the subject has any condition.</p>
+{% if rec.low_confidence_flag %}
+<div class="lowconf" id="lowconf">{{ rec.low_confidence_text }}</div>
+{% endif %}
+
+<h2 id="sec-findings">3. Supporting qEEG findings (subject vs. the subtype record's biomarkers)</h2>
+<table>
+  <tr><th>Biomarker</th><th>Where</th><th>Band</th><th>Expected</th><th>Subject value</th><th>Reference mean ± sd (n)</th><th>z</th><th>Direction</th><th>Status / note</th></tr>
+  {% for f in rec.supporting_findings %}
+  <tr>
+    <td>{{ f.feature }}</td><td>{{ f.region_or_pair }}</td><td>{{ f.band or "—" }}</td><td>{{ f.expected_direction }}</td>
+    <td>{% if f.value is not none %}{{ "%.3f"|format(f.value) }}{% else %}—{% endif %}</td>
+    <td>{% if f.reference_mean is not none %}{{ "%.3f"|format(f.reference_mean) }} ± {{ "%.3f"|format(f.reference_sd) }} ({{ f.reference_n }}){% else %}—{% endif %}</td>
+    <td>{% if f.z is not none %}{{ "%+.2f"|format(f.z) }}{% else %}—{% endif %}</td>
+    <td>{% if f.direction_match is none %}—{% elif f.direction_match %}match{% else %}no match{% endif %}</td>
+    <td>{{ f.status }}{% if f.reason %}: {{ f.reason }}{% endif %}{% if f.note %} <span class="muted">({{ f.note }})</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+<p class="muted">Summary: {{ rec.findings_summary.n_direction_match }} of {{ rec.findings_summary.n_evaluated }} evaluable biomarkers point in the direction the record describes; {{ rec.findings_summary.n_not_evaluable }} not evaluable. z-scores are relative to the training cohort's mean and standard deviation.</p>
+
+<h2 id="sec-charts">4. Subject qEEG charts</h2>
+<div class="charts">
+  {% if band_png %}<img src="data:image/png;base64,{{ band_png }}" alt="relative band power by region">{% else %}<span class="muted">band-power chart not available</span>{% endif %}
+  {% if conn_png %}<img src="data:image/png;base64,{{ conn_png }}" alt="connectivity matrix">{% else %}<span class="muted">connectivity chart not available</span>{% endif %}
+</div>
+
+<h2 id="sec-recommendation">5. Recommendation (copied from the knowledge-base record; not chosen by the system)</h2>
+<table class="kv">
+  <tr><td>Interpretation (record)</td><td>{{ rec.interpretation }}</td></tr>
+  <tr><td>Pharmacotherapy class</td><td>{{ rec.pharmacotherapy_class }}</td></tr>
+  <tr><td>TMS target / modality</td><td>{{ rec.tms_target_modality }}</td></tr>
+  <tr><td>Psychotherapy type</td><td>{{ rec.psychotherapy_type }}</td></tr>
+</table>
+
+<h2 id="sec-rationale">6. Rationale</h2>
+<p>{{ rec.rationale }}</p>
+<p class="muted">Rationale source: {{ rec.rationale_source }}{% if rec.validation.llm_error %} (LLM error: {{ rec.validation.llm_error }}){% endif %}{% if rec.validation.rationale_problems_llm %} (LLM text rejected: {{ rec.validation.rationale_problems_llm|join("; ") }}){% endif %}</p>
+
+<h2 id="sec-references">7. References (with verification status)</h2>
+<table>
+  <tr><th>#</th><th>Citation</th><th>Verified</th><th>By / on</th></tr>
+  {% for r in rec.references %}
+  <tr><td>{{ loop.index }}</td><td>{{ r.citation }}</td><td>{% if r.verified %}yes{% else %}<b>NO</b>{% endif %}</td><td>{{ r.verified_by or "—" }} / {{ r.verified_on or "—" }}</td></tr>
+  {% endfor %}
+</table>
+
+<h2 id="sec-quality">8. Data quality (preprocessing QC)</h2>
+<table class="kv">
+  <tr><td>Status</td><td>{{ qc.get("status", "—") }}</td></tr>
+  <tr><td>Sampling rate in → out</td><td>{{ qc.get("sfreq_in", "—") }} → {{ qc.get("sfreq_out", "—") }} Hz</td></tr>
+  <tr><td>Duration</td><td>{{ qc.get("duration_s", "—") }} s</td></tr>
+  <tr><td>Channels interpolated</td><td>{% if qc.get("channels_interpolated") %}{{ qc["channels_interpolated"]|join(", ") }}{% else %}none{% endif %}</td></tr>
+  <tr><td>ICA components removed</td><td>{{ qc.get("ica_removed", [])|length }} of {{ qc.get("ica_n_components", "—") }}</td></tr>
+  <tr><td>Epochs kept / total</td><td>{{ qc.get("epochs_kept", "—") }} / {{ qc.get("epochs_total", "—") }}</td></tr>
+  <tr><td>Reference</td><td>{{ qc.get("reference", "—") }}</td></tr>
+  <tr><td>Validation notes</td><td>{{ qc.get("validation_notes", [])|join("; ") or "none" }}</td></tr>
+</table>
+
+<div class="disclaimer" id="sec-disclaimer">{{ rec.safety_disclaimer }}</div>
+<p class="muted">Agent version {{ rec.provenance.agent_version }} · LLM {{ rec.provenance.llm_provider }}{% if rec.provenance.llm_model %} ({{ rec.provenance.llm_model }}){% endif %} · generated {{ rec.generated_at }}</p>
+</body>
+</html>

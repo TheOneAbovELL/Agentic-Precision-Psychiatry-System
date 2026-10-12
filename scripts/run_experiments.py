@@ -57,6 +57,11 @@ def cohort_inputs(cfg, cohort: str):
     table = pd.read_csv(feat_dir / "subject_table.csv")
     subjects = pd.read_csv(cfg.resolve(cfg.data.metadata_dir) / cohort / "subjects.csv")
     class_names = cfg.model.class_names
+    if class_names is None:   # read the class order from the subtype profile file
+        from qeeg_pipeline.recommendation.knowledge_base import load_knowledge_base
+        kb = load_knowledge_base(cfg.agent.knowledge_base_path, cfg.agent.knowledge_base_schema or
+                                 "knowledge_base/subtype_profiles.schema.json", cfg.agent.mode)
+        class_names = kb.class_names
     labels = FileLabels(table, class_names, column=cfg.train.label_column).labels(table["subject_id"].tolist())
     hashes = subjects.set_index("subject_id")["content_hash"] if "content_hash" in subjects else None
     return feat_dir, table, labels, class_names, hashes
@@ -151,23 +156,25 @@ def main(argv: list[str] | None = None) -> int:
                       ("spectral+connectivity+nonlinear", ["spectral", "connectivity", "nonlinear"])):
         cols = list(META[:2]) + [c for f in fams for c in fam_cols[f]]
         sub = table[[c for c in cols if c in table.columns]]
-        res = run_baselines(sub, labels, spec, class_names, seed=cfg.train.random_seed, models=("logreg",), tag=f"ablation_{tag}")
+        res = run_baselines(sub, labels, spec, class_names, seed=cfg.train.random_seed, models=("logreg",),
+                            evaluate_test=False, tag=f"ablation_{tag}")          # CV only: the test set is not for selection
         e = res["models"]["logreg"]
-        rows.append(row_from(f"features:{tag} (logreg)", "ablation", e["cv"], e["test"], e["test_macro_f1_ci"],
-                             {"n_features": res["n_features"]}))
+        rows.append(row_from(f"features:{tag} (logreg)", "ablation", e["cv"], None, None, {"n_features": res["n_features"]}))
 
     # 3) deep: single branches, pairs, full fusion; fusion shuffled control
     deep: dict[str, dict] = {}
+    fusion_tag = "+".join(BRANCHES)
     for r in (1, 2, 3):
         for subset in itertools.combinations(BRANCHES, r):
             tag = "+".join(subset)
+            final = tag == fusion_tag                 # pre-registered: only the full fusion model touches the test set
             res = run_cross_validation(cfg, montage, feat_dir, labels, spec, class_names, branches=list(subset),
-                                       run_dir=run.dir, tag=tag)
+                                       run_dir=run.dir, tag=tag, evaluate_test=final)
             deep[tag] = res
-            rows.append(row_from(f"deep:{tag}", "deep", res["cv"], res["test"], res["test_macro_f1_ci"],
-                                 {"n_parameters": res["n_parameters"]["total"], "test_ece_calibrated": res["test_calibrated"]["ece"],
+            rows.append(row_from(f"deep:{tag}", "deep", res["cv"], res.get("test"), res.get("test_macro_f1_ci"),
+                                 {"n_parameters": res["n_parameters"]["total"],
+                                  "test_ece_calibrated": res["test_calibrated"]["ece"] if final else None,
                                   "seconds": sum(f["seconds"] for f in res["folds"])}))
-    fusion_tag = "+".join(BRANCHES)
     sh_res = run_cross_validation(cfg, montage, feat_dir, shuffled, spec, class_names, branches=list(BRANCHES),
                                   run_dir=run.dir, tag="fusion_shuffled", evaluate_test=False)
     rows.append(row_from("deep:fusion (shuffled labels)", "shuffled", sh_res["cv"], None, None))
@@ -182,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
             check_no_leakage(spec2, content_hashes=hashes2)
             save_splits(spec2, run.path("splits_robustness.json"))
             res2 = run_cross_validation(cfg, m2, feat2, labels2, spec2, class_names, branches=list(BRANCHES),
-                                        run_dir=run.dir, tag=f"fusion_{m2.name}")
+                                        run_dir=run.dir, tag=f"fusion_{m2.name}", evaluate_test=True)
             rows.append(row_from(f"deep:fusion on {m2.name} ({len(labels2)} subjects, {m2.n_channels} ch)", "robustness",
                                  res2["cv"], res2["test"], res2["test_macro_f1_ci"], {"n_parameters": res2["n_parameters"]["total"]}))
         except Exception as exc:  # noqa: BLE001 - robustness is reported, never hides the main run
@@ -205,8 +212,10 @@ def main(argv: list[str] | None = None) -> int:
         return "–" if v is None or (isinstance(v, float) and np.isnan(v)) else f"{v:.{d}f}"
     lines = [f"# {args.label} – PLUMBING CHECK ONLY – model comparison on {args.cohort}", "",
              "Synthetic archetypes are separable by construction; these numbers verify the pipeline (same subject-level",
-             "folds for every model, scaler/standardiser fitted on training subjects only, one held-out test evaluation,",
-             "shuffled labels at chance). They are **not** research results and say nothing about psychiatry.", "",
+             "folds for every model, scaler/standardiser fitted on training subjects only, shuffled labels at chance).",
+             "The held-out test set is evaluated ONLY for the three baselines and the pre-registered full fusion model",
+             "(and the robustness run); single branches, pairs and feature ablations are compared on cross-validation",
+             "alone so the test set never informs model selection. They are **not** research results.", "",
              f"Run `{run.run_id}` · config hash `{cfg.hash}` · {len(labels)} subjects / {len(class_names)} classes · "
              f"test {len(spec.test)} · {spec.n_folds} folds · chance macro-F1 {chance:.3f} · total {total_s / 60:.1f} min on CPU"
              + (" · **QUICK (3 epochs) smoke run**" if args.quick else ""), "",
@@ -216,7 +225,7 @@ def main(argv: list[str] | None = None) -> int:
         if "error" in r:
             lines.append(f"| {r['model']} | {r['kind']} | failed: {r['error'][:80]} | | | | | | |")
             continue
-        ci = f"[{fmt(r, 'test_ci_low', 2)}, {fmt(r, 'test_ci_high', 2)}]" if r.get("test_ci_low") is not None else ""
+        ci = f"[{fmt(r, 'test_ci_low', 2)}, {fmt(r, 'test_ci_high', 2)}]" if r.get("test_ci_low") is not None else "(CV only)"
         lines.append(f"| {r['model']} | {r['kind']} | {fmt(r, 'cv_macro_f1')} ± {fmt(r, 'cv_macro_f1_sd')} | {fmt(r, 'cv_accuracy')} | "
                      f"{fmt(r, 'cv_ece')} | {fmt(r, 'test_macro_f1')} {ci} | {fmt(r, 'test_accuracy')} | {fmt(r, 'test_ece')}"
                      f"{(' -> ' + fmt(r, 'test_ece_calibrated')) if r.get('test_ece_calibrated') is not None else ''} | "

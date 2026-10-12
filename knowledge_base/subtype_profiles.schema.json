@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qeeg-pipeline/subtype_profiles.schema.json",
+  "title": "Subtype profile knowledge base",
+  "description": "One record per predefined subtype. Content must come only from the project's authoritative source; placeholder records carry status PLACEHOLDER and are refused in clinical_review mode.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "status", "source_document", "profiles"],
+  "properties": {
+    "schema_version": {"type": "string", "const": "1.0"},
+    "status": {"type": "string", "enum": ["PLACEHOLDER", "DRAFT", "VERIFIED"]},
+    "source_document": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "reference", "verified_by", "verified_on"],
+      "properties": {
+        "title": {"type": "string"},
+        "reference": {"type": "string", "description": "citation, DOI or file path under docs/sources/"},
+        "verified_by": {"type": ["string", "null"]},
+        "verified_on": {"type": ["string", "null"], "format": "date"}
+      }
+    },
+    "profiles": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/profile"}
+    }
+  },
+  "$defs": {
+    "biomarker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["feature", "direction", "region_or_pair", "band"],
+      "properties": {
+        "feature": {"type": "string", "description": "feature name from docs/feature_dictionary.md with <band> filled in, e.g. rel_theta, asym_alpha, conn_global_wpli, sample_entropy"},
+        "direction": {"type": "string", "enum": ["increased", "decreased"]},
+        "region_or_pair": {"type": "string", "description": "montage region (frontal, ...), homologous pair as LEFT_RIGHT (F3_F4), a channel name, or global"},
+        "band": {"type": ["string", "null"]},
+        "threshold_z": {"type": ["number", "null"], "description": "optional |z| at which the finding counts as present; null = direction only"},
+        "note": {"type": "string"}
+      }
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["citation", "verified"],
+      "properties": {
+        "citation": {"type": "string"},
+        "verified": {"type": "boolean"},
+        "verified_by": {"type": ["string", "null"]},
+        "verified_on": {"type": ["string", "null"], "format": "date"}
+      }
+    },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "status", "characteristic_biomarkers", "interpretation", "pharmacotherapy_class",
+                   "tms_target_modality", "psychotherapy_type", "references"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+        "name": {"type": "string", "minLength": 1},
+        "status": {"type": "string", "enum": ["PLACEHOLDER", "DRAFT", "VERIFIED"]},
+        "characteristic_biomarkers": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/biomarker"}},
+        "interpretation": {"type": "string", "minLength": 1},
+        "pharmacotherapy_class": {"type": "string", "minLength": 1},
+        "tms_target_modality": {"type": "string", "minLength": 1},
+        "psychotherapy_type": {"type": "string", "minLength": 1},
+        "references": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/reference"}},
+        "notes": {"type": "string"}
+      }
+    }
+  }
+}

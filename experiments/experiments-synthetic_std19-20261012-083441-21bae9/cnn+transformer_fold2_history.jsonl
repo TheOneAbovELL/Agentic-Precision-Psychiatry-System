@@ -1,0 +1,10 @@
+{"epoch": 0, "train_loss": 1.7259570837020874, "lr": 0.0009972609476841367, "seconds": 1.94, "val_accuracy": 0.4375, "val_macro_f1": 0.402020202020202, "val_log_loss": 1.5975165657969104, "val_ece": 0.21414928138256067}
+{"epoch": 1, "train_loss": 1.2785246074199677, "lr": 0.0009890738003669028, "seconds": 1.91, "val_accuracy": 0.6875, "val_macro_f1": 0.5678571428571428, "val_log_loss": 0.8626156715666283, "val_ece": 0.3900983603671193}
+{"epoch": 2, "train_loss": 0.826813938220342, "lr": 0.0009755282581475768, "seconds": 1.84, "val_accuracy": 0.9375, "val_macro_f1": 0.9428571428571427, "val_log_loss": 0.5697415671239977, "val_ece": 0.33161457628011703}
+{"epoch": 3, "train_loss": 0.5462049096822739, "lr": 0.0009567727288213003, "seconds": 1.83, "val_accuracy": 0.9375, "val_macro_f1": 0.9428571428571427, "val_log_loss": 0.3717063874089952, "val_ece": 0.2283764444291592}
+{"epoch": 4, "train_loss": 0.3750697155793508, "lr": 0.0009330127018922195, "seconds": 1.73, "val_accuracy": 1.0, "val_macro_f1": 1.0, "val_log_loss": 0.29415674010375714, "val_ece": 0.23385183326900005}
+{"epoch": 5, "train_loss": 0.28817785357435544, "lr": 0.0009045084971874739, "seconds": 1.63, "val_accuracy": 1.0, "val_macro_f1": 1.0, "val_log_loss": 0.2343539075141776, "val_ece": 0.19892477244138718}
+{"epoch": 6, "train_loss": 0.26669286464651426, "lr": 0.0008715724127386972, "seconds": 1.54, "val_accuracy": 1.0, "val_macro_f1": 1.0, "val_log_loss": 0.16631340721034418, "val_ece": 0.14734629541635513}
+{"epoch": 7, "train_loss": 0.20646491547425588, "lr": 0.0008345653031794292, "seconds": 1.62, "val_accuracy": 1.0, "val_macro_f1": 1.0, "val_log_loss": 0.15481080238541678, "val_ece": 0.13913277909159663}
+{"epoch": 8, "train_loss": 0.14980049952864646, "lr": 0.0007938926261462366, "seconds": 1.67, "val_accuracy": 1.0, "val_macro_f1": 1.0, "val_log_loss": 0.18791011022471518, "val_ece": 0.16394555941224098}
+{"epoch": 9, "train_loss": 0.1872662836064895, "lr": 0.00075, "seconds": 2.17, "val_accuracy": 1.0, "val_macro_f1": 1.0, "val_log_loss": 0.15610198200862002, "val_ece": 0.13726257532835007}
