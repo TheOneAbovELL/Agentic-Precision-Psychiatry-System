@@ -44,8 +44,8 @@ class EncoderLayer(nn.Module):
 
 class TransformerBranch(nn.Module):
     def __init__(self, n_channels: int, n_times: int, *, token_type: str = "patch", patch_len: int = 25,
-                 d_model: int = 32, n_heads: int = 2, depth: int = 2, dropout: float = 0.1,
-                 positional: str = "sinusoidal", embedding_dim: int = 32, n_classes: int | None = None) -> None:
+                 d_model: int = 32, n_heads: int = 2, depth: int = 2, dropout: float = 0.1,  # not-a-channel-count
+                 positional: str = "sinusoidal", embedding_dim: int = 32, n_classes: int | None = None) -> None:  # not-a-channel-count
         super().__init__()
         if token_type not in ("patch", "channel"):
             raise ValueError(f"unknown token_type '{token_type}' (patch | channel)")

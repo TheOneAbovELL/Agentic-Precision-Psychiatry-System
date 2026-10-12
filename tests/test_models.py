@@ -109,7 +109,7 @@ def test_pyg_parity_with_dense_layer() -> None:
     dense = DenseGCNLayer(F, 8)
     pyg = PyGGCNLayer(F, 8)
     pyg.load_from_dense(dense)
-    batch = fake_batch(19, n=4)
+    batch = fake_batch(load_montage("std19_1020").n_channels, n=4)
     adj = batch["adj"].mean(1)
     out_dense = dense(batch["node"], normalise_adjacency(adj))
     out_pyg = pyg(batch["node"], adj)
@@ -139,7 +139,7 @@ def test_transformer_shapes_attention_overfit(mname: str, token_type: str) -> No
 def test_transformer_no_hard_coded_sequence_length() -> None:
     m = TransformerBranch(8, T, token_type="patch", patch_len=50, positional="sinusoidal", d_model=16)
     m.eval()
-    assert m.embed(torch.randn(2, 8, 750)).shape == (2, 32)       # a longer epoch just gives more patches
+    assert m.embed(torch.randn(2, 8, 750)).shape == (2, m.embedding_dim)   # a longer epoch just gives more patches
     learned = TransformerBranch(8, T, token_type="patch", patch_len=50, positional="learned", d_model=16)
     with pytest.raises(ValueError, match="learned positions"):
         learned.embed(torch.randn(2, 8, 750))

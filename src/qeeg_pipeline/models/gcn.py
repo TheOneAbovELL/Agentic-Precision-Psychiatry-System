@@ -39,7 +39,7 @@ class DenseGCNLayer(nn.Module):
 
 class GCNBranch(nn.Module):
     def __init__(self, n_channels: int, n_node_features: int, *, hidden: int = 32, n_layers: int = 2,  # not-a-channel-count
-                 embedding_dim: int = 32, dropout: float = 0.2, pooling: str = "attention", band_mode: str = "mean",
+                 embedding_dim: int = 32, dropout: float = 0.2, pooling: str = "attention", band_mode: str = "mean",  # not-a-channel-count
                  n_classes: int | None = None) -> None:
         super().__init__()
         if pooling not in ("mean", "attention"):

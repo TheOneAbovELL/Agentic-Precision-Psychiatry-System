@@ -182,7 +182,7 @@ class Trainer:
             metadata: dict[str, Any], epochs: int | None = None, resume_from: str | Path | None = None) -> TrainResult:
         tc = self.cfg.train
         set_seed(self.seed)
-        loader = make_loader(train_ds, tc.batch_size or 32, shuffle=True, seed=self.seed, num_workers=tc.num_workers)
+        loader = make_loader(train_ds, tc.batch_size or 32, shuffle=True, seed=self.seed, num_workers=tc.num_workers)  # not-a-channel-count
         history: list[dict[str, Any]] = []
         start_epoch, best_metric, best_epoch, bad_epochs = 0, -math.inf, -1, 0
         ckpt_path = self.run_dir / f"{self.tag}_best.pt"
