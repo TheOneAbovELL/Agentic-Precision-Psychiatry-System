@@ -31,4 +31,10 @@ nonlinear:
   sample_entropy_order: 2
   fractal_dimension: higuchi
   higuchi_kmax: 10
+graph:                           # how connectivity becomes GCN adjacency (reported with every artifact)
+  sparsify: none                 # none | threshold | topk  (profile: topk)
+  threshold: 0.0
+  top_k: 5
+  self_loops: false
+node_connectivity_strength: true # per-channel mean connectivity per band joins the GCN node features
 families_enabled: [spectral, connectivity, nonlinear]

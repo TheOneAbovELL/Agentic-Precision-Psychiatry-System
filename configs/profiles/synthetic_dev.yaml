@@ -35,6 +35,9 @@ features:
     window_s: 1.0            # 1 s Welch segments inside a 2 s epoch (3 segments at 50 % overlap, 1 Hz resolution)
   connectivity:
     measure: wpli
+  graph:
+    sparsify: topk           # keep each channel's 6 strongest edges, symmetrised
+    top_k: 6
 train:
   split:
     test_fraction: 0.25

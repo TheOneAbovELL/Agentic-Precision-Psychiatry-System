@@ -157,13 +157,31 @@ class NonlinearConfig(_Base):
     higuchi_kmax: int = Field(10, ge=2)
 
 
+class GraphConfig(_Base):
+    """How connectivity matrices become GCN adjacency (reported with every artifact)."""
+    sparsify: str = "none"                              # none | threshold | topk
+    threshold: float = Field(0.0, ge=0, le=1)           # keep edges >= threshold (sparsify=threshold)
+    top_k: int = Field(5, ge=1)                         # keep the k strongest edges per node (sparsify=topk)
+    self_loops: bool = False                            # add identity (the GCN layer adds its own by default)
+
+
 class FeaturesConfig(_Base):
     bands_hz: dict[str, list[float]]
     psd: PsdConfig = PsdConfig()
     spectral: SpectralConfig = SpectralConfig()
     connectivity: ConnectivityConfig = ConnectivityConfig()
     nonlinear: NonlinearConfig = NonlinearConfig()
+    graph: GraphConfig = GraphConfig()
+    node_connectivity_strength: bool = True             # add per-channel mean connectivity per band to node features
     families_enabled: list[str] = ["spectral", "connectivity", "nonlinear"]
+
+    @field_validator("families_enabled")
+    @classmethod
+    def _families(cls, v: list[str]) -> list[str]:
+        unknown = set(v) - {"spectral", "connectivity", "nonlinear"}
+        if unknown:
+            raise ValueError(f"unknown feature families {sorted(unknown)}")
+        return v
 
     @field_validator("bands_hz")
     @classmethod
