@@ -32,3 +32,5 @@ desktop.ini
 *.egg-info/
 build/
 dist/
+.coverage
+htmlcov/

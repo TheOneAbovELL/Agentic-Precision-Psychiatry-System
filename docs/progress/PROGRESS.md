@@ -145,3 +145,86 @@ tests/test_montage.py: 25 passed in 0.78s
   that way; add `synthetic.yaml` as the optional eighth stage in WU-05.
 - Full suite: **69 passed in 34.7 s, coverage 92 %** (590 statements). Tracked data on disk: 0.0 MB;
   whole tree excluding `.git`: 328 KB.
+
+---
+
+## WU-05 — Synthetic EEG generator — ✅ done — 2026-10-12 (commit `c12929d`)
+
+**Built**: `src/qeeg_pipeline/data/synthetic.py` + `configs/synthetic.yaml` + `scripts/make_synthetic_cohort.py`.
+Per channel: 1/f background (RMS 6 µV) + five band-limited oscillations (Gaussian-shaped spectra,
+centres 2.5/6/10/20/36 Hz) scaled by montage-region profile (posterior alpha ×2, frontal theta ×1.3…),
+a 20 % all-channel common component, a log-normal per-subject gain (sd 0.15). Six **artificial**
+archetypes: 0 reference; 1 frontal theta ×2.5/delta ×1.5; 2 alpha ×0.5, beta ×1.8; 3 right-lateralised
+alpha (log R/L 0.7); 4 lagged (12 ms) frontal–parietal alpha coupling; 5 beta ×1.5/gamma ×2 + lagged
+temporal–occipital theta coupling. Artifacts (all recorded per subject in `metadata.csv`): blinks
+8/min on Fp (×1.0) and other F (×0.4) channels, 120 µV Gaussian bumps; muscle bursts 2/min, 20–45 Hz,
+25 µV on T* channels; one flat or ×8-noisy bad channel in 25 % of subjects; 50 Hz mains at 2 µV.
+Output EDF (int16, via edfio) with FIF fallback; fixed `meas_date` so files are byte-identical per seed.
+Per-subject seed = sha256(cohort_seed, archetype, index). Schema extended with typed `CouplingConfig`
+and a cross-field validator (bands consistent, unique archetype names, no unknown band references).
+
+**Tests**: `tests/test_synthetic.py` (23): shapes/ranges on 8/19/32 ch; same seed → identical arrays;
+archetype_1 frontal theta > 2× reference; archetype_2 alpha < 0.5× and beta > 1.5×; archetype_3
+right/left posterior alpha ratio > 1.6 (reference 0.7–1.4); archetype_4 Fz–Pz lagged alpha correlation
+> reference + 0.2; occipital alpha > 2× frontal; artifacts injected and detectable (Fp1 ptp > 2× Pz,
+50 Hz line > 10× neighbour, flat std < 0.1 / noisy std > 3× median); cohort files load with MNE at
+the right rate/channels/duration and are byte-identical on re-run; 12 subjects → 12 distinct hashes
+and seeds; FIF fallback round-trips; metadata columns present.
+
+**Evidence**
+```
+> pytest                                   92 passed in 26.30s  (23 new)
+> make_synthetic_cohort --montage std19_1020 --out data/raw/synthetic_std19
+  cohort: 60 subjects, 19 channels, 34.6 MB ; generated 60 subjects in 10.2 s
+> make_synthetic_cohort --montage std32_1010 --subjects-per-archetype 3 --duration 30 --out data/raw/synthetic_std32_small
+  cohort: 18 subjects, 32 channels, 8.8 MB ; 3.4 s
+> make_synthetic_cohort --montage test8 --subjects-per-archetype 2 --duration 20 --out data/raw/synthetic_test8
+  cohort: 12 subjects, 8 channels, 1.0 MB ; 1.2 s
+  repository data size now 44.6 MB (budget: warn 150, fail 200)
+```
+
+**Decisions/assumptions**: FIF fallback writes float32 (`fmt="single"`), not int16 — MNE's `short`
+format needs calibration factors and rounded volt-scale data to zero (caught by a test). Flat bad
+channel is applied last so it carries no mains or oscillation (also caught by a test). The 32-channel
+and 8-channel cohorts are deliberately small (3×30 s, 2×20 s per archetype) to keep the session
+under budget; the generator itself is size-agnostic.
+
+**Honesty note**: these archetypes are separable by construction. Any classifier score on them is a
+plumbing check, never evidence about psychiatry.
+
+---
+
+## WU-06 — Loader and validator — ✅ done — 2026-10-12 (commit `5695c12`)
+
+**Built**: `src/qeeg_pipeline/data/loader.py`: `load_recording` (EDF/BDF/FIF, CSV with a JSON sidecar
+giving `sfreq`/`units`/optional `ch_names`), returning the file's **actual** channels, rate and
+duration (logged); `validate_recording` collects every failing rule rather than stopping at the first:
+ambiguous names, missing channels beyond `max_missing_channels`, extra EEG channels (allowed only with
+`allow_channel_reduction`, then logged as a reduction), auxiliary channels (EOG/ECG/EMG/trigger/ref)
+always dropped and logged, sampling rate vs an expected rate, minimum duration, NaN/inf, flat-channel
+fraction, implausible amplitude (> 5000 µV), signal too small (unit error), content hash for
+duplicate detection; `align_to_montage` picks, renames, reorders and positions channels, adding
+allowed-missing ones as zero signals marked bad; `build_subjects_table` writes `subjects.csv` and
+`rejected.csv` (with reasons). Scripts: `build_subjects_table.py`, `plot_synthetic_spectra.py`.
+
+**Tests**: `tests/test_loader.py` (22). Corrupt fixtures each rejected with the right reason:
+missing channel (names it), NaN block (names channel), wrong rate in sidecar (file says 500,
+expected 250), too short, flat fraction, millivolt amplitude, wrong units, 32→19 without permission;
+plus accepted-with-reduction, aux dropping, alias/case mapping, and a cohort table test where a
+byte-identical copy, a short file and an unreadable file land in `rejected.csv` while valid ones
+land in `subjects.csv` with disjoint paths.
+
+**Evidence**
+```
+> pytest --cov=qeeg_pipeline                  114 passed in 30.52s ; TOTAL 994 stmts 93%
+> build_subjects_table --raw-dir data/raw/synthetic_std19        -> 60 valid, 0 rejected
+> build_subjects_table --raw-dir data/raw/synthetic_std32_small  -> 18 valid, 0 rejected
+> build_subjects_table --raw-dir data/raw/synthetic_test8        -> 12 valid, 0 rejected
+  (first run of test8 at 20 s: 12/12 rejected "duration 20.0 s shorter than minimum 30 s" -
+   the validator doing its job; cohort regenerated at 40 s)
+> plot_synthetic_spectra -> reports/synthetic/SYNTHETIC_spectra_by_archetype_{std19_1020,std32_1010,test8}.png
+```
+
+**Fixed along the way**: rejected rows carried the absolute path instead of the relative one
+(dict-merge order; caught by the table test); `metadata.csv` was being treated as a CSV recording
+(now known table names are skipped with a log line, never silently).
