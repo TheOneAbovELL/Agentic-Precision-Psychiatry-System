@@ -9,10 +9,10 @@
   "subjects_with_interpolation": 1,
   "ica_removed_mean": 1.1111111111111112,
   "iclabel_available": true,
-  "total_time_s": 87.6,
+  "total_time_s": 106.6,
   "montage": "std32_1010",
   "channel_hash": "062f988223d71951",
-  "config_hash": "9db3ce355db1",
-  "preprocess_config_hash": "f4076ecb8af8",
+  "config_hash": "4fabdc8fafbb",
+  "preprocess_config_hash": "7146a4fa70f6",
   "synthetic": true
 }

@@ -1,0 +1,606 @@
+{
+ "tag": "gcn",
+ "branches": [
+  "gcn"
+ ],
+ "folds": [
+  {
+   "fold": 0,
+   "best_epoch": 9,
+   "best_metric": 0.942857142857143,
+   "seconds": 5.2,
+   "stopped_early": true,
+   "n_epochs_run": 15,
+   "checkpoint": "C:\\Users\\omjee\\OneDrive\\Desktop\\Minor Project\\experiments\\experiments-synthetic_std19-20261012-085054-f532b4\\gcn_fold0_best.pt",
+   "temperature": 1.4665506513094446,
+   "metrics": {
+    "accuracy": 0.9375,
+    "macro_f1": 0.942857142857143,
+    "log_loss": 0.5162732644404662,
+    "ece": 0.2651574518531561,
+    "brier": 0.24767907094213698
+   }
+  },
+  {
+   "fold": 1,
+   "best_epoch": 1,
+   "best_metric": 0.875,
+   "seconds": 2.2,
+   "stopped_early": true,
+   "n_epochs_run": 7,
+   "checkpoint": "C:\\Users\\omjee\\OneDrive\\Desktop\\Minor Project\\experiments\\experiments-synthetic_std19-20261012-085054-f532b4\\gcn_fold1_best.pt",
+   "temperature": 0.4345695822104955,
+   "metrics": {
+    "accuracy": 0.875,
+    "macro_f1": 0.875,
+    "log_loss": 0.7273067254581406,
+    "ece": 0.38137626834213734,
+    "brier": 0.38219522927208244
+   }
+  },
+  {
+   "fold": 2,
+   "best_epoch": 4,
+   "best_metric": 1.0,
+   "seconds": 3.4,
+   "stopped_early": true,
+   "n_epochs_run": 10,
+   "checkpoint": "C:\\Users\\omjee\\OneDrive\\Desktop\\Minor Project\\experiments\\experiments-synthetic_std19-20261012-085054-f532b4\\gcn_fold2_best.pt",
+   "temperature": 0.7240836603824672,
+   "metrics": {
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "log_loss": 0.35688990589133096,
+    "ece": 0.25695785321295256,
+    "brier": 0.19141955278929498
+   }
+  }
+ ],
+ "cv": {
+  "n_folds": 3,
+  "accuracy": {
+   "mean": 0.9375,
+   "sd": 0.0625,
+   "n": 3
+  },
+  "macro_f1": {
+   "mean": 0.9392857142857144,
+   "sd": 0.0625764838140544,
+   "n": 3
+  },
+  "macro_precision": {
+   "mean": 0.9638888888888889,
+   "sd": 0.03367876570272821,
+   "n": 3
+  },
+  "macro_recall": {
+   "mean": 0.9444444444444445,
+   "sd": 0.055555555555555525,
+   "n": 3
+  },
+  "log_loss": {
+   "mean": 0.5334899652633126,
+   "sd": 0.18580760518588885,
+   "n": 3
+  },
+  "brier": {
+   "mean": 0.27376461766783816,
+   "sd": 0.09802643263605153,
+   "n": 3
+  },
+  "ece": {
+   "mean": 0.3011638578027487,
+   "sd": 0.06958686268161311,
+   "n": 3
+  },
+  "mean_model_confidence": {
+   "mean": 0.6707851098229488,
+   "sd": 0.10737779606645648,
+   "n": 3
+  },
+  "roc_auc_ovr_macro": {
+   "mean": 0.9729344729344729,
+   "sd": 0.030318798652126513,
+   "n": 3
+  },
+  "per_class_mean": {
+   "archetype_0": {
+    "precision": 0.8666666666666667,
+    "recall": 1.0,
+    "f1": 0.9166666666666666
+   },
+   "archetype_1": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "archetype_2": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "archetype_3": {
+    "precision": 0.9166666666666666,
+    "recall": 0.7777777777777777,
+    "f1": 0.7857142857142857
+   },
+   "archetype_4": {
+    "precision": 1.0,
+    "recall": 0.8888888888888888,
+    "f1": 0.9333333333333332
+   },
+   "archetype_5": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   }
+  },
+  "confusion_sum": [
+   [
+    8,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    8,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    8,
+    0,
+    0,
+    0
+   ],
+   [
+    2,
+    0,
+    0,
+    6,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    1,
+    7,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    0,
+    0,
+    8
+   ]
+  ]
+ },
+ "fold_metrics": [
+  {
+   "n": 16,
+   "accuracy": 0.9375,
+   "macro_f1": 0.942857142857143,
+   "macro_precision": 0.9583333333333334,
+   "macro_recall": 0.9444444444444445,
+   "log_loss": 0.5162732644404662,
+   "brier": 0.24767907094213698,
+   "ece": 0.2651574518531561,
+   "mean_model_confidence": 0.7219158690422773,
+   "confusion": [
+    [
+     3,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     3,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     2,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     3,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     1,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0,
+     2
+    ]
+   ],
+   "class_names": [
+    "archetype_0",
+    "archetype_1",
+    "archetype_2",
+    "archetype_3",
+    "archetype_4",
+    "archetype_5"
+   ],
+   "reliability": {
+    "bin_lower": [
+     0.30000000000000004,
+     0.4,
+     0.5,
+     0.6000000000000001,
+     0.7000000000000001,
+     0.9
+    ],
+    "confidence": [
+     0.3965865671634674,
+     0.44152748584747314,
+     0.5526478886604309,
+     0.6291649341583252,
+     0.7303043007850647,
+     0.9731531398636954
+    ],
+    "accuracy": [
+     0.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "count": [
+     1,
+     3,
+     3,
+     1,
+     1,
+     7
+    ]
+   },
+   "per_class": {
+    "archetype_0": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "support": 3
+    },
+    "archetype_1": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "support": 3
+    },
+    "archetype_2": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "support": 2
+    },
+    "archetype_3": {
+     "precision": 0.75,
+     "recall": 1.0,
+     "f1": 0.8571428571428571,
+     "support": 3
+    },
+    "archetype_4": {
+     "precision": 1.0,
+     "recall": 0.6666666666666666,
+     "f1": 0.8,
+     "support": 3
+    },
+    "archetype_5": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "support": 2
+    }
+   },
+   "roc_auc_ovr_macro": 0.9786324786324787
+  },
+  {
+   "n": 16,
+   "accuracy": 0.875,
+   "macro_f1": 0.875,
+   "macro_precision": 0.9333333333333332,
+   "macro_recall": 0.888888888888889,
+   "log_loss": 0.7273067254581406,
+   "brier": 0.38219522927208244,
+   "ece": 0.38137626834213734,
+   "mean_model_confidence": 0.5473973136395216,
+   "confusion": [
+    [
+     3,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     2,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     3,
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0,
+     3
+    ]
+   ],
+   "class_names": [
+    "archetype_0",
+    "archetype_1",
+    "archetype_2",
+    "archetype_3",
+    "archetype_4",
+    "archetype_5"
+   ],
+   "reliability": {
+    "bin_lower": [
+     0.30000000000000004,
+     0.4,
+     0.5,
+     0.8
+    ],
+    "confidence": [
+     0.3494361766747066,
+     0.4301886558532715,
+     0.5541443824768066,
+     0.8439363956451416
+    ],
+    "accuracy": [
+     0.8571428571428571,
+     0.0,
+     1.0,
+     1.0
+    ],
+    "count": [
+     7,
+     1,
+     3,
+     5
+    ]
+   },
+   "per_class": {
+    "archetype_0": {
+     "precision": 0.6,
+     "recall": 1.0,
+     "f1": 0.75,
+     "support": 3
+    },
+    "archetype_1": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "support": 2
+    },
+    "archetype_2": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "support": 3
+    },
+    "archetype_3": {
+     "precision": 1.0,
+     "recall": 0.3333333333333333,
+     "f1": 0.5,
+     "support": 3
+    },
+    "archetype_4": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "support": 2
+    },
+    "archetype_5": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "support": 3
+    }
+   },
+   "roc_auc_ovr_macro": 0.94017094017094
+  },
+  {
+   "n": 16,
+   "accuracy": 1.0,
+   "macro_f1": 1.0,
+   "macro_precision": 1.0,
+   "macro_recall": 1.0,
+   "log_loss": 0.35688990589133096,
+   "brier": 0.19141955278929498,
+   "ece": 0.25695785321295256,
+   "mean_model_confidence": 0.7430421467870474,
+   "confusion": [
+    [
+     2,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     3,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     3,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     2,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     3,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0,
+     3
+    ]
+   ],
+   "class_names": [
+    "archetype_0",
+    "archetype_1",
+    "archetype_2",
+    "archetype_3",
+    "archetype_4",
+    "archetype_5"
+   ],
+   "reliability": {
+    "bin_lower": [
+     0.4,
+     0.6000000000000001,
+     0.8,
+     0.9
+    ],
+    "confidence": [
+     0.45408078531424206,
+     0.6123424768447876,
+     0.865454763174057,
+     0.9744196619306292
+    ],
+    "accuracy": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "count": [
+     6,
+     1,
+     2,
+     7
+    ]
+   },
+   "per_class": {
+    "archetype_0": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "support": 2
+    },
+    "archetype_1": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "support": 3
+    },
+    "archetype_2": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "support": 3
+    },
+    "archetype_3": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "support": 2
+    },
+    "archetype_4": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "support": 3
+    },
+    "archetype_5": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "support": 3
+    }
+   },
+   "roc_auc_ovr_macro": 1.0
+  }
+ ],
+ "n_parameters": {
+  "gcn": 3009,
+  "fusion_mlp": 2502,
+  "total": 5511
+ }
+}
