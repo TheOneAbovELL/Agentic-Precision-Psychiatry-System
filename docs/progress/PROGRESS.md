@@ -228,3 +228,51 @@ land in `subjects.csv` with disjoint paths.
 **Fixed along the way**: rejected rows carried the absolute path instead of the relative one
 (dict-merge order; caught by the table test); `metadata.csv` was being treated as a CSV recording
 (now known table names are skipped with a log line, never silently).
+
+---
+
+## WU-07 — Filtering and resampling — ✅ done — 2026-10-12
+
+**Built**: `preprocessing/base.py` (`StepLog`, `PreprocessingError`), `preprocessing/filtering.py`:
+notch at mains + harmonics below Nyquist → zero-phase FIR band-pass (MNE "auto" transition bands
+reproduced in `fir_transition_bandwidths` and logged, with FIR length) → resample to `target_fs`.
+Operates on continuous data, never mutates the input. **Docs**: `docs/preprocessing.md` §1.
+**Tests**: `tests/test_filtering.py` (10).
+
+**Evidence**
+```
+tests/test_filtering.py: 10 passed
+ - 50 Hz tone power after notch-only (0.5-110 Hz band) < 2 % of before; alpha 8-12 Hz within 15 %
+ - full 1-45 Hz default: 50 Hz < 2 %, alpha within 15 %, FIR 'zero' phase, 1 Hz / 11.25 Hz transitions at 250 Hz
+ - 250->200, 500->250, 250->250: output sfreq == target_fs, duration preserved to 10 ms
+ - band-pass edge above Nyquist -> ValueError naming Nyquist
+```
+
+## WU-08 — Bad-channel detection and interpolation — ✅ done — 2026-10-12
+
+**Built**: `preprocessing/bad_channels.py`: `detect_bad_channels` (flat: std < 0.1 µV; noisy: robust z
+of log std > 5 **and** ≥ 3× median std, or high-frequency share z > 5 **and** ≥ 2× median; uncorrelated:
+median |r| with 4 nearest electrodes by montage 3-D distance < 0.1, flat neighbours excluded; channels
+marked bad on load always included; every channel's metrics kept), `interpolate_bad_channels`
+(spherical splines, `max_interpolate` = 3, rejection above with names and reasons).
+**Tests**: `tests/test_bad_channels.py` (13).
+
+**Evidence**
+```
+tests/test_bad_channels.py: 13 passed
+ - injected flat / x10-noisy / unrelated-noise channel each found with the right reason on 8, 19, 32 ch
+ - repaired channels: r > 0.15 with truth and >= 0.6 x their neighbours' r (synthetic ceiling ~0.3)
+ - smooth spatial field: zeroed channel recovered with r > 0.95 on all three montages (mechanism check)
+ - 5 clean subjects x 19 ch: 0/95 flagged (<= 5 % required)
+ - 4 flat channels -> PreprocessingError "exceed max_interpolate=3"
+Full suite: 133 passed in ~23 s
+```
+
+**Decisions**: D-009 — calibrating the detector exposed that the synthetic background was spatially
+independent (neighbour r ≈ 0.13 vs 0.5–0.9 in real EEG). `common_fraction` (0.3) now applies to the
+background too; the three cohorts, subjects tables and spectra plots were regenerated (sizes unchanged,
+46.0 MB on disk). Ratio guards were added because on homogeneous data the MAD is tiny and a channel 30 %
+louder reached z > 5.
+
+**Limitation (honest)**: interpolation quality can only be judged properly on real EEG; the synthetic
+cohort caps it at the common-variance share.
