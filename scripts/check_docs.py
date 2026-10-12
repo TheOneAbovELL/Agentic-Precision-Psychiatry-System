@@ -9,6 +9,10 @@ from qeeg_pipeline.paths import REPO_ROOT
 
 LINK = re.compile(r"\[[^\]]*\]\(([^)#\s]+)(?:#[^)]*)?\)")
 CODE_PATH = re.compile(r"`((?:configs|docs|scripts|src|tests|knowledge_base|orchestration|reports)/[A-Za-z0-9_./<>*+-]+)`")
+# Paths that documentation legitimately names before they exist: generated outputs and files the owner
+# creates when the real data / authoritative source arrives.
+FUTURE_OK = ("reports/pipeline", "reports/n8n", "reports/benchmark", "errors/",
+             "knowledge_base/subtype_profiles.json", "tests/fixtures/real/")
 
 
 def main() -> int:
@@ -26,7 +30,7 @@ def main() -> int:
                 broken.append(f"{md.relative_to(REPO_ROOT)}: link -> {target}")
         for m in CODE_PATH.finditer(text):
             target = m.group(1)
-            if any(ch in target for ch in "<>*"):
+            if any(ch in target for ch in "<>*") or target.startswith(FUTURE_OK):
                 continue
             checked += 1
             if not (REPO_ROOT / target).exists():
