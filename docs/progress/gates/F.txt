@@ -1,0 +1,36 @@
+GATE F - Agent, serving, orchestration - 2026-10-12 - PASS
+branch block-f-agent (WU-25..33, final audit fixes)
+
+1. Everything green on a clean clone
+   > git clone <repo> C:\Users\omjee\.venvs\cleanclone  (HEAD 6bec652, the last code commit)
+   > python -m venv .venv ; pip install -r requirements.txt -r requirements-optional.txt -e .
+   INSTALL EXIT: 0
+   > pytest tests/test_e2e.py tests/test_montage.py tests/test_environment.py -m "slow or not slow"
+   46 passed in 26.65s ; SMOKE EXIT: 0   (test_e2e: cohort -> preprocess -> features -> train -> /run_all -> report, from scratch)
+   Full suite in the development venv: 296 passed, coverage 92% (4119 statements)
+
+2. Both demos run
+   Demo 1 (synthetic research run): experiments/experiments-synthetic_std19-20261012-085054-f532b4, 9.4 min on CPU;
+     reports/models/SYNTHETIC_results_synthetic_std19.md (pre-registered test policy), comparison + calibration plots
+   Demo 2 (file -> report): scripts/run_pipeline.py through a live uvicorn server (tests/test_orchestration.py), and
+     /run_all via TestClient; benchmark: median 3.8 s per recording, 15/15 reports pass the 14-item checklist,
+     agent 10/10 identical outputs per subject (reports/benchmark/SYNTHETIC_benchmark_synthetic_std19.md)
+   n8n: workflow JSON validated structurally; local npm install FAILED (20 min, MODULE_NOT_FOUND) - recorded honestly
+     in PROGRESS.md (WU-31); owner instructions in docs/n8n_setup.md
+
+3. Safety review passed with evidence: docs/progress/audits/final_audit.md
+   (a) LLM never selects a treatment  (b) no clinical text outside the placeholder  (c) disclaimer on every output
+   (d) confidence never presented as certainty  (e) placeholder/synthetic always watermarked (server-decided)
+   (f) no invented citation  (g) clinical_review refuses unverified content, no override (loader + model validator)
+   3 high + 6 medium audit findings fixed with 12 regression tests (tests/test_audit_fixes.py)
+
+4. Placeholder knowledge base: knowledge_base/subtype_profiles.placeholder.json (status PLACEHOLDER, every clinical
+   field "[PLACEHOLDER - AWAITING AUTHORITATIVE SOURCE]", references "[REFERENCE PENDING]");
+   load_knowledge_base(..., "clinical_review") -> KnowledgeBaseError listing 44 unverified items
+
+5. Docs: README (quick start, two demos, architecture), docs/{configuration, config_reference (166 options),
+   montage_upgrade, preprocessing, feature_dictionary, knowledge_base_howto, n8n_setup, real_data_checklist}.md,
+   docs/openapi.json; python scripts/check_docs.py -> 160 links/paths checked, 0 broken (after this file exists)
+
+6. Disk: 127.3 MB tracked (raw 46, processed 46, features 24, experiments 7.7 after pruning superseded
+   checkpoints, reports 3.9); budget warn 150 / fail 200
