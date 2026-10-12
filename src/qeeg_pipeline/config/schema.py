@@ -143,9 +143,12 @@ class SpectralConfig(_Base):
 
 class ConnectivityConfig(_Base):
     measure: str | None = None                          # wpli | coh | plv (None -> family disabled)
-    mode: str = "multitaper"                            # multitaper | cwt_morlet (mne_connectivity)
-    freq_step_hz: float = Field(1.0, gt=0)              # frequency grid inside each band
-    n_cycles_factor: float = Field(0.5, gt=0)           # n_cycles = freq * factor (0.5 -> 0.5 s windows)
+    backend: str = "mne"                                # mne (spectral_connectivity_time, reference) | fft (vectorised Welch segments)
+    mode: str = "multitaper"                            # mne backend: multitaper | cwt_morlet
+    freq_step_hz: float = Field(1.0, gt=0)              # mne backend: frequency grid inside each band
+    n_cycles_factor: float = Field(0.5, gt=0)           # mne backend: n_cycles = freq * factor (0.5 -> 0.5 s windows)
+    segment_s: float = Field(1.0, gt=0)                 # fft backend: Welch segment length (resolution = 1/segment_s)
+    segment_overlap: float = Field(0.5, ge=0, lt=1)     # fft backend: segment overlap fraction
     diagonal: float = 0.0                               # value on the diagonal (self-connection excluded)
 
 

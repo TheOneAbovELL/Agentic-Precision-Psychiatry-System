@@ -393,3 +393,71 @@ over-cleaning.
 - Disk: 92.8 MB tracked data (raw 46 + processed 46 + reports 1); budget warn 150 / fail 200.
 - Hard-coded count scan: `pytest tests/test_montage.py::test_no_hard_coded_channel_count_in_code` and
   the preprocessing-specific scan both pass.
+
+---
+
+## WU-12 — Spectral features — ✅ done — 2026-10-12
+**Built**: `features/spectral.py` (`compute_spectral`): Welch PSD (Hann, `psd.window_s` = 1 s in the dev
+profile → 1 Hz resolution, 3 segments per 2 s epoch), absolute band power (trapezoid), relative power
+(sums to 1 across bands), peak frequency in `peak_frequency_range_hz` (7–13 Hz), band ratios
+(theta/beta), asymmetry = log(right) − log(left) alpha power per montage homologous pair, regional mean
+band power per montage region. Per-channel output (epochs, channels, 2·bands+1+ratios); pair and
+regional arrays separate; both skipped with a logged warning if the montage lacks pairs/regions.
+`features/registry.py` + `scripts/make_feature_dictionary.py` → `docs/feature_dictionary.md`.
+**Evidence** (`tests/test_features_families.py`, spectral part, 8 tests): 10 Hz sine → peak 10 ± 1 Hz,
+rel alpha > 0.8, relative powers sum to 1 (1e-5); 6 Hz sine → theta/beta > 5; identical O1/O2 → asymmetry 0;
+O2 at 2× amplitude → log(4) ± 0.05; bare montage → pairs/regional shape (n, 0) with two warnings; explicit
+pair list honoured; wrong channel count → ValueError; every produced name matches a registry pattern.
+
+## WU-13 — Connectivity — ✅ done — 2026-10-12
+**Built**: `features/connectivity.py` (`compute_connectivity`): one interface, measure from config
+(`wpli` default; `coh`, `plv`), `mne_connectivity.spectral_connectivity_time` multitaper per epoch with
+n_cycles = 0.5·f (0.5 s windows that fit a 2 s epoch); output (epochs, bands, ch, ch), symmetrised,
+diagonal = config (0), clipped to [0, 1], timing per epoch in the info dict. Volume-conduction
+rationale in the module docstring (and §4 of docs/preprocessing.md for the ICA context).
+**Evidence** (6 tests): shapes/symmetry/range/diagonal on 8/19/32 ch; two channels sharing a 15 ms-lagged
+10 Hz source → alpha wPLI 0.93 vs 0.48 for independent channels (coh: contrast ≥ 0.3 and independent
+< 0.35; plv 0.83 vs 0.40); unknown/null measure → clear errors.
+**Honesty note**: wPLI and PLV are biased upward on 2 s epochs (independent pairs ≈ 0.4–0.5), so
+absolute values are not comparable across epoch lengths; contrasts are. Documented in the registry.
+
+## WU-14 — Nonlinear features — ✅ done — 2026-10-12
+**Built**: `features/nonlinear.py`: vectorised Hjorth activity/mobility/complexity; antropy sample
+entropy (order 2, r = 0.2·sd) and Higuchi FD (kmax 10); constant or too-short signals → defaults (0 / 1)
+counted in `n_undefined_set_to_default`, never NaN; per-epoch runtime reported.
+**Evidence** (5 tests): sine → activity 0.5, complexity 1.00 ± 0.02, mobility ≈ 2π·10/fs (5 %);
+white noise vs sine: SampEn higher by > 0.5, Higuchi FD higher by > 0.3, complexity ≈ 1.2–1.3 vs 1.0;
+constant channel → SampEn 0, FD 1, counted; 15-sample epochs → no crash; names in registry.
+Full suite after WU-12..14: 196 passed (84 s), coverage 94 %.
+
+---
+
+## WU-15 — Feature assembly and graph tensors — ✅ done — 2026-10-12 (commit `4d3cb81`)
+**Built**: `features/assembly.py`: `extract_subject_features` → (a) flat per-epoch matrix with names
+(`<channel>__<feature>` + pairs + regional + global connectivity per band), (b) node features
+(epochs, channels, F) = spectral per-channel + nonlinear + per-channel connectivity strength per band,
+(c) adjacency (epochs, bands, ch, ch) via `build_adjacency` (none / threshold / top-k symmetrised with max,
+optional self-loops), (d) processed epochs read lazily from the processed file (not duplicated on disk).
+Artifacts carry montage name + channel hash, `preprocess_config_hash`, `features_config_hash`,
+`feature_set_version`, `synthetic`; `check_compatible` refuses any mismatch. `FeatureScaler.fit(x, ids,
+train_subjects)` **raises** if any row belongs to a subject outside the training list; it records the
+subjects it was fitted on and round-trips to JSON. `subject_table` = per-subject means for the classical
+baselines. `extract_cohort_features` writes `features/<sid>_features.npz`, `features_index.csv`,
+`subject_table.csv`, `features_summary.json`; `scripts/extract_features.py` adds the Gate D plots.
+**Tests**: `tests/test_assembly.py` (21; shapes on 8/19/32 ch, hashes checked and refused, scaler
+leakage refusal, sparsification, cohort runner, disabled family changes shapes and hash).
+
+**Evidence**
+```
+tests/test_assembly.py: 21 passed (but 222 s - see below)
+ - node (epochs, ch, 2*5+1+1 spectral + 5 nonlinear + 5 strength = 21); conn/adjacency (epochs, 5, ch, ch)
+ - flat width = ch*21 + pairs + regions*5 + 5 ; all finite ; round trip byte-equal
+ - 19-ch processed file into a 32-ch montage -> "processed with montage 'std19_1020' ... not 'std32_1010'"
+ - scaler fit with a validation subject in the rows -> "scaler fit refused: subjects ['s3'] are not in the training set"
+ - top-k 2 on 6 nodes: symmetric, 2..4 edges per node; threshold 0.5: no edge in (0, 0.5)
+one real subject (30 epochs, 19 ch): spectral 0.03 s, nonlinear 0.3 s (+10.9 s one-off numba JIT),
+connectivity 23.3 s (780 ms/epoch, mne multitaper, 45 freqs)  -> connectivity is 99 % of the cost
+```
+**Problem found**: 780 ms/epoch connectivity makes the 60-subject cohort ~25 min and the test suite
+unusable. Resolution: a vectorised Welch-segment ``fft`` backend (same wPLI/coh/PLV definitions) added
+beside the ``mne`` reference behind ``connectivity.backend``, with a parity test (see D-012 below).

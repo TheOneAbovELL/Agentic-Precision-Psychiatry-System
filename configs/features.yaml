@@ -21,9 +21,12 @@ spectral:
   regional: true
 connectivity:
   measure: null                  # chosen and justified in Block D (wpli default in the profile; coh / plv alternatives)
-  mode: multitaper
-  freq_step_hz: 1.0
-  n_cycles_factor: 0.5
+  backend: mne                   # mne (multitaper reference, slow) | fft (Welch segments, ~500x faster; see D-012)
+  mode: multitaper               # mne backend
+  freq_step_hz: 1.0              # mne backend
+  n_cycles_factor: 0.5           # mne backend
+  segment_s: 1.0                 # fft backend: 1 Hz resolution, 3 segments per 2 s epoch
+  segment_overlap: 0.5           # fft backend
   diagonal: 0.0
 nonlinear:
   hjorth: true

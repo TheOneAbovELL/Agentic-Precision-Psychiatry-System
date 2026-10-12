@@ -35,6 +35,8 @@ features:
     window_s: 1.0            # 1 s Welch segments inside a 2 s epoch (3 segments at 50 % overlap, 1 Hz resolution)
   connectivity:
     measure: wpli
+    backend: fft             # vectorised Welch-segment estimator (D-012); mne = multitaper reference
+    segment_s: 1.0
   graph:
     sparsify: topk           # keep each channel's 6 strongest edges, symmetrised
     top_k: 6

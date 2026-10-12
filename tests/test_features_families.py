@@ -187,3 +187,72 @@ def test_short_epoch_does_not_crash(fcfg) -> None:
 def test_feature_dictionary_renders() -> None:
     md = feature_dictionary_markdown()
     assert "| `abs_<band>` |" in md and "conn_<measure>_<band>" in md and "Higuchi" in md
+
+
+# ---- fft backend: parity with the mne reference and speed -------------------------------------------
+@pytest.mark.parametrize("measure", ["wpli", "coh", "plv"])
+def test_fft_backend_contrast(fcfg, measure: str) -> None:
+    m = load_montage("test8")
+    rng = np.random.default_rng(2)
+    n_ep, n_t = 6, 500
+    t = np.arange(n_t) / FS
+    x = rng.normal(0, 1, (n_ep, m.n_channels, n_t))
+    for e in range(n_ep):
+        shared = 8 * np.sin(2 * np.pi * 10 * t + rng.uniform(0, 6.28))
+        x[e, 0] += shared
+        x[e, 1] += np.roll(shared, int(0.015 * FS))
+    cfg = fcfg.connectivity.model_copy(update={"measure": measure, "backend": "fft"})
+    conn, bands, info = compute_connectivity(x.astype(np.float32), FS, m, fcfg.bands_hz, cfg)
+    a = bands.index("alpha")
+    assert info["backend"] == "fft" and np.allclose(conn, np.transpose(conn, (0, 1, 3, 2)))
+    assert (conn >= 0).all() and (conn <= 1).all()
+    assert conn[:, a, 0, 1].mean() > 0.6 and conn[:, a, 0, 1].mean() > conn[:, a, 2, 3].mean() + 0.3
+
+
+@pytest.mark.parametrize("measure", ["wpli", "coh"])
+def test_fft_backend_agrees_with_mne_reference(fcfg, measure: str) -> None:
+    """Different time-frequency decompositions, same definitions. On structured coupling (four pairs at
+    graded strengths, lagged) both backends must rank the pairs the same way and agree on subject-mean
+    matrices. (On unstructured noise, per-epoch wPLI is estimator noise under BOTH backends - D-012.)"""
+    from scipy.stats import spearmanr
+    m = load_montage("std19_1020")
+    rng = np.random.default_rng(7)
+    n_ep, n_t = 10, 500
+    t = np.arange(n_t) / FS
+    x = rng.normal(0, 1, (n_ep, m.n_channels, n_t))
+    from qeeg_pipeline.data.synthetic import band_noise
+    pairs = [(0, 1, 2.0), (2, 3, 4.0), (4, 5, 6.0), (6, 7, 8.0)]           # (i, j, amplitude of the shared alpha source)
+    for e in range(n_ep):
+        for i, j, amp in pairs:
+            # band-limited NOISE, not a sinusoid: two same-frequency sines always have a consistent lag within
+            # one epoch, which would make even cross-pair channels look coupled under any per-epoch phase measure
+            shared = amp * band_noise(rng, n_t, FS, 10.0, 3.0)
+            x[e, i] += shared
+            x[e, j] += np.roll(shared, int(0.02 * FS))
+    x = x.astype(np.float32)
+    ref, bands, _ = compute_connectivity(x, FS, m, fcfg.bands_hz, fcfg.connectivity.model_copy(update={"backend": "mne", "measure": measure}))
+    fast, _, info = compute_connectivity(x, FS, m, fcfg.bands_hz, fcfg.connectivity.model_copy(update={"backend": "fft", "measure": measure}))
+    a = bands.index("alpha")
+    iu = np.triu_indices(m.n_channels, 1)
+    ref_m, fast_m = ref[:, a].mean(0)[iu], fast[:, a].mean(0)[iu]
+    coupled_idx = [np.where((iu[0] == i) & (iu[1] == j))[0][0] for i, j, _ in pairs]
+    uncoupled = np.setdiff1d(np.arange(len(ref_m)), coupled_idx)
+    coupled_ref, coupled_fast = ref_m[coupled_idx], fast_m[coupled_idx]
+    # 1) both backends separate real coupling from the (noisy) background
+    assert coupled_ref.min() > np.percentile(ref_m[uncoupled], 95)
+    assert coupled_fast.min() > np.percentile(fast_m[uncoupled], 95)
+    # 2) graded strengths are ranked alike
+    assert np.corrcoef(coupled_ref, coupled_fast)[0, 1] > 0.7   # 4 points; wPLI saturates near 1 for strong pairs
+    # 3) whole-matrix rank agreement is only moderate because the uncoupled pairs are estimator noise in
+    #    BOTH backends (D-012); it must still be clearly positive
+    assert spearmanr(ref_m, fast_m).correlation > 0.3
+    assert info["seconds_per_epoch"] < 0.05, info["seconds_per_epoch"]   # ~ms, vs ~0.8 s for the reference
+
+
+def test_fft_backend_resolution_guard(fcfg) -> None:
+    m = load_montage("test8")
+    x = np.random.default_rng(0).normal(0, 1, (2, m.n_channels, 500)).astype(np.float32)
+    with pytest.raises(ValueError, match="no frequency bin"):
+        compute_connectivity(x, FS, m, fcfg.bands_hz, fcfg.connectivity.model_copy(update={"backend": "fft", "segment_s": 0.2}))
+    with pytest.raises(ValueError, match="unknown connectivity backend"):
+        compute_connectivity(x, FS, m, fcfg.bands_hz, fcfg.connectivity.model_copy(update={"backend": "magic"}))
