@@ -22,6 +22,8 @@ preprocess:
     decim: 2
     max_components_removed: 3
     eog_corr_threshold: 0.5
+    icalabel_reject_labels: [eye blink, muscle artifact, heart beat, channel noise, line noise]
+    icalabel_min_probability: 0.8
   epoch:
     length_s: 2.0
     overlap_s: 0.0

@@ -157,3 +157,13 @@ channel. `common_fraction` (now 0.3) applies to the background as well as the ba
 neighbour correlations in a realistic range so the `uncorrelated` detector has a margin. The three
 cohorts were regenerated (new synthetic config hash); nothing downstream had used them yet.
 Also added `noisy_min_ratio`/`hf_min_ratio` guards to the noisy detector (see docs/preprocessing.md).
+
+## D-010 — Order of preprocessing steps: reference before ICA — **ASSUMED** (agent)
+*2026-10-12, WU-09/10*
+
+Order: validate → filter/notch/resample → bad channels + interpolation → **average reference → ICA**
+→ epoch → reject. The sprint groups "re-reference" with epoching (WU-10) but the pitfall table requires
+the ICA component count to respect the rank drop caused by interpolation and average referencing, and
+ICLabel expects average-referenced data. Fitting ICA after the reference makes both exact:
+`n_components = rank = n_channels − n_interpolated − 1`. Changing the order means editing
+`preprocess_recording` in `preprocessing/pipeline.py` and re-running everything (new config hash).

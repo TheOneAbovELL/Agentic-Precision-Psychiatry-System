@@ -87,3 +87,4 @@ uvicorn==0.54.0
 xarray==2026.9.0
 xxhash==4.0.1
 yarl==1.25.1
+python-picard==0.8.2
