@@ -1,0 +1,14 @@
+# Training / evaluation config (Phases 4-7).
+random_seed: 42
+split:
+  test_fraction: null          # held-out test subjects; decided in Phase 4 once class counts are known
+  n_cv_folds: null             # GroupKFold over subjects
+  group_key: subject_id
+label_source: null             # see docs/decisions.md D-001
+class_imbalance: null          # class_weights | balanced_sampler
+optimizer: {name: adamw, lr: null, weight_decay: null}
+batch_size: null               # sized for CPU-only hardware (see decisions D-004)
+max_epochs: null
+early_stopping_patience: null
+device: cpu
+experiments_dir: experiments

@@ -1,0 +1,29 @@
+# Data (never committed; raw data is read-only)
+data/raw/*
+data/interim/*
+data/processed/*
+!data/**/.gitkeep
+
+# Model checkpoints and large experiment artefacts
+models/checkpoints/*
+!models/checkpoints/.gitkeep
+experiments/**/*.pt
+experiments/**/*.ckpt
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Secrets (LLM API keys etc.)
+.env
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

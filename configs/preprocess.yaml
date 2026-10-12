@@ -1,0 +1,20 @@
+# Preprocessing config (Phase 2). Values marked `default` are starting points to justify/tune.
+montage: standard_1020
+bandpass_hz: [1.0, 45.0]       # default (master prompt section 7)
+notch_hz: null                 # set to the dataset's mains frequency (50 or 60 Hz) once known
+filter_design: firwin          # MNE default FIR; record the design in docs at Phase 2
+bad_channels:
+  method: null                 # chosen in Phase 2
+  interpolate: true
+ica:
+  method: picard               # default; candidates: picard / infomax (ICLabel was trained on extended infomax)
+  n_components: null
+  icalabel_reject_labels: null # written rule decided in Phase 2, logged per component
+  icalabel_min_probability: null
+reference: average             # default; confirm in Phase 2
+epoch:
+  length_s: 2.0                # default within 2-4 s range
+  overlap_s: 0.0
+  reject_peak_to_peak_uv: null # decided in Phase 2
+min_clean_epochs_per_subject: null
+random_seed: 42

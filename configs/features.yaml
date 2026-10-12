@@ -1,0 +1,24 @@
+# Feature extraction config (Phase 3).
+bands_hz:                      # default band edges; confirm against the authoritative subtype source
+  delta: [1.0, 4.0]
+  theta: [4.0, 8.0]
+  alpha: [8.0, 13.0]
+  beta: [13.0, 30.0]
+  gamma: [30.0, 45.0]
+psd:
+  method: welch
+  window_s: null
+  overlap: 0.5
+spectral:
+  absolute_power: true
+  relative_power: true
+  peak_frequency_range_hz: null
+  ratios: [theta_beta]
+  frontal_alpha_asymmetry_pairs: null   # only where justified, e.g. [[F4, F3]]
+connectivity:
+  measure: null                # to be chosen and justified in Phase 3 (e.g. wpli vs coherence)
+nonlinear:
+  hjorth: true
+  sample_entropy: true
+  fractal_dimension: higuchi
+families_enabled: [spectral, connectivity, nonlinear]

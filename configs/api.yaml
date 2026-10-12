@@ -1,0 +1,5 @@
+# FastAPI service config (Phase 11).
+host: 127.0.0.1
+port: 8000
+watched_folder: null           # n8n watched folder, set in Phase 12
+reports_dir: reports

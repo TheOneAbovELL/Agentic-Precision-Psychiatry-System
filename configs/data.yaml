@@ -1,0 +1,15 @@
+# Data stage config. Phase 1 fills this in from the ACTUAL files (never assumed).
+# Every `null` below is unknown until the dataset decision (docs/decisions.md D-002) is made.
+dataset_name: null            # e.g. chosen dataset identifier
+raw_dir: data/raw
+interim_dir: data/interim
+processed_dir: data/processed
+metadata_dir: data/metadata
+subjects_table: data/metadata/subjects.csv
+rejected_table: data/metadata/rejected_files.csv
+file_format: null             # read from files in Phase 1
+expected_n_channels: 19
+expected_channels: null       # list of 19 names, read from files and checked in Phase 1
+sampling_rate_hz: null        # read from files, never assumed
+min_duration_s: null          # decided in Phase 1 from the data summary
+conditions: null              # e.g. [eyes_closed, eyes_open], read from the dataset
