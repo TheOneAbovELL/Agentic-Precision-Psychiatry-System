@@ -1,0 +1,19 @@
+path,format,n_channels_found,channels_found,sfreq_found,duration_s,subject_id,group,montage,n_channels_mapped,reduced,flat_channels,notes,content_hash,status
+sub-001.edf,edf,32,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2|FC1|FC2|FC5|FC6|CP1|CP2|CP5|CP6|TP9|TP10|PO9|PO10|Oz,250.0,30.0,sub-001,archetype_0,std32_1010,32,False,F8,flat channels ['F8'],ba879938dd4bcada,valid
+sub-002.edf,edf,32,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2|FC1|FC2|FC5|FC6|CP1|CP2|CP5|CP6|TP9|TP10|PO9|PO10|Oz,250.0,30.0,sub-002,archetype_0,std32_1010,32,False,,,8091bf64c5221673,valid
+sub-003.edf,edf,32,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2|FC1|FC2|FC5|FC6|CP1|CP2|CP5|CP6|TP9|TP10|PO9|PO10|Oz,250.0,30.0,sub-003,archetype_0,std32_1010,32,False,,,5442ab85cca4bbb9,valid
+sub-004.edf,edf,32,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2|FC1|FC2|FC5|FC6|CP1|CP2|CP5|CP6|TP9|TP10|PO9|PO10|Oz,250.0,30.0,sub-004,archetype_1,std32_1010,32,False,,,a8d29a23ceac8d34,valid
+sub-005.edf,edf,32,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2|FC1|FC2|FC5|FC6|CP1|CP2|CP5|CP6|TP9|TP10|PO9|PO10|Oz,250.0,30.0,sub-005,archetype_1,std32_1010,32,False,,,659fc3d073673a34,valid
+sub-006.edf,edf,32,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2|FC1|FC2|FC5|FC6|CP1|CP2|CP5|CP6|TP9|TP10|PO9|PO10|Oz,250.0,30.0,sub-006,archetype_1,std32_1010,32,False,Fp2,flat channels ['Fp2'],ef2960144337bb27,valid
+sub-007.edf,edf,32,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2|FC1|FC2|FC5|FC6|CP1|CP2|CP5|CP6|TP9|TP10|PO9|PO10|Oz,250.0,30.0,sub-007,archetype_2,std32_1010,32,False,,,33b3be55d60eae41,valid
+sub-008.edf,edf,32,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2|FC1|FC2|FC5|FC6|CP1|CP2|CP5|CP6|TP9|TP10|PO9|PO10|Oz,250.0,30.0,sub-008,archetype_2,std32_1010,32,False,,,1c35a30db937d962,valid
+sub-009.edf,edf,32,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2|FC1|FC2|FC5|FC6|CP1|CP2|CP5|CP6|TP9|TP10|PO9|PO10|Oz,250.0,30.0,sub-009,archetype_2,std32_1010,32,False,,,35c9eb15822c7057,valid
+sub-010.edf,edf,32,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2|FC1|FC2|FC5|FC6|CP1|CP2|CP5|CP6|TP9|TP10|PO9|PO10|Oz,250.0,30.0,sub-010,archetype_3,std32_1010,32,False,,,7e459efcd6c7a997,valid
+sub-011.edf,edf,32,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2|FC1|FC2|FC5|FC6|CP1|CP2|CP5|CP6|TP9|TP10|PO9|PO10|Oz,250.0,30.0,sub-011,archetype_3,std32_1010,32,False,,,20992c1445551977,valid
+sub-012.edf,edf,32,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2|FC1|FC2|FC5|FC6|CP1|CP2|CP5|CP6|TP9|TP10|PO9|PO10|Oz,250.0,30.0,sub-012,archetype_3,std32_1010,32,False,,,1e78facaf693ea2a,valid
+sub-013.edf,edf,32,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2|FC1|FC2|FC5|FC6|CP1|CP2|CP5|CP6|TP9|TP10|PO9|PO10|Oz,250.0,30.0,sub-013,archetype_4,std32_1010,32,False,,,ce9b511b78614b4c,valid
+sub-014.edf,edf,32,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2|FC1|FC2|FC5|FC6|CP1|CP2|CP5|CP6|TP9|TP10|PO9|PO10|Oz,250.0,30.0,sub-014,archetype_4,std32_1010,32,False,,,b9ea71cca128e25b,valid
+sub-015.edf,edf,32,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2|FC1|FC2|FC5|FC6|CP1|CP2|CP5|CP6|TP9|TP10|PO9|PO10|Oz,250.0,30.0,sub-015,archetype_4,std32_1010,32,False,,,72a6561044c1933d,valid
+sub-016.edf,edf,32,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2|FC1|FC2|FC5|FC6|CP1|CP2|CP5|CP6|TP9|TP10|PO9|PO10|Oz,250.0,30.0,sub-016,archetype_5,std32_1010,32,False,,,3d2e048b886a798e,valid
+sub-017.edf,edf,32,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2|FC1|FC2|FC5|FC6|CP1|CP2|CP5|CP6|TP9|TP10|PO9|PO10|Oz,250.0,30.0,sub-017,archetype_5,std32_1010,32,False,,,ec0603b11a79d022,valid
+sub-018.edf,edf,32,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2|FC1|FC2|FC5|FC6|CP1|CP2|CP5|CP6|TP9|TP10|PO9|PO10|Oz,250.0,30.0,sub-018,archetype_5,std32_1010,32,False,,,cb1639a9b0027f71,valid

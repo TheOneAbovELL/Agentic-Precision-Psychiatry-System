@@ -1,0 +1,22 @@
+GATE B - Data layer and synthetic cohort - 2026-10-12 - PASS
+branch block-b-data @ 5695c12 (+ this gate record)
+
+1. Cohort generated for 8, 19 and 32 channels
+   data/raw/synthetic_std19        60 subjects x 60 s, 19 ch, 250 Hz, EDF  34.6 MB  (10.2 s)
+   data/raw/synthetic_std32_small  18 subjects x 30 s, 32 ch, 250 Hz, EDF   8.8 MB  (3.4 s)
+   data/raw/synthetic_test8        12 subjects x 40 s,  8 ch, 250 Hz, EDF   2.0 MB  (0.7 s)
+   subjects tables: 60/60, 18/18, 12/12 valid, 0 rejected  (data/metadata/<cohort>/subjects.csv)
+
+2. Loader tests green
+   > pytest        114 passed in 30.52s   (23 synthetic + 22 loader among them) ; coverage 93%
+
+3. Disk use
+   > python scripts/status.py --disk
+   data 45.34 MB, reports 0.67 MB, experiments 0, checkpoints 0 -> total 46.01 MB (warn 150 / fail 200)
+
+4. Synthetic spectra plot saved for the owner
+   reports/synthetic/SYNTHETIC_spectra_by_archetype_std19_1020.png  (also std32_1010, test8)
+   Visual check: posterior alpha peak at 10 Hz dominates; archetype_1 shows the frontal theta bump;
+   archetype_2 low alpha / raised 15-30 Hz; archetype_3 same mean spectrum as reference (lateralised,
+   not louder); archetype_4 extra alpha in frontal+parietal (coupling source); archetype_5 raised
+   beta/gamma. 50 Hz line is above the 45 Hz plot limit. Blink energy visible < 1 Hz on frontal.
