@@ -197,16 +197,36 @@ class FeaturesConfig(_Base):
 
 # ---- model / train / agent / api -------------------------------------------------------------
 class BranchConfig(_Base):
+    """One branch. Sizes are small by default and set by experiment; nothing here is a channel count."""
     enabled: bool = True
     embedding_dim: int | None = Field(None, ge=1)
-    edge_sparsification: str | None = None
-    token_type: str | None = None
+    dropout: float = Field(0.25, ge=0, lt=1)
+    # cnn
+    n_blocks: int = Field(3, ge=1)
+    base_filters: int = Field(16, ge=1)
+    kernel_size: int = Field(7, ge=1)
+    pool: int = Field(2, ge=1)
+    channel_mix: bool = True
+    # gcn
+    edge_sparsification: str | None = None              # informational; adjacency is built by features.graph
+    hidden: int = Field(32, ge=1)
+    n_layers: int = Field(2, ge=1)
+    pooling: str = "attention"                           # mean | attention (attention exposes node importance)
+    band_mode: str = "mean"                              # mean | first : how the per-band adjacencies are combined
+    implementation: str = "dense"                        # dense (pure PyTorch) | pyg (optional parity variant)
+    # transformer
+    token_type: str | None = None                        # patch | channel
     depth: int | None = Field(None, ge=1)
     heads: int | None = Field(None, ge=1)
+    d_model: int = Field(32, ge=1)
+    patch_len: int = Field(25, ge=1)                     # samples per time patch (token_type=patch)
+    positional: str = "sinusoidal"                       # sinusoidal | learned
 
 
 class FusionConfig(_Base):
     rule: str = "concat_mlp"
+    hidden: int = Field(64, ge=1)
+    dropout: float = Field(0.3, ge=0, lt=1)
     branch_dropout: float | None = Field(None, ge=0, lt=1)
 
 
