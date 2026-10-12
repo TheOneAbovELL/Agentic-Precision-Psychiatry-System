@@ -35,7 +35,10 @@ def make_model(name: str, seed: int, n_classes: int):
     if name == "rf":
         return RandomForestClassifier(n_estimators=300, class_weight="balanced", random_state=seed, n_jobs=1)
     if name == "gb":
-        return HistGradientBoostingClassifier(max_iter=200, learning_rate=0.05, class_weight="balanced", random_state=seed)
+        # small cohorts: the sklearn default min_samples_leaf=20 cannot split ~30 training subjects and the
+        # model degenerates to a constant prediction (seen on the synthetic std19 cohort), hence 2 / depth 3
+        return HistGradientBoostingClassifier(max_iter=150, learning_rate=0.05, max_depth=3, min_samples_leaf=2,
+                                              l2_regularization=1.0, class_weight="balanced", random_state=seed)
     raise ValueError(f"unknown baseline '{name}' (use {BASELINES})")
 
 
