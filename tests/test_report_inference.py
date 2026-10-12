@@ -55,9 +55,12 @@ def test_predict_subject_twice_identical_and_report_renders(trained, tmp_path: P
 
 
 def test_report_for_every_archetype_and_watermark_rules(trained, tmp_path: Path) -> None:
-    kb, m, stats, cfg = trained["kb"], load_montage("std19_1020"), trained["stats"], trained["cfg"]
+    kb, m, cfg = trained["kb"], load_montage("std19_1020"), trained["cfg"]
     rng = np.random.default_rng(0)
-    flat = {f"{c}__rel_{b}": float(rng.uniform(0.1, 0.3)) for c in m.channels for b in ("delta", "theta", "alpha", "beta", "gamma")}
+    bands = ("delta", "theta", "alpha", "beta", "gamma")
+    flat = {f"{c}__rel_{b}": float(rng.uniform(0.1, 0.3)) for c in m.channels for b in bands}
+    rows = [{"subject_id": f"r{i}", **{k: float(rng.uniform(0.1, 0.3)) for k in flat}} for i in range(12)]
+    stats = ReferenceStats().fit(pd.DataFrame(rows), [r["subject_id"] for r in rows], kb, m)   # stats for THIS montage
     agent = RecommendationAgent(cfg.agent, kb, m, stats, log_dir=tmp_path / "logs")
     for i, cls in enumerate(kb.class_names):
         rec = agent.recommend(AgentInput(subject_id=f"s{i}", predicted_subtype=cls, model_confidence=0.3 if i == 0 else 0.9,

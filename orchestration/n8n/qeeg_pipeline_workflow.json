@@ -87,7 +87,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const stage = $prevNode.name;\nconst file = $('Set request').first().json.path;\nconst err = $input.first().json;\nconst detail = err.error?.message || err.error || err.reasons || err.detail || JSON.stringify(err);\nreturn [{ json: { stage, file, detail, at: new Date().toISOString() } }];"
+        "jsCode": "const stage = String($prevNode.name).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');\nconst file = $('Set request').first().json.path;\nconst err = $input.first().json;\nconst detail = err.error?.message || err.error || err.reasons || err.detail || JSON.stringify(err);\nreturn [{ json: { stage, file, detail, at: new Date().toISOString() } }];"
       },
       "id": "n12", "name": "Record error", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [1100, 520]
     },

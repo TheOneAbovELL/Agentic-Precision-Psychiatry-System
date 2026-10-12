@@ -36,6 +36,8 @@ from qeeg_pipeline.utils.tracking import git_info
 logger = logging.getLogger(__name__)
 
 CHECKPOINT_FORMAT = 1
+MINIMISED_MONITORS = {"log_loss", "ece", "brier"}
+ALLOWED_MONITORS = {"accuracy", "macro_f1", "macro_precision", "macro_recall"} | MINIMISED_MONITORS
 
 
 class CheckpointError(RuntimeError):
@@ -197,8 +199,9 @@ class Trainer:
             history = list(state.get("history", []))
             start_epoch = int(state.get("epoch", -1)) + 1
             if history:
-                best = max(history, key=lambda h: h.get(f"val_{tc.monitor}", -math.inf))
-                best_metric, best_epoch = best.get(f"val_{tc.monitor}", -math.inf), best["epoch"]
+                sign = -1.0 if tc.monitor in MINIMISED_MONITORS else 1.0
+                best = max(history, key=lambda h: sign * h.get(f"val_{tc.monitor}", -math.inf * sign))
+                best_metric, best_epoch = sign * best.get(f"val_{tc.monitor}", -math.inf * sign), best["epoch"]
             logger.info("resumed %s from epoch %d", self.tag, start_epoch)
         n_epochs = epochs or self.max_epochs
         best_val: tuple[np.ndarray, list[str], np.ndarray, dict[str, Any]] | None = None
@@ -227,7 +230,9 @@ class Trainer:
             if val_ds is not None and len(val_ds):
                 m, subj_probs, ids, logits = self.evaluate(val_ds, class_names)
                 row.update({f"val_{k}": m[k] for k in ("accuracy", "macro_f1", "log_loss", "ece")})
-                metric = m[tc.monitor]
+                if tc.monitor not in ALLOWED_MONITORS:
+                    raise ValueError(f"train.monitor must be one of {sorted(ALLOWED_MONITORS)}")
+                metric = -m[tc.monitor] if tc.monitor in MINIMISED_MONITORS else m[tc.monitor]   # always maximise
                 if metric > best_metric:
                     best_metric, best_epoch, bad_epochs = metric, epoch, 0
                     best_val = (subj_probs, ids, logits, m)

@@ -54,7 +54,15 @@ register(FeatureDef("conn_<measure>_<band>", "connectivity", "0-1", "(channels, 
                     "Pairwise connectivity per band, symmetric, diagonal set to config value (0). "
                     "wpli = weighted phase-lag index |E[Im S_xy]| / E[|Im S_xy|]; coh = magnitude-squared coherence; "
                     "plv = phase-locking value.",
-                    "Vinck et al. 2011 (wPLI); computed per epoch with mne_connectivity.spectral_connectivity_time."))
+                    "Vinck et al. 2011 (wPLI); per epoch via the 'mne' backend (multitaper, spectral_connectivity_time) "
+                    "or the 'fft' backend (Welch segments, dev default; D-012)."))
+register(FeatureDef("conn_strength_<measure>_<band>", "connectivity", "0-1", "(channels,)",
+                    "Per-channel mean connectivity to all other channels in the band (row mean excluding the diagonal); "
+                    "joins the GCN node features when node_connectivity_strength is true.",
+                    "Derived from conn_<measure>_<band>."))
+register(FeatureDef("conn_global_<measure>_<band>", "connectivity", "0-1", "(1,)",
+                    "Mean of the off-diagonal connectivity matrix in the band (one number per epoch).",
+                    "Derived from conn_<measure>_<band>; used in the flat table and as a global biomarker."))
 # ---- nonlinear ----------------------------------------------------------------------------------------
 register(FeatureDef("hjorth_activity", "nonlinear", "µV²", "(channels,)", "Variance of the signal.", "Hjorth 1970."))
 register(FeatureDef("hjorth_mobility", "nonlinear", "dimensionless (rad/sample)", "(channels,)",

@@ -44,8 +44,10 @@ def main(argv: list[str] | None = None) -> int:
     subjects = pd.read_csv(cfg.resolve(cfg.data.metadata_dir) / args.cohort / "subjects.csv")
     hashes = subjects.set_index("subject_id")["content_hash"] if "content_hash" in subjects else None
     class_names = cfg.model.class_names
-    if class_names is None:
-        raise SystemExit("model.class_names is null: set it in the profile or supply the subtype profile file")
+    if class_names is None:   # read the class order from the subtype profile file
+        from qeeg_pipeline.recommendation.knowledge_base import load_knowledge_base
+        class_names = load_knowledge_base(cfg.agent.knowledge_base_path, cfg.agent.knowledge_base_schema or
+                                          "knowledge_base/subtype_profiles.schema.json", cfg.agent.mode).class_names
     if cfg.train.label_source != "file":
         raise SystemExit(f"label_source={cfg.train.label_source}: only 'file' is wired in this sprint (D-001 open)")
     labels = FileLabels(table, class_names, column=cfg.train.label_column).labels(table["subject_id"].tolist())

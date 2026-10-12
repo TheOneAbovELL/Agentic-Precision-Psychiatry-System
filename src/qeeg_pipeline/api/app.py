@@ -20,9 +20,10 @@ from typing import Any
 import numpy as np
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from qeeg_pipeline import __version__
+from qeeg_pipeline.utils.names import UnsafeNameError, safe_name
 from qeeg_pipeline.config.schema import ProjectConfig
 from qeeg_pipeline.data.loader import LoadError, load_recording, validate_recording
 from qeeg_pipeline.features.assembly import FeatureArtifactError, extract_subject_features, save_subject_features
@@ -43,7 +44,18 @@ logger = logging.getLogger(__name__)
 class PathRequest(BaseModel):
     path: str = Field(description="recording path on the server (inside api.allowed_input_roots) or an /upload result")
     subject_id: str | None = None
-    synthetic: bool | None = Field(None, description="flag the data as synthetic; null = read from the file header")
+    synthetic: bool | None = Field(None, description="flag the data as synthetic; null = read from the file header "
+                                                     "(files written by the synthetic generator are always flagged)")
+
+    @field_validator("subject_id")
+    @classmethod
+    def _safe_subject(cls, v: str | None) -> str | None:
+        if v is not None:
+            try:
+                safe_name(v, "subject_id")
+            except UnsafeNameError as exc:
+                raise ValueError(str(exc)) from exc
+        return v
 
 
 class ValidateResponse(BaseModel):
@@ -100,6 +112,16 @@ class ReportRequest(BaseModel):
     recommendation: dict[str, Any]
     output_name: str | None = None
 
+    @field_validator("output_name")
+    @classmethod
+    def _safe_output(cls, v: str | None) -> str | None:
+        if v is not None:
+            try:
+                safe_name(v, "output_name")
+            except UnsafeNameError as exc:
+                raise ValueError(str(exc)) from exc
+        return v
+
 
 class ReportResponse(BaseModel):
     html_path: str
@@ -140,6 +162,10 @@ class ServiceState:
         self.work_dir = cfg.resolve(cfg.api.work_dir)
         self.reports_dir = cfg.resolve(cfg.api.reports_dir) / "api"
         self.agent = RecommendationAgent(cfg.agent, self.kb, montage, self.stats or ReferenceStats(montage=montage.name))
+        self.checkpoint_meta: dict[str, Any] | None = None
+        if self.checkpoint and self.checkpoint.exists():   # load once at start-up so /health reports a real verification
+            from qeeg_pipeline.training.trainer import load_checkpoint
+            _, self.checkpoint_meta, _ = load_checkpoint(self.checkpoint, cfg, montage)
 
     def resolve_input(self, path: str) -> Path:
         """Only files inside the allowed roots (or the work dir) may be read by path."""
@@ -191,15 +217,15 @@ def create_app(cfg: ProjectConfig, montage: Montage, *, checkpoint_path: str | P
             return HTTPException(422, msg)
         if isinstance(exc, (PreprocessingError, FeatureArtifactError)):
             return HTTPException(422 if not isinstance(exc, FeatureArtifactError) else 409, msg)
-        if isinstance(exc, (AgentError, KnowledgeBaseError, ReportError, ValueError)):
+        if isinstance(exc, (AgentError, KnowledgeBaseError, ReportError, UnsafeNameError)):
             return HTTPException(400, msg)
-        raise exc
+        raise exc   # anything else (incl. a bare ValueError from a bug) is a 500 with the request id, not a client error
 
     @app.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
         return HealthResponse(status="ok", version=__version__, montage=montage.name, n_channels=montage.n_channels,
                               checkpoint=str(state.checkpoint) if state.checkpoint else None,
-                              checkpoint_loaded=bool(state.checkpoint and state.checkpoint.exists()),
+                              checkpoint_loaded=state.checkpoint_meta is not None,
                               knowledge_base_status=state.kb.status, knowledge_base_mode=state.kb.mode,
                               reference_stats=state.stats is not None, config_hash=cfg.hash)
 
@@ -290,13 +316,34 @@ def create_app(cfg: ProjectConfig, montage: Montage, *, checkpoint_path: str | P
     def recommend(req: RecommendRequest) -> RecommendResponse:
         return RecommendResponse(recommendation=_recommend(req.prediction).model_dump())
 
+    def _check_recommendation_against_server(rec: Recommendation) -> None:
+        """A posted recommendation may not claim another knowledge base, mode or treatment text than the
+        server's own record for that subtype (otherwise a client could talk the watermark away or inject text)."""
+        kb = state.kb
+        if rec.provenance.knowledge_base_hash != kb.content_hash or rec.mode != kb.mode \
+                or rec.provenance.knowledge_base_status != kb.status:
+            raise HTTPException(409, "recommendation provenance (knowledge base hash / status / mode) does not match this server")
+        try:
+            prof = kb.get_profile(rec.predicted_subtype)
+        except KnowledgeBaseError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        if (rec.pharmacotherapy_class, rec.tms_target_modality, rec.psychotherapy_type, rec.interpretation) != \
+                (prof.pharmacotherapy_class, prof.tms_target_modality, prof.psychotherapy_type, prof.interpretation):
+            raise HTTPException(409, "recommendation treatment fields differ from the server's knowledge-base record")
+        if rec.safety_disclaimer != cfg.agent.disclaimer:
+            raise HTTPException(409, "recommendation disclaimer differs from the server's")
+
     def _report(pred: dict[str, Any], rec: Recommendation, name: str | None) -> ReportResponse:
+        _check_recommendation_against_server(rec)
+        synthetic = bool(pred.get("synthetic", True)) or rec.synthetic      # either flag marks it synthetic
         try:
             conn = np.array(pred["connectivity_mean"]) if pred.get("connectivity_mean") else None
             html = render_report(rec, qc=pred.get("qc"), band_rel=pred.get("band_power_by_region"), conn_matrix=conn,
                                  channels=pred.get("channels"), conn_label=pred.get("connectivity_label", "connectivity"),
-                                 montage_name=pred.get("montage", montage.name), data_source_real=not pred.get("synthetic", True))
-            out = write_report(html, state.reports_dir / f"{name or rec.subject_id}_report.html")
+                                 montage_name=pred.get("montage", montage.name), data_source_real=not synthetic,
+                                 kb_verified=not state.kb.watermark)
+            safe = safe_name(name or rec.subject_id, "output_name")
+            out = write_report(html, state.reports_dir / f"{safe}_report.html")
         except Exception as exc:  # noqa: BLE001
             raise _errors(exc) from exc
         return ReportResponse(html_path=out["html"], pdf_path=out["pdf"], watermarked='id="watermark"' in html, n_bytes=len(html))

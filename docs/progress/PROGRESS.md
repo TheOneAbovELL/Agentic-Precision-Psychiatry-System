@@ -727,3 +727,51 @@ references on a run's **development** subjects only. **Decision**: `preprocess_h
 19-channel file into the 8-channel model → "extra EEG channel" refusal, and with reduction allowed →
 `channel_reduction: true` plus a WARNING "REDUCED to montage 'test8'"; checkpoint on another montage →
 "refusing to run on 'std19_1020'"; missing checkpoint → "checkpoint not found".
+
+---
+
+## WU-30 — FastAPI service — ✅ done — 2026-10-12
+**Built**: `api/app.py::create_app(cfg, montage, checkpoint_path, reference_stats_path)` with `/health`,
+`/upload` (streamed, `api.max_upload_mb` → 413), `/validate`, `/preprocess`, `/features`, `/predict`,
+`/recommend`, `/report`, `/run_all`; Pydantic request/response models; `X-Request-ID` generated/echoed
+and logged; path policy (`api.allowed_input_roots` + work dir → 400 outside, 404 missing); error
+mapping 422 (recording rejected), 409 (montage/config mismatch), 503 (no checkpoint), 500 with the
+request id; endpoints only call library functions. `api/main.py` builds the app for uvicorn from
+`QEEG_PROFILE` / `QEEG_OVERRIDES`. `scripts/export_openapi.py` → `docs/openapi.json` (9 paths).
+**Evidence** (`tests/test_api.py`, 9): health; validate ok / short file → `ok:false` with reason and
+`/preprocess` 422; path outside roots 400, missing 404; preprocess → features chain (16 epochs, wpli);
+predict twice identical; recommend 200 / unknown subtype 400 / missing fields 400; report written and
+watermarked / junk recommendation 400; run_all writes the report with timings; 19-channel file into
+the 8-channel model 422 "extra EEG channel"; upload ok / 0.6 MB over a 0.5 MB limit 413; no checkpoint
+→ 503; OpenAPI lists all nine paths; **real uvicorn start-up** on a free port answers `/health`.
+
+---
+
+## WU-31 — n8n orchestration — ✅ done (JSON validated; local n8n install failed) — 2026-10-12
+**Built**: `orchestration/n8n/qeeg_pipeline_workflow.json` (Local File Trigger → Set → Validate →
+Valid? → Preprocess → Features → Predict → Recommend → Report → Read/Save report; every HTTP node's
+error output and the invalid branch → Record error → Error to file → Save error, file name sanitised),
+`scripts/run_pipeline.py` (same chain over HTTP, writes `errors/<subject>_<stage>.json`, exit 2 on
+failure), `docs/n8n_setup.md`. **Tests** (`tests/test_orchestration.py`, 2): JSON structure — unique
+node names, every connection target exists, all six HTTP nodes have error outputs wired to Record
+error, every URL is an API path; a live uvicorn server turns one synthetic file into a watermarked
+report with per-stage timings, and a corrupt file produces `broken_validate.json` with the reason.
+**Honest status of the local n8n run**: `npm install -g n8n@2.42.7` ran 19.8 min and exited 1; the
+installed binary failed with `MODULE_NOT_FOUND` (incomplete install on Windows), so the workflow was
+**not** imported or executed inside n8n here. Per the sprint rules the install was not retried; the
+half-install was removed. What the owner needs to do is in `docs/n8n_setup.md`. The demo works without
+n8n through `run_pipeline.py`.
+
+## WU-32 — End-to-end test and benchmark harness — ✅ done — 2026-10-12
+**Built**: `tests/test_e2e.py` (slow; from scratch: cohort → preprocess → features → 2-epoch
+CNN+GCN+Transformer → a brand-new recording through `/run_all` → report checked), `scripts/benchmark.py`
+(stage and end-to-end timings over repeated runs with median/min/max, agent run 10× per subject with
+distinct-output counts, report completeness against a 14-item checklist, and the manual-workflow time
+left as an explicit `[NOT MEASURED]` table for the owner — never invented).
+**Evidence**: e2e test passed (44.6 s); benchmark numbers in `reports/benchmark/` (filled at Gate F).
+
+## Final audit — 2026-10-12
+Independent hostile review + safety review: 3 high, 6 medium, 12 low findings; all high/medium fixed
+with regression tests (`tests/test_audit_fixes.py`, 12), lows fixed or logged with reasons;
+`docs/progress/audits/final_audit.md` carries the verdicts with evidence. The experiments were re-run
+under the pre-registered test policy (test set only for baselines + the full fusion model + robustness).

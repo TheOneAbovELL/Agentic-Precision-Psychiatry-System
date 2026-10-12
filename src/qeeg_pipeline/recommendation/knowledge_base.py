@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import jsonschema
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from qeeg_pipeline.paths import REPO_ROOT
 
@@ -29,8 +29,9 @@ PLACEHOLDER_MARK = "[PLACEHOLDER"
 REFERENCE_PENDING = "[REFERENCE PENDING]"
 
 
-class KnowledgeBaseError(ValueError):
-    """The knowledge base is invalid, or not allowed in the requested mode."""
+class KnowledgeBaseError(RuntimeError):
+    """The knowledge base is invalid, or not allowed in the requested mode.
+    (RuntimeError, not ValueError, so pydantic does not wrap it when a model validator raises it.)"""
 
 
 class Biomarker(BaseModel):
@@ -92,6 +93,18 @@ class KnowledgeBase(BaseModel):
     path: str = ""
     content_hash: str = ""
 
+    @model_validator(mode="after")
+    def _mode_rule(self) -> "KnowledgeBase":
+        if self.mode == "clinical_review":
+            unverified = self.unverified_items()
+            if unverified:
+                raise KnowledgeBaseError(
+                    f"clinical_review mode refused: {len(unverified)} unverified item(s), e.g. " + "; ".join(unverified[:5])
+                    + ". Only a fully VERIFIED knowledge base may be used in clinical_review mode.")
+        elif self.mode != "development":
+            raise KnowledgeBaseError(f"unknown mode '{self.mode}' (development | clinical_review)")
+        return self
+
     @property
     def class_names(self) -> list[str]:
         return [p.id for p in self.profiles]
@@ -111,7 +124,7 @@ class KnowledgeBase(BaseModel):
         items = []
         if self.status != "VERIFIED":
             items.append(f"root status {self.status}")
-        if not self.source_document.verified_by:
+        if not self.source_document.verified_by or not self.source_document.verified_on:
             items.append("source_document not verified")
         for p in self.profiles:
             if p.status != "VERIFIED":
@@ -144,24 +157,17 @@ def load_knowledge_base(path: str | Path, schema_path: str | Path, mode: Mode = 
     if errors:
         msgs = [f"{'/'.join(str(x) for x in e.path) or '<root>'}: {e.message}" for e in errors[:10]]
         raise KnowledgeBaseError(f"{p.name} fails the schema:\n  " + "\n  ".join(msgs))
-    kb = KnowledgeBase(**data, mode=mode, path=str(p), content_hash=hashlib.sha256(raw_text.encode()).hexdigest()[:12])
+    try:
+        kb = KnowledgeBase(**data, mode=mode, path=str(p), content_hash=hashlib.sha256(raw_text.encode()).hexdigest()[:12])
+    except KnowledgeBaseError as exc:
+        raise KnowledgeBaseError(f"{p.name}: {exc}") from exc
     ids = kb.class_names
     if len(set(ids)) != len(ids):
         raise KnowledgeBaseError(f"{p.name}: duplicate profile ids")
     unverified = kb.unverified_items()
-    if mode == "clinical_review":
-        if unverified:
-            raise KnowledgeBaseError(
-                f"clinical_review mode refused for {p.name}: {len(unverified)} unverified item(s), e.g. "
-                + "; ".join(unverified[:5]) + ". Only a fully VERIFIED knowledge base may be used in clinical_review mode.")
-    elif mode == "development":
-        if unverified:
-            logger.warning("KNOWLEDGE BASE IS NOT VERIFIED (%d items, e.g. %s): development mode, every output will be "
-                           "watermarked PLACEHOLDER", len(unverified), unverified[0])
-    else:
-        raise KnowledgeBaseError(f"unknown mode '{mode}' (development | clinical_review)")
+    if mode == "development" and unverified:
+        logger.warning("KNOWLEDGE BASE IS NOT VERIFIED (%d items, e.g. %s): development mode, every output will be "
+                       "watermarked PLACEHOLDER", len(unverified), unverified[0])
     return kb
 
 
-def term_in_text(term: str, text: str) -> bool:
-    return re.search(re.escape(term.strip()), text, flags=re.IGNORECASE) is not None

@@ -179,7 +179,7 @@ def bootstrap_ci(y_true: np.ndarray, y_prob: np.ndarray, metric: Callable[[np.nd
 
 
 def macro_f1_metric(y_true: np.ndarray, y_prob: np.ndarray) -> float:
-    return float(f1_score(y_true, y_prob.argmax(axis=1), average="macro", zero_division=0))
+    return float(f1_score(y_true, y_prob.argmax(axis=1), labels=list(range(y_prob.shape[1])), average="macro", zero_division=0))
 
 
 def chance_macro_f1(class_counts: dict[str, int]) -> float:

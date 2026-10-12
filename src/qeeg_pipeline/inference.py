@@ -11,8 +11,8 @@ and recorded in the result.
 from __future__ import annotations
 
 import logging
-import tempfile
 import time
+import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -90,7 +90,8 @@ def predict_subject(path: str | Path, cfg: ProjectConfig, montage: Montage, chec
     timing["load_checkpoint"] = round(time.perf_counter() - t0, 3)
 
     t1 = time.perf_counter()
-    work = Path(work_dir) if work_dir else Path(tempfile.mkdtemp(prefix="qeeg_infer_"))
+    work = Path(work_dir) if work_dir else cfg.resolve(cfg.api.work_dir) / "infer" / uuid.uuid4().hex[:8]
+    # synthetic: an explicit flag wins; otherwise the preprocessing step reads the generator's header mark
     qc: QCRecord = preprocess_recording(path, cfg, montage, out_dir=work, subject_id=subject_id,
                                         synthetic=bool(synthetic) if synthetic is not None else False)
     if qc.status != "ok":

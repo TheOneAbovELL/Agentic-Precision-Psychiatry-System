@@ -80,14 +80,18 @@ def connectivity_chart(matrix: np.ndarray, channels: list[str], label: str) -> s
 
 def render_report(rec: Recommendation, *, qc: dict[str, Any] | None, band_rel: dict[str, dict[str, float]] | None,
                   conn_matrix: np.ndarray | None, channels: list[str] | None, conn_label: str = "connectivity",
-                  montage_name: str = "", data_source_real: bool = False, generated_at: str | None = None) -> str:
-    """Render the self-contained HTML. ``data_source_real`` must be True only for real (non-synthetic) data."""
+                  montage_name: str = "", data_source_real: bool = False, generated_at: str | None = None,
+                  kb_verified: bool | None = None) -> str:
+    """Render the self-contained HTML. ``data_source_real`` must be True only for real (non-synthetic) data.
+    ``kb_verified`` is the SERVER's knowledge of the knowledge base (VERIFIED in clinical_review); when given it
+    overrides whatever the recommendation object claims, so a client cannot talk the watermark away."""
     env = Environment(loader=FileSystemLoader(str(TEMPLATE_DIR)), autoescape=select_autoescape(["html"]))
     template = env.get_template("clinician_report.html")
-    show_watermark = (rec.mode != "clinical_review") or (rec.provenance.knowledge_base_status != "VERIFIED") \
-        or rec.synthetic or not data_source_real
+    verified = (rec.mode == "clinical_review" and rec.provenance.knowledge_base_status == "VERIFIED") \
+        if kb_verified is None else bool(kb_verified)
+    show_watermark = (not verified) or rec.synthetic or not data_source_real
     banner = " / ".join(x for x in [
-        None if (rec.mode == "clinical_review" and rec.provenance.knowledge_base_status == "VERIFIED") else "DEVELOPMENT - PLACEHOLDER KNOWLEDGE BASE",
+        None if verified else "DEVELOPMENT - PLACEHOLDER KNOWLEDGE BASE",
         "SYNTHETIC DATA" if rec.synthetic or not data_source_real else None] if x)
     html = template.render(
         rec=rec, qc=qc or {}, montage_name=montage_name, show_watermark=show_watermark, banner=banner,
@@ -133,6 +137,10 @@ def write_report(html: str, path: str | Path, pdf: bool = True) -> dict[str, str
                 with open(pdf_path, "wb") as fh:
                     status = pisa.CreatePDF(html, dest=fh)
                 out["pdf"] = None if status.err else str(pdf_path)
+                if status.err:
+                    logger.warning("xhtml2pdf reported %d error(s); PDF not written", status.err)
             except ImportError:
                 logger.warning("no PDF tool installed (weasyprint or xhtml2pdf); HTML only")
+        except Exception as exc:  # noqa: BLE001 - a broken PDF toolchain (e.g. missing GTK) must not fail the report
+            logger.warning("PDF export failed (%s); HTML only", exc)
     return out

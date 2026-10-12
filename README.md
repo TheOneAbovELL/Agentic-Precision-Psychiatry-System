@@ -86,7 +86,7 @@ curl -s -X POST http://127.0.0.1:8000/run_all  -H "Content-Type: application/jso
 
 | Folder | Purpose |
 |---|---|
-| `configs/` | One YAML per stage; `montages/` (channel layouts); `profiles/` (overlays). No magic numbers in code. |
+| `configs/` | One YAML per stage; `montages/` (channel layouts); `profiles/` (overlays). Every parameter is set here (a few engineering defaults exist in the schema, see `docs/configuration.md`). |
 | `src/qeeg_pipeline/` | `data` (synthetic generator, loader/validator), `preprocessing`, `features`, `models`, `training`, `evaluation`, `recommendation` (knowledge base, biomarkers, agent, report), `api`, `inference.py` |
 | `knowledge_base/` | JSON schema + the placeholder profile file (to be replaced from the authoritative source) |
 | `scripts/` | One command per stage, plus `run_pipeline.py`, `benchmark.py`, `status.py`, `check_docs.py` |

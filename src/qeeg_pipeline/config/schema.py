@@ -306,6 +306,14 @@ class AgentConfig(_Base):
             raise ValueError("agent.mode must be development or clinical_review")
         return v
 
+    @field_validator("disclaimer")
+    @classmethod
+    def _disclaimer(cls, v: str) -> str:
+        required = "AI-generated clinical decision support for qualified clinician review"
+        if required not in v:
+            raise ValueError(f"agent.disclaimer must contain the sentence '{required}.'")
+        return v
+
 
 class ApiConfig(_Base):
     host: str = "127.0.0.1"

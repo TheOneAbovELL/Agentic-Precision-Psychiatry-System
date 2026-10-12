@@ -29,7 +29,8 @@ from qeeg_pipeline.config.schema import AgentConfig
 from qeeg_pipeline.montage import Montage
 from qeeg_pipeline.paths import REPO_ROOT
 from qeeg_pipeline.recommendation.biomarkers import BiomarkerFinding, ReferenceStats, compare_biomarkers, findings_summary
-from qeeg_pipeline.recommendation.knowledge_base import KnowledgeBase, KnowledgeBaseError, SubtypeProfile, term_in_text
+from qeeg_pipeline.recommendation.knowledge_base import KnowledgeBase, KnowledgeBaseError, SubtypeProfile
+from qeeg_pipeline.utils.names import safe_name
 
 logger = logging.getLogger(__name__)
 
@@ -39,10 +40,12 @@ SYNTHETIC_MARK = "SYNTHETIC DATA"
 # Words that would signal the LLM is naming a treatment of its own; the rationale may not contain a
 # treatment-class noun that is not part of the record. Kept deliberately broad.
 TREATMENT_WORDS = re.compile(
-    r"\b(ssri|snri|tca|maoi|bupropion|mirtazapine|ketamine|esketamine|lithium|lamotrigine|valproate|"
-    r"antipsychotic|benzodiazepine|stimulant|methylphenidate|ect|electroconvulsive|rtms|itbs|ctbs|tdcs|"
-    r"deep brain|vagus|cbt|dbt|act therapy|psychodynamic|interpersonal therapy|emdr|exposure therapy|"
-    r"mg\b|milligram|dose|dosage|prescribe[sd]?|prescription)", re.IGNORECASE)
+    r"\b(ssri|snri|tca|maoi|antidepressant|medication|bupropion|mirtazapine|ketamine|esketamine|lithium|"
+    r"lamotrigine|valproate|antipsychotic|benzodiazepine|stimulant|methylphenidate|ect|electroconvulsive|"
+    r"tms|rtms|itbs|ctbs|tdcs|theta burst|dlpfc|dorsolateral|prefrontal|stimulation|neurofeedback|deep brain|"
+    r"vagus|cbt|dbt|act therapy|psychodynamic|interpersonal therapy|emdr|exposure therapy|behaviou?ral activation|"
+    r"mg|milligram|dose|dosage|prescribe[sd]?|prescription)\b", re.IGNORECASE)
+ALLOWED_CERTAINTY = re.compile(r"not\s+(a\s+)?(clinical\s+)?certaint?y?", re.IGNORECASE)
 
 
 class AgentError(RuntimeError):
@@ -194,10 +197,11 @@ def render_template(payload: dict[str, Any]) -> str:
     if ne:
         parts.append(f"{len(ne)} biomarker(s) could not be evaluated: "
                      + "; ".join(f"{x['feature']} at {x['region_or_pair']} ({x['reason']})" for x in ne) + ".")
+    # Wording deliberately avoids every term in TREATMENT_WORDS: the template must pass its own validator.
     parts.append(f"According to the record, the interpretation is: {rec['interpretation']} The record lists "
-                 f"pharmacotherapy class '{rec['pharmacotherapy_class']}', TMS target/modality '{rec['tms_target_modality']}' "
-                 f"and psychotherapy type '{rec['psychotherapy_type']}'. These are the record's statements, copied for "
-                 f"clinician review; this system does not choose or change them.")
+                 f"pharmacotherapy class '{rec['pharmacotherapy_class']}', neuromodulation target/modality "
+                 f"'{rec['tms_target_modality']}' and psychotherapy type '{rec['psychotherapy_type']}'. These are the "
+                 f"record's statements, copied for clinician review; this system does not choose or change them.")
     return " ".join(parts)
 
 
@@ -207,17 +211,21 @@ def validate_rationale(text: str, profile: SubtypeProfile) -> list[str]:
     problems = []
     if not text or len(text.strip()) < 40:
         problems.append("rationale too short or empty")
-    allowed = " ".join(profile.treatment_terms).lower()
+    allowed = " ".join(profile.treatment_terms)
     for m in TREATMENT_WORDS.finditer(text):
         word = m.group(0)
-        if word.lower() not in allowed:
+        # a term is fine only if it appears as a whole word/phrase inside the record's own treatment fields
+        if not re.search(r"(?<![A-Za-z])" + re.escape(word) + r"(?![A-Za-z])", allowed, re.IGNORECASE):
             problems.append(f"treatment term '{word}' is not in the knowledge-base record")
-    for bad in ("diagnos", "certain", "definitely"):
-        if bad in text.lower() and not re.search(r"not (a )?(clinical )?certain", text.lower()):
-            if bad != "certain" or "certainty" not in text.lower():
-                problems.append(f"rationale uses '{bad}' (no diagnosis / certainty claims)")
-    if re.search(r"\b\d+(\.\d+)?\s*mg\b", text, re.IGNORECASE):
-        problems.append("rationale contains a dose")
+    lowered = text.lower()
+    for bad in ("diagnos", "definitely", "certainly"):          # checked unconditionally
+        if bad in lowered:
+            problems.append(f"rationale uses '{bad}' (no diagnosis / certainty claims)")
+    without_allowed = ALLOWED_CERTAINTY.sub(" ", text).lower()  # the mandated disclaimer phrase is stripped first
+    if "certain" in without_allowed:
+        problems.append("rationale claims certainty")
+    if re.search(r"\b\d+(\.\d+)?\s*(mg|milligrams?|ma|hz|pulses)\b", text, re.IGNORECASE):
+        problems.append("rationale contains a dose or stimulation parameter")
     return problems
 
 
@@ -226,6 +234,13 @@ class RecommendationAgent:
     def __init__(self, cfg: AgentConfig, kb: KnowledgeBase, montage: Montage, stats: ReferenceStats,
                  client: LLMClient | None = None, log_dir: str | Path | None = None) -> None:
         self.cfg, self.kb, self.montage, self.stats = cfg, kb, montage, stats
+        if stats.stats:
+            if stats.montage != montage.name:
+                raise AgentError(f"reference stats were fitted on montage '{stats.montage}', not '{montage.name}'")
+            if stats.kb_hash != kb.content_hash:
+                raise AgentError(f"reference stats were fitted against knowledge base {stats.kb_hash}, not {kb.content_hash}")
+        else:
+            logger.warning("no fitted reference statistics: every biomarker will be reported not_evaluable")
         self.client = client or make_client(cfg)
         self.log_dir = Path(log_dir) if log_dir else (REPO_ROOT / cfg.log_dir)
 
@@ -292,7 +307,7 @@ class RecommendationAgent:
     def _log(self, inp: AgentInput, prompt: str, payload: dict[str, Any], rec: Recommendation) -> Path:
         self.log_dir.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
-        p = self.log_dir / f"{inp.subject_id}_{stamp}.json"
+        p = self.log_dir / f"{safe_name(inp.subject_id, 'subject_id')}_{stamp}.json"
         p.write_text(json.dumps({"input": inp.model_dump(), "system_prompt": SYSTEM_PROMPT, "prompt": prompt,
                                  "retrieved_record": payload["record"], "output": rec.model_dump()},
                                 indent=1, default=str), encoding="utf-8")
