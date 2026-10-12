@@ -1,5 +1,7 @@
 # Data stage config. Phase 1 fills this in from the ACTUAL files (never assumed).
 # Every `null` below is unknown until the dataset decision (docs/decisions.md D-002) is made.
+# D-007: `expected_n_channels: 19` was replaced by `montage`, so the channel count comes from
+# configs/montages/<name>.yaml and is never a literal in code.
 dataset_name: null            # e.g. chosen dataset identifier
 raw_dir: data/raw
 interim_dir: data/interim
@@ -8,8 +10,17 @@ metadata_dir: data/metadata
 subjects_table: data/metadata/subjects.csv
 rejected_table: data/metadata/rejected_files.csv
 file_format: null             # read from files in Phase 1
-expected_n_channels: 19
-expected_channels: null       # list of 19 names, read from files and checked in Phase 1
+montage: std19_1020           # ASSUMED, not clinically confirmed (ASSUMPTIONS.md A-005); std32_1010 is the 32-channel option
+expected_channels: null       # optional explicit list, read from files and checked in Phase 1
 sampling_rate_hz: null        # read from files, never assumed
 min_duration_s: null          # decided in Phase 1 from the data summary
 conditions: null              # e.g. [eyes_closed, eyes_open], read from the dataset
+validation:                   # recording validation rules (dataio/loader.py)
+  max_missing_channels: 0
+  allow_channel_reduction: false   # true lets a 32-channel recording be reduced to 19 by name
+  sampling_rate_tolerance_hz: 0.5
+  max_flat_channel_fraction: 0.2
+  flat_std_uv: 0.1
+  max_abs_amplitude_uv: 5000.0
+  min_median_std_uv: 0.5
+  reject_duplicate_content: true

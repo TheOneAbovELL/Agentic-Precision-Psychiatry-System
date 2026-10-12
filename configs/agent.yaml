@@ -1,6 +1,6 @@
 # Recommendation Agent config (Phases 8-9).
-knowledge_base_path: recommendation/subtype_profiles.json   # PLACEHOLDER until authoritative source is supplied
-knowledge_base_schema: recommendation/subtype_profiles.schema.json
+knowledge_base_path: knowledge_base/subtype_profiles.placeholder.json   # PLACEHOLDER until the authoritative source is supplied (WU-25)
+knowledge_base_schema: knowledge_base/subtype_profiles.schema.json
 llm:
   provider: null
   model: null

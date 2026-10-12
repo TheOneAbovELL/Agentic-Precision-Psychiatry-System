@@ -1,0 +1,371 @@
+"""Typed, validated configuration loaded from YAML (one file per stage).
+
+* Strict: unknown keys are rejected, so a typo never silently falls back to a default.
+* Values that are deliberately undecided stay ``null`` in the base files (see docs/decisions.md).
+  Concrete development values live in an overlay *profile* (``configs/profiles/<name>.yaml``).
+* ``config_hash`` is stable: identical effective configs give identical hashes.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+
+from qeeg_pipeline.paths import REPO_ROOT, CONFIG_DIR  # noqa: E402
+
+STAGES = ("data", "preprocess", "features", "model", "train", "agent", "api", "synthetic")
+OPTIONAL_STAGES = {"synthetic"}
+
+
+class ConfigError(ValueError):
+    """Raised when configuration is missing, malformed or invalid."""
+
+
+class _Base(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+# ---- data ----------------------------------------------------------------------------------------
+class ValidationConfig(_Base):
+    """Recording validation rules (dataio.loader). Conservative defaults, all overridable."""
+    max_missing_channels: int = Field(0, ge=0)
+    allow_channel_reduction: bool = False          # allow e.g. 32 -> 19 by name
+    sampling_rate_tolerance_hz: float = Field(0.5, ge=0)
+    max_flat_channel_fraction: float = Field(0.2, ge=0, le=1)
+    flat_std_uv: float = Field(0.1, gt=0)
+    max_abs_amplitude_uv: float = Field(5000.0, gt=0)
+    min_median_std_uv: float = Field(0.5, ge=0)
+    reject_duplicate_content: bool = True
+
+
+class DataConfig(_Base):
+    dataset_name: str | None = None
+    raw_dir: str = "data/raw"
+    interim_dir: str = "data/interim"
+    processed_dir: str = "data/processed"
+    metadata_dir: str = "data/metadata"
+    subjects_table: str = "data/metadata/subjects.csv"
+    rejected_table: str = "data/metadata/rejected_files.csv"
+    file_format: str | None = None
+    montage: str                                   # name of configs/montages/<name>.yaml; no default in code
+    expected_channels: list[str] | None = None
+    sampling_rate_hz: float | None = None          # expected rate, if the dataset fixes one
+    min_duration_s: float | None = None
+    conditions: list[str] | None = None
+    validation: ValidationConfig = ValidationConfig()
+
+
+# ---- preprocess ----------------------------------------------------------------------------------
+class BadChannelsConfig(_Base):
+    method: str | None = None
+    interpolate: bool = True
+    max_interpolate: int | None = Field(None, ge=0)     # reject the recording above this many
+    flat_std_uv: float | None = Field(None, gt=0)
+    noisy_z: float | None = Field(None, gt=0)           # robust z-score of channel std
+    min_neighbour_corr: float | None = Field(None, ge=0, le=1)
+
+
+class IcaConfig(_Base):
+    method: str = "picard"
+    n_components: int | float | None = None
+    fit_highpass_hz: float = Field(1.0, ge=0)           # ICA is fitted on a high-passed copy
+    max_components_removed: int | None = Field(None, ge=0)
+    eog_corr_threshold: float | None = Field(None, gt=0, le=1)
+    icalabel_reject_labels: list[str] | None = None
+    icalabel_min_probability: float | None = Field(None, ge=0, le=1)
+
+
+class EpochConfig(_Base):
+    length_s: float = Field(2.0, gt=0)
+    overlap_s: float = Field(0.0, ge=0)
+    reject_peak_to_peak_uv: float | None = Field(None, gt=0)
+    flat_uv: float | None = Field(None, ge=0)
+
+    @model_validator(mode="after")
+    def _overlap_lt_length(self) -> "EpochConfig":
+        if self.overlap_s >= self.length_s:
+            raise ValueError("epoch.overlap_s must be smaller than epoch.length_s")
+        return self
+
+
+class PreprocessConfig(_Base):
+    target_fs: float | None = Field(None, gt=0)         # every recording is resampled to this rate
+    bandpass_hz: list[float] = [1.0, 45.0]
+    notch_hz: float | None = Field(None, gt=0)          # mains frequency (50 or 60), once known
+    notch_harmonics: bool = True
+    filter_design: str = "firwin"
+    bad_channels: BadChannelsConfig = BadChannelsConfig()
+    ica: IcaConfig = IcaConfig()
+    reference: str = "average"
+    epoch: EpochConfig = EpochConfig()
+    min_clean_epochs_per_subject: int | None = Field(None, ge=1)
+    random_seed: int = 42
+
+    @field_validator("bandpass_hz")
+    @classmethod
+    def _bandpass(cls, v: list[float]) -> list[float]:
+        if len(v) != 2 or not (0 <= v[0] < v[1]):
+            raise ValueError("bandpass_hz must be [low, high] with 0 <= low < high")
+        return v
+
+
+# ---- features ------------------------------------------------------------------------------------
+class PsdConfig(_Base):
+    method: str = "welch"
+    window_s: float | None = Field(None, gt=0)
+    overlap: float = Field(0.5, ge=0, lt=1)
+
+
+class SpectralConfig(_Base):
+    absolute_power: bool = True
+    relative_power: bool = True
+    peak_frequency_range_hz: list[float] | None = None
+    ratios: list[str] = []
+    frontal_alpha_asymmetry_pairs: list[list[str]] | None = None
+
+
+class ConnectivityConfig(_Base):
+    measure: str | None = None
+
+
+class NonlinearConfig(_Base):
+    hjorth: bool = True
+    sample_entropy: bool = True
+    fractal_dimension: str | None = "higuchi"
+
+
+class FeaturesConfig(_Base):
+    bands_hz: dict[str, list[float]]
+    psd: PsdConfig = PsdConfig()
+    spectral: SpectralConfig = SpectralConfig()
+    connectivity: ConnectivityConfig = ConnectivityConfig()
+    nonlinear: NonlinearConfig = NonlinearConfig()
+    families_enabled: list[str] = ["spectral", "connectivity", "nonlinear"]
+
+    @field_validator("bands_hz")
+    @classmethod
+    def _bands(cls, v: dict[str, list[float]]) -> dict[str, list[float]]:
+        for name, edges in v.items():
+            if len(edges) != 2 or not (0 <= edges[0] < edges[1]):
+                raise ValueError(f"band '{name}' must be [low, high] with 0 <= low < high")
+        return v
+
+
+# ---- model / train / agent / api -------------------------------------------------------------
+class BranchConfig(_Base):
+    enabled: bool = True
+    embedding_dim: int | None = Field(None, ge=1)
+    edge_sparsification: str | None = None
+    token_type: str | None = None
+    depth: int | None = Field(None, ge=1)
+    heads: int | None = Field(None, ge=1)
+
+
+class FusionConfig(_Base):
+    rule: str = "concat_mlp"
+    branch_dropout: float | None = Field(None, ge=0, lt=1)
+
+
+class ModelConfig(_Base):
+    n_classes: int = Field(6, ge=2)
+    branches: dict[str, BranchConfig]
+    fusion: FusionConfig = FusionConfig()
+    subject_aggregation: str = "mean_probability"
+
+
+class SplitConfig(_Base):
+    test_fraction: float | None = Field(None, gt=0, lt=1)
+    n_cv_folds: int | None = Field(None, ge=2)
+    group_key: str = "subject_id"
+
+
+class OptimizerConfig(_Base):
+    name: str = "adamw"
+    lr: float | None = Field(None, gt=0)
+    weight_decay: float | None = Field(None, ge=0)
+
+
+class TrainConfig(_Base):
+    random_seed: int = 42
+    split: SplitConfig = SplitConfig()
+    label_source: str | None = None
+    class_imbalance: str | None = None
+    optimizer: OptimizerConfig = OptimizerConfig()
+    batch_size: int | None = Field(None, ge=1)
+    max_epochs: int | None = Field(None, ge=1)
+    early_stopping_patience: int | None = Field(None, ge=1)
+    device: str = "cpu"
+    experiments_dir: str = "experiments"
+
+
+class LlmConfig(_Base):
+    provider: str | None = None
+    model: str | None = None
+    temperature: float = Field(0.0, ge=0)
+    max_tokens: int | None = Field(None, ge=1)
+
+
+class AgentConfig(_Base):
+    knowledge_base_path: str
+    knowledge_base_schema: str | None = None
+    llm: LlmConfig = LlmConfig()
+    low_confidence_threshold: float | None = Field(None, ge=0, le=1)
+    disclaimer: str
+    log_dir: str = "reports/agent_logs"
+
+
+class ApiConfig(_Base):
+    host: str = "127.0.0.1"
+    port: int = Field(8000, ge=1, le=65535)
+    watched_folder: str | None = None
+    reports_dir: str = "reports"
+
+
+# ---- synthetic cohort (development data only) -----------------------------------------------------
+class ArchetypeConfig(_Base):
+    """One placeholder archetype. NOT a clinical subtype: it only has to be separable for testing."""
+    name: str
+    band_gain: dict[str, float] = {}                    # global multiplier per band
+    region_band_gain: dict[str, dict[str, float]] = {}  # region -> band -> multiplier
+    lateralisation: dict[str, float] = {}               # band -> log(right/left) amplitude ratio
+    coupling: list[dict[str, Any]] = []                 # shared oscillation between regions
+
+
+class ArtifactConfig(_Base):
+    blink_prob: float = Field(0.0, ge=0, le=1)
+    muscle_prob: float = Field(0.0, ge=0, le=1)
+    bad_channel_prob: float = Field(0.0, ge=0, le=1)
+    line_noise_uv: float = Field(0.0, ge=0)
+    blink_amp_uv: float = Field(120.0, gt=0)
+    muscle_amp_uv: float = Field(25.0, gt=0)
+    mains_hz: float = Field(50.0, gt=0)
+
+
+class SyntheticConfig(_Base):
+    seed: int = 7
+    fs_hz: float = Field(250.0, gt=0)
+    duration_s: float = Field(45.0, gt=0)
+    subjects_per_archetype: int = Field(8, ge=1)
+    file_format: str = "fif"                            # fif | edf
+    background_exponent: float = Field(1.0, ge=0)
+    background_amp_uv: float = Field(6.0, gt=0)
+    band_centers_hz: dict[str, float]
+    band_amp_uv: dict[str, float]
+    region_profile: dict[str, dict[str, float]] = {}    # band -> region -> default multiplier
+    subject_variability: float = Field(0.15, ge=0)      # sd of log-normal subject gain
+    artifacts: ArtifactConfig = ArtifactConfig()
+    archetypes: list[ArchetypeConfig]
+
+
+# ---- project -----------------------------------------------------------------------------------
+class ProjectConfig(_Base):
+    data: DataConfig
+    preprocess: PreprocessConfig
+    features: FeaturesConfig
+    model: ModelConfig
+    train: TrainConfig
+    agent: AgentConfig
+    api: ApiConfig
+    synthetic: SyntheticConfig | None = None
+    profile: str | None = None
+
+    @property
+    def hash(self) -> str:
+        return config_hash(self)
+
+    def resolve(self, relative: str | Path) -> Path:
+        """Absolute path of a repo-relative config path."""
+        p = Path(relative)
+        return p if p.is_absolute() else REPO_ROOT / p
+
+
+def config_hash(obj: BaseModel | Mapping[str, Any]) -> str:
+    """Stable 12-char hash of the effective configuration."""
+    data = obj.model_dump(mode="json") if isinstance(obj, BaseModel) else dict(obj)
+    blob = json.dumps(data, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(blob.encode()).hexdigest()[:12]
+
+
+# ---- loading -------------------------------------------------------------------------------------
+def _read_yaml(path: Path, _seen: tuple[Path, ...] = ()) -> dict[str, Any]:
+    """Read YAML, resolving an optional top-level ``_base: <relative path>`` inheritance."""
+    path = path.resolve()
+    if path in _seen:
+        raise ConfigError(f"circular _base inheritance at {path}")
+    if not path.exists():
+        raise ConfigError(f"config file not found: {path}")
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError as exc:
+        raise ConfigError(f"{path.name}: invalid YAML: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{path.name}: top level must be a mapping")
+    base = raw.pop("_base", None)
+    if base:
+        return deep_merge(_read_yaml(path.parent / base, _seen + (path,)), raw)
+    return raw
+
+
+def deep_merge(base: Mapping[str, Any], over: Mapping[str, Any]) -> dict[str, Any]:
+    """Recursive merge; values in ``over`` win. Lists and scalars are replaced, not merged."""
+    out = dict(base)
+    for key, value in over.items():
+        if isinstance(value, Mapping) and isinstance(out.get(key), Mapping):
+            out[key] = deep_merge(out[key], value)
+        else:
+            out[key] = value
+    return out
+
+
+def _set_dotted(tree: dict[str, Any], dotted: str, value: Any) -> None:
+    keys = dotted.split(".")
+    node = tree
+    for k in keys[:-1]:
+        node = node.setdefault(k, {})
+        if not isinstance(node, dict):
+            raise ConfigError(f"override '{dotted}': '{k}' is not a mapping")
+    node[keys[-1]] = value
+
+
+def apply_overrides(raw: dict[str, Any], overrides: Mapping[str, Any] | Sequence[str] | None) -> dict[str, Any]:
+    """Apply ``{"preprocess.epoch.length_s": 4.0}`` or ``["preprocess.epoch.length_s=4.0"]``."""
+    if not overrides:
+        return raw
+    items = overrides.items() if isinstance(overrides, Mapping) else (s.split("=", 1) for s in overrides)
+    for dotted, value in items:
+        if isinstance(value, str) and not isinstance(overrides, Mapping):
+            value = yaml.safe_load(value)
+        _set_dotted(raw, dotted, value)
+    return raw
+
+
+def _format_errors(exc: ValidationError) -> str:
+    lines = []
+    for err in exc.errors():
+        loc = ".".join(str(p) for p in err["loc"])
+        lines.append(f"  - {loc}: {err['msg']} (got {err.get('input')!r})")
+    return "invalid configuration:\n" + "\n".join(lines)
+
+
+def load_config(config_dir: str | Path | None = None, profile: str | None = None,
+                overrides: Mapping[str, Any] | Sequence[str] | None = None) -> ProjectConfig:
+    """Load every stage file, apply an optional profile overlay, then overrides, then validate."""
+    cdir = Path(config_dir) if config_dir else CONFIG_DIR
+    raw: dict[str, Any] = {}
+    for stage in STAGES:
+        path = cdir / f"{stage}.yaml"
+        if not path.exists() and stage in OPTIONAL_STAGES:
+            continue
+        raw[stage] = _read_yaml(path)
+    if profile:
+        raw = deep_merge(raw, _read_yaml(cdir / "profiles" / f"{profile}.yaml"))
+        raw["profile"] = profile
+    raw = apply_overrides(raw, overrides)
+    try:
+        return ProjectConfig.model_validate(raw)
+    except ValidationError as exc:
+        raise ConfigError(_format_errors(exc)) from exc

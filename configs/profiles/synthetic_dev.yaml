@@ -1,0 +1,50 @@
+# Overlay for development on SYNTHETIC data only. It supplies concrete values for settings that the
+# base files deliberately leave undecided. Nothing here is a research choice for the real dataset:
+# real-data values are decided in the relevant phase and logged in docs/decisions.md.
+data:
+  dataset_name: synthetic_dev
+  file_format: fif
+  min_duration_s: 30.0
+  sampling_rate_hz: 250.0
+preprocess:
+  target_fs: 250.0
+  notch_hz: 50.0
+  bad_channels:
+    method: robust_stats
+    max_interpolate: 3
+    flat_std_uv: 0.1
+    noisy_z: 5.0
+    min_neighbour_corr: 0.1
+  ica:
+    n_components: 12
+    max_components_removed: 3
+    eog_corr_threshold: 0.5
+  epoch:
+    length_s: 2.0
+    overlap_s: 0.0
+    reject_peak_to_peak_uv: 250.0
+    flat_uv: 0.1
+  min_clean_epochs_per_subject: 10
+features:
+  psd:
+    window_s: 2.0
+  connectivity:
+    measure: wpli
+train:
+  split:
+    test_fraction: 0.25
+    n_cv_folds: 3
+  label_source: file
+  class_imbalance: class_weights
+  optimizer: {name: adamw, lr: 0.001, weight_decay: 0.0001}
+  batch_size: 32
+  max_epochs: 30
+  early_stopping_patience: 5
+model:
+  branches:
+    cnn: {enabled: true, embedding_dim: 32}
+    gcn: {enabled: true, embedding_dim: 32, edge_sparsification: topk}
+    transformer: {enabled: true, embedding_dim: 32, token_type: patch, depth: 2, heads: 2}
+  fusion: {rule: concat_mlp, branch_dropout: 0.1}
+agent:
+  low_confidence_threshold: 0.5

@@ -1,14 +1,24 @@
 # Preprocessing config (Phase 2). Values marked `default` are starting points to justify/tune.
-montage: standard_1020
+# D-007: the old `montage: standard_1020` key was removed; electrode positions now come from the
+# montage file (configs/montages/*.yaml -> position_template).
+target_fs: null                # every recording is resampled to this rate; chosen with the data
 bandpass_hz: [1.0, 45.0]       # default (master prompt section 7)
 notch_hz: null                 # set to the dataset's mains frequency (50 or 60 Hz) once known
+notch_harmonics: true
 filter_design: firwin          # MNE default FIR; record the design in docs at Phase 2
 bad_channels:
   method: null                 # chosen in Phase 2
   interpolate: true
+  max_interpolate: null
+  flat_std_uv: null
+  noisy_z: null
+  min_neighbour_corr: null
 ica:
   method: picard               # default; candidates: picard / infomax (ICLabel was trained on extended infomax)
   n_components: null
+  fit_highpass_hz: 1.0         # ICA is fitted on a ~1 Hz high-passed copy, then applied to the kept data
+  max_components_removed: null
+  eog_corr_threshold: null
   icalabel_reject_labels: null # written rule decided in Phase 2, logged per component
   icalabel_min_probability: null
 reference: average             # default; confirm in Phase 2
@@ -16,5 +26,6 @@ epoch:
   length_s: 2.0                # default within 2-4 s range
   overlap_s: 0.0
   reject_peak_to_peak_uv: null # decided in Phase 2
+  flat_uv: null
 min_clean_epochs_per_subject: null
 random_seed: 42
