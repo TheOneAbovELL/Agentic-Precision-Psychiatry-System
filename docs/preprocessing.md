@@ -51,6 +51,50 @@ Tests: an injected flat, a ×10-noisy and an unrelated-noise channel are each fo
 reason and, after interpolation, correlate r > 0.5 with the true clean signal; on five clean
 synthetic subjects at most 5 % of channels are flagged; four flat channels trigger rejection.
 
-## 3. ICA (WU-09) — see below once built
-## 4. Re-reference, epoching, rejection (WU-10) — see below once built
-## 5. Orchestrator and QC (WU-11) — see below once built
+## 3. Reference (`epoching.py`, WU-10) — applied **before** ICA (D-010)
+
+`average` (synthetic_dev) subtracts the instantaneous mean of all channels; `none` keeps the recorded
+reference; a channel name re-references to that electrode. The applied reference is written into every
+processed file and QC record. **Plain language:** EEG is a voltage difference, so "where is zero" is a
+choice; the average reference is the common default for full-head montages, but it costs one dimension
+of rank (the channels now sum to zero), which is why ICA below fits one component fewer.
+
+## 4. ICA (`ica.py`, WU-09)
+
+| Parameter | synthetic_dev | Why |
+|---|---|---|
+| `method` | picard (`extended=True, ortho=False`) | Fast, robust; this setting reproduces an extended-infomax decomposition, which is what ICLabel was trained on. Needs `python-picard`. |
+| `fit_highpass_hz` | 1 Hz | ICA is fitted on a 1 Hz high-passed copy (slow drifts break the independence assumption) and **applied** to the kept band-passed data. |
+| `n_components` | `null` → rank = channels − interpolated − 1 | Interpolated channels are linear combinations; the average reference removes one more dimension. Fitting more components than the rank produces garbage components. |
+| `decim` | 2 | Fit on every second sample for speed (the solution is applied to all samples). |
+| `eog_corr_threshold` | 0.5 | |r| between a component's time course and the frontal EOG proxy (mean of `Fp*`) at or above this → **eye**. |
+| `icalabel_reject_labels` / `min_probability` | eye blink, muscle artifact, heart beat, channel noise, line noise / 0.8 | ICLabel second opinion (optional dependency; if missing, logged loudly and the rule falls back to the correlation criterion). |
+| `max_components_removed` | 3 | Cap. Flagged components beyond the cap are kept and logged as such. |
+
+**The rule, in one sentence:** remove a component if it correlates ≥ 0.5 with the frontal proxy *or*
+ICLabel calls it an artifact class with ≥ 0.8 probability, strongest evidence first, at most three.
+Every component gets a log line: index, |r|, ICLabel label and probability, explained variance,
+removed or kept, and the reason. Known limitation: ICLabel was designed for 1–100 Hz data and we filter
+1–45 Hz; it warns and still runs, which is acceptable for a second opinion but should be revisited for
+real data (see IMPROVEMENTS).
+
+**Plain language:** ICA splits the recording into statistically independent sources. Blinks make a
+very recognisable source (big, frontal, slow) so that source is subtracted. Nothing is deleted without
+a reason you can read in the QC file, and the cap stops a runaway rule from deleting brain signal.
+
+## 5. Epoching and rejection (`epoching.py`, WU-10)
+
+Fixed 2 s windows, no overlap (synthetic_dev). Count = ⌊(T − L)/(L − O)⌋ + 1 in samples. An epoch is
+dropped if any channel's peak-to-peak exceeds `reject_peak_to_peak_uv` (250 µV) or is flat below
+`flat_uv` (0.1 µV); drop reasons (channel names) are kept per epoch. A subject with fewer than
+`min_clean_epochs_per_subject` (10) clean epochs is **excluded and listed** in the QC summary.
+
+## 6. Orchestrator and QC (`pipeline.py`, WU-11)
+
+`preprocess_recording(path, cfg, montage, out_dir)` runs: load → validate → align → filter → bad
+channels → reference → ICA → epochs, and writes `data/processed/<cohort>/<subject>.npz` (int16 with a
+per-file scale, EDF-grade precision, half the size of float32) plus `<subject>_qc.json` containing the
+per-step logs, ICA decisions, interpolated channels, epoch drop reasons, timings, and a mean PSD before
+(after filtering) and after (after ICA) for the gate plots. `preprocess_cohort` loops `subjects.csv`,
+writes `qc_summary.csv`/`.json`, and never hides a failure: a rejected recording has `status: rejected`,
+the failing stage and the reason.
