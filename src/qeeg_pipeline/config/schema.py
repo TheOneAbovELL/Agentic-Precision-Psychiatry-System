@@ -280,19 +280,31 @@ class TrainConfig(_Base):
 
 
 class LlmConfig(_Base):
-    provider: str | None = None
-    model: str | None = None
-    temperature: float = Field(0.0, ge=0)
-    max_tokens: int | None = Field(None, ge=1)
+    provider: str = "offline"                           # offline (template, no network) | anthropic (needs ANTHROPIC_API_KEY)
+    model: str | None = None                            # anthropic: e.g. the-model-id
+    temperature: float = Field(0.0, ge=0)               # sent only to providers that accept it (current models reject it)
+    effort: str = "low"                                 # anthropic: output_config.effort (keeps answers tight)
+    max_tokens: int = Field(2000, ge=1)
+    timeout_s: float = Field(60.0, gt=0)
 
 
 class AgentConfig(_Base):
     knowledge_base_path: str
     knowledge_base_schema: str | None = None
+    mode: str = "development"                           # development | clinical_review (docs/knowledge_base_howto.md)
     llm: LlmConfig = LlmConfig()
     low_confidence_threshold: float | None = Field(None, ge=0, le=1)
     disclaimer: str
+    low_confidence_text: str = "low confidence - clinician review required"
     log_dir: str = "reports/agent_logs"
+    reference_stats_path: str | None = None            # ReferenceStats JSON written at training time
+
+    @field_validator("mode")
+    @classmethod
+    def _mode(cls, v: str) -> str:
+        if v not in ("development", "clinical_review"):
+            raise ValueError("agent.mode must be development or clinical_review")
+        return v
 
 
 class ApiConfig(_Base):
