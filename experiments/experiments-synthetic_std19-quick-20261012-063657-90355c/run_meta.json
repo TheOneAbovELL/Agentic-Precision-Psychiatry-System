@@ -1,0 +1,11 @@
+{
+  "cohort": "synthetic_std19",
+  "config_hash": "22561299d0de",
+  "name": "experiments-synthetic_std19-quick",
+  "profile": "synthetic_dev",
+  "quick": true,
+  "run_id": "experiments-synthetic_std19-quick-20261012-063657-90355c",
+  "seed": 42,
+  "started_utc": "2026-10-12T06:36:57.416456+00:00",
+  "synthetic": true
+}

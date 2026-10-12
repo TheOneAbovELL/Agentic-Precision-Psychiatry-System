@@ -245,8 +245,13 @@ def _write_qc(out: Path, qc: QCRecord) -> Path:
 def preprocess_cohort(subjects_csv: str | Path, raw_dir: str | Path, cfg: ProjectConfig, montage: Montage,
                       out_dir: str | Path, *, limit: int | None = None) -> pd.DataFrame:
     """Preprocess every valid subject in ``subjects.csv``; write ``qc_summary.csv`` and ``qc_summary.json``."""
-    subjects = pd.read_csv(subjects_csv, keep_default_na=False)
+    try:
+        subjects = pd.read_csv(subjects_csv, keep_default_na=False)
+    except pd.errors.EmptyDataError as exc:
+        raise PreprocessingError(f"{subjects_csv} is empty: no recording passed validation (see rejected.csv)") from exc
     subjects = subjects[subjects["status"] == "valid"] if "status" in subjects else subjects
+    if subjects.empty:
+        raise PreprocessingError(f"{subjects_csv} has no valid subjects (see rejected.csv)")
     key = subjects["subject_id"].astype(str) + ("/" + subjects["session"].astype(str) if "session" in subjects else "")
     if key.duplicated().any():
         dups = sorted(set(key[key.duplicated()]))

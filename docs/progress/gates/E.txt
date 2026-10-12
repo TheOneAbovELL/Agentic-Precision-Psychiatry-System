@@ -1,0 +1,35 @@
+GATE E - Labels, models, training, evaluation - 2026-10-12 - PASS
+branch block-e-models (WU-16..24)
+
+1. Leakage tests green
+   tests/test_labels_splits.py::test_leakage_detector_catches_every_kind  (test-in-fold, train/val overlap,
+     unknown epoch subject, duplicate content across splits all raise LeakageError)
+   tests/test_metrics_baselines.py::test_scaler_is_fitted_on_training_subjects_only (instrumented)
+   tests/test_trainer.py: standardiser refuses non-training subjects; fold/final checkpoints list only
+     their training subjects; test subjects never seen before the single final evaluation
+   splits saved: experiments/experiments-synthetic_std19-20261012-075704-9cd97a/splits.json
+
+2. Baselines and all branches trained on the same folds (3 stratified folds, 48 dev / 12 test subjects)
+   logreg 0.978 | rf 0.978 | gb 0.670 | cnn 0.865 | gcn 0.939 | transformer 0.943 | cnn+gcn 0.981 |
+   cnn+transformer 0.877 | gcn+transformer 0.951 | fusion 0.981  (CV macro-F1, mean over folds)
+
+3. Fusion beats the shuffled-label control by a wide margin
+   fusion 0.981 +/- 0.033 vs shuffled 0.215 +/- 0.065 (chance 0.167); logreg shuffled 0.100 +/- 0.084
+
+4. Both montages run end to end
+   std19_1020: 60 subjects, all models; std32_1010: 18 subjects, fusion 0.694 +/- 0.118 (same code, no edits)
+
+5. Calibration plot saved: reports/models/SYNTHETIC_calibration_fusion_synthetic_std19.png
+   (raw ECE 0.141 -> 0.136 with temperature 1.1x; axis labelled "model confidence", title says it is not
+    clinical certainty). Comparison plot: reports/models/SYNTHETIC_comparison_synthetic_std19.png
+
+6. Written analysis: docs/progress/PROGRESS.md, WU-24 "What these synthetic results do and do not show"
+
+7. IMPROVEMENTS.md: I-009..I-015 added (7 evidence-backed ideas, 15 total)
+
+8. Full suite:  > pytest -m "slow or not slow" --cov=qeeg_pipeline
+   251 passed in 174.6 s ; TOTAL 3139 stmts 93%   (default suite excludes 6 slow cases)
+   Hard-coded count scan (tokenizer, 19/32, src+scripts+tests): PASS
+
+9. Disk: data 115.7 MB, experiments 14.4 MB (checkpoints git-ignored), reports 1.5 MB -> 131.5 MB (warn 150 / fail 200)
+   Runtime: whole experiment suite 9.7 min on CPU.

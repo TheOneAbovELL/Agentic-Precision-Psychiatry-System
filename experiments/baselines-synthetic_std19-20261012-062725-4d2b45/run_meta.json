@@ -1,0 +1,10 @@
+{
+  "cohort": "synthetic_std19",
+  "config_hash": "fd86a368f31b",
+  "name": "baselines-synthetic_std19",
+  "profile": "synthetic_dev",
+  "run_id": "baselines-synthetic_std19-20261012-062725-4d2b45",
+  "seed": 42,
+  "started_utc": "2026-10-12T06:27:25.892898+00:00",
+  "synthetic": true
+}

@@ -197,30 +197,59 @@ class FeaturesConfig(_Base):
 
 # ---- model / train / agent / api -------------------------------------------------------------
 class BranchConfig(_Base):
+    """One branch. Sizes are small by default and set by experiment; nothing here is a channel count."""
     enabled: bool = True
     embedding_dim: int | None = Field(None, ge=1)
-    edge_sparsification: str | None = None
-    token_type: str | None = None
+    dropout: float = Field(0.25, ge=0, lt=1)
+    # cnn
+    n_blocks: int = Field(3, ge=1)
+    base_filters: int = Field(16, ge=1)
+    kernel_size: int = Field(7, ge=1)
+    pool: int = Field(2, ge=1)
+    channel_mix: bool = True
+    # gcn
+    edge_sparsification: str | None = None              # informational; adjacency is built by features.graph
+    hidden: int = Field(32, ge=1)  # not-a-channel-count (layer width)
+    n_layers: int = Field(2, ge=1)
+    pooling: str = "attention"                           # mean | attention (attention exposes node importance)
+    band_mode: str = "mean"                              # mean | first : how the per-band adjacencies are combined
+    implementation: str = "dense"                        # dense (pure PyTorch) | pyg (optional parity variant)
+    # transformer
+    token_type: str | None = None                        # patch | channel
     depth: int | None = Field(None, ge=1)
     heads: int | None = Field(None, ge=1)
+    d_model: int = Field(32, ge=1)  # not-a-channel-count (layer width)
+    patch_len: int = Field(25, ge=1)                     # samples per time patch (token_type=patch)
+    positional: str = "sinusoidal"                       # sinusoidal | learned
 
 
 class FusionConfig(_Base):
     rule: str = "concat_mlp"
+    hidden: int = Field(64, ge=1)
+    dropout: float = Field(0.3, ge=0, lt=1)
     branch_dropout: float | None = Field(None, ge=0, lt=1)
 
 
 class ModelConfig(_Base):
     n_classes: int = Field(ge=2)                        # from configs/model.yaml; no default in code
+    class_names: list[str] | None = None                # ordered class names; null -> read from the subtype profile file
     branches: dict[str, BranchConfig]
     fusion: FusionConfig = FusionConfig()
-    subject_aggregation: str = "mean_probability"
+    subject_aggregation: str = "mean_probability"       # mean_probability | majority_vote
+
+    @model_validator(mode="after")
+    def _names_match(self) -> "ModelConfig":
+        if self.class_names is not None and len(self.class_names) != self.n_classes:
+            raise ValueError(f"class_names has {len(self.class_names)} entries but n_classes={self.n_classes}")
+        return self
 
 
 class SplitConfig(_Base):
     test_fraction: float | None = Field(None, gt=0, lt=1)
     n_cv_folds: int | None = Field(None, ge=2)
     group_key: str = "subject_id"
+    min_subjects_per_class: int = Field(2, ge=1)        # below this a class cannot be stratified (rule in splits.py)
+    shuffle_control_seed: int = 1234                    # seed for the label-shuffle leakage control
 
 
 class OptimizerConfig(_Base):
@@ -232,12 +261,20 @@ class OptimizerConfig(_Base):
 class TrainConfig(_Base):
     random_seed: int = 42
     split: SplitConfig = SplitConfig()
-    label_source: str | None = None
+    label_source: str | None = None                     # file | rule | cluster (docs/decisions.md D-001)
+    label_column: str = "group"                         # column of subjects.csv / metadata used by FileLabels
+    label_rules_path: str | None = None                 # RuleLabels: JSON/YAML with the authoritative thresholds
+    cluster_k: int | None = Field(None, ge=2)           # ClusterLabels: number of clusters (fitted on training subjects only)
     class_imbalance: str | None = None
     optimizer: OptimizerConfig = OptimizerConfig()
+    scheduler: str = "cosine"                           # cosine | none
     batch_size: int | None = Field(None, ge=1)
     max_epochs: int | None = Field(None, ge=1)
     early_stopping_patience: int | None = Field(None, ge=1)
+    monitor: str = "macro_f1"                           # subject-level validation metric for early stopping / best checkpoint
+    grad_clip: float | None = Field(1.0, gt=0)
+    num_workers: int = Field(0, ge=0)
+    test_epochs: str = "median_best"                    # epochs for the final dev->test fit: median_best | max_epochs
     device: str = "cpu"
     experiments_dir: str = "experiments"
 

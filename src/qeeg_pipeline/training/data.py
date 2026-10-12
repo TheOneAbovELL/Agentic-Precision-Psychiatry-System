@@ -1,0 +1,113 @@
+"""WU-22: epoch-level datasets for the deep models, with standardisation fitted on training subjects only.
+
+Each epoch is one sample: raw epoch (channels, time) for the CNN/Transformer, node features
+(channels, F) and adjacency (bands, channels, channels) for the GCN, and the subject's label.
+``Standardiser`` z-scores the raw epochs per channel and the node features per feature using
+statistics from the training subjects' epochs; like ``FeatureScaler`` it refuses to be fitted on
+anything else and records which subjects it saw.
+"""
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Iterable
+
+import numpy as np
+import torch
+from torch.utils.data import Dataset
+
+from qeeg_pipeline.features.assembly import FeatureArtifactError, SubjectFeatures, load_subject_features
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class SubjectArrays:
+    subject_id: str
+    epochs: np.ndarray      # (n, C, T) µV
+    node: np.ndarray        # (n, C, F)
+    adj: np.ndarray         # (n, bands, C, C)
+    features: SubjectFeatures
+
+
+def load_subject_arrays(features_dir: str | Path, subject_ids: Iterable[str]) -> dict[str, SubjectArrays]:
+    out = {}
+    for sid in subject_ids:
+        p = Path(features_dir) / f"{sid}_features.npz"
+        if not p.exists():
+            raise FeatureArtifactError(f"no feature file for subject {sid} in {features_dir}")
+        sf = load_subject_features(p)
+        out[sid] = SubjectArrays(sid, sf.load_epochs(), sf.node, sf.adjacency, sf)
+    return out
+
+
+@dataclass
+class Standardiser:
+    epoch_mean: np.ndarray | None = None     # (C,)
+    epoch_std: np.ndarray | None = None
+    node_mean: np.ndarray | None = None      # (F,)
+    node_std: np.ndarray | None = None
+    fitted_on_subjects: list[str] = field(default_factory=list)
+
+    def fit(self, arrays: dict[str, SubjectArrays], train_subjects: Iterable[str]) -> "Standardiser":
+        allowed = set(train_subjects)
+        offenders = sorted(set(arrays) - allowed)
+        if offenders:
+            raise FeatureArtifactError(f"standardiser fit refused: subjects {offenders} are not in the training set")
+        ep = np.concatenate([a.epochs for a in arrays.values()], axis=0)        # (N, C, T)
+        nd = np.concatenate([a.node for a in arrays.values()], axis=0)          # (N, C, F)
+        self.epoch_mean = ep.mean(axis=(0, 2))
+        self.epoch_std = np.where(ep.std(axis=(0, 2)) > 1e-12, ep.std(axis=(0, 2)), 1.0)
+        self.node_mean = nd.mean(axis=(0, 1))
+        self.node_std = np.where(nd.std(axis=(0, 1)) > 1e-12, nd.std(axis=(0, 1)), 1.0)
+        self.fitted_on_subjects = sorted(arrays)
+        return self
+
+    def transform(self, a: SubjectArrays) -> tuple[np.ndarray, np.ndarray]:
+        if self.epoch_mean is None:
+            raise FeatureArtifactError("standardiser is not fitted")
+        ep = (a.epochs - self.epoch_mean[None, :, None]) / self.epoch_std[None, :, None]
+        nd = (a.node - self.node_mean) / self.node_std
+        return ep.astype(np.float32), nd.astype(np.float32)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {k: (None if v is None else np.asarray(v).tolist()) for k, v in
+                (("epoch_mean", self.epoch_mean), ("epoch_std", self.epoch_std), ("node_mean", self.node_mean),
+                 ("node_std", self.node_std))} | {"fitted_on_subjects": self.fitted_on_subjects}
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> "Standardiser":
+        return cls(**{k: (None if d[k] is None else np.asarray(d[k], np.float32)) for k in
+                      ("epoch_mean", "epoch_std", "node_mean", "node_std")}, fitted_on_subjects=list(d["fitted_on_subjects"]))
+
+
+class EpochDataset(Dataset):
+    """Epoch-level samples from a list of subjects, standardised with a fitted ``Standardiser``."""
+
+    def __init__(self, arrays: dict[str, SubjectArrays], labels: dict[str, int], standardiser: Standardiser,
+                 subject_order: list[str] | None = None) -> None:
+        eps, nodes, adjs, ys, sids = [], [], [], [], []
+        for sid in subject_order or sorted(arrays):
+            a = arrays[sid]
+            ep, nd = standardiser.transform(a)
+            eps.append(ep), nodes.append(nd), adjs.append(a.adj.astype(np.float32))
+            ys.append(np.full(len(ep), labels[sid], dtype=np.int64)), sids.extend([sid] * len(ep))
+        self.epochs = torch.from_numpy(np.concatenate(eps))
+        self.node = torch.from_numpy(np.concatenate(nodes))
+        self.adj = torch.from_numpy(np.concatenate(adjs))
+        self.y = torch.from_numpy(np.concatenate(ys))
+        self.subjects = np.array(sids)
+        self.n_channels, self.n_times = self.epochs.shape[1], self.epochs.shape[2]
+        self.n_node_features = self.node.shape[2]
+
+    def __len__(self) -> int:
+        return len(self.y)
+
+    def __getitem__(self, i: int) -> dict[str, torch.Tensor]:
+        return {"epochs": self.epochs[i], "node": self.node[i], "adj": self.adj[i], "y": self.y[i], "index": torch.tensor(i)}
+
+    def class_counts(self, n_classes: int) -> np.ndarray:
+        """Subject-level class counts (for class weights)."""
+        subj_label = {s: int(self.y[i]) for i, s in enumerate(self.subjects)}
+        return np.bincount(np.array(list(subj_label.values())), minlength=n_classes)

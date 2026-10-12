@@ -194,3 +194,12 @@ On structured coupling (four pairs with graded strengths) both backends rank the
 (r > 0.9). Consequence for the science, logged as I-008: per-epoch wPLI adjacency is noisy; for real data
 consider subject-level connectivity across epochs (`spectral_connectivity_epochs`) or longer epochs.
 The GCN's per-epoch adjacency on synthetic data is a plumbing check only.
+
+## D-013 — GCN implementation: dense pure-PyTorch by default, PyG as an optional parity variant — **ASSUMED** (agent)
+*2026-10-12, WU-19*
+
+Graphs here have 8–64 nodes and batch cleanly as (batch, N, N) tensors; a dense Kipf-normalised layer
+needs no compiled extensions and is identical in output to `torch_geometric.nn.GCNConv` with
+`add_self_loops=True, normalize=True` (parity test, max |Δ| < 1e-5 after copying weights). PyG stays in
+`requirements-optional.txt` and behind `model.branches.gcn.implementation: pyg` for future sparse/large
+graphs. Change by setting that key; the parity test guards equivalence.
