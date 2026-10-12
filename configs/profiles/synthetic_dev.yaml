@@ -44,13 +44,15 @@ train:
   split:
     test_fraction: 0.25
     n_cv_folds: 3
-  label_source: file
+  label_source: file         # synthetic archetypes come with the data; rule/cluster providers exist but await D-001
+  label_column: group
   class_imbalance: class_weights
   optimizer: {name: adamw, lr: 0.001, weight_decay: 0.0001}
   batch_size: 32
   max_epochs: 30
   early_stopping_patience: 5
 model:
+  class_names: [archetype_0, archetype_1, archetype_2, archetype_3, archetype_4, archetype_5]   # PLACEHOLDER archetypes, not clinical subtypes
   branches:
     cnn: {enabled: true, embedding_dim: 32}
     gcn: {enabled: true, embedding_dim: 32, edge_sparsification: topk}

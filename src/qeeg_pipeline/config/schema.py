@@ -212,15 +212,24 @@ class FusionConfig(_Base):
 
 class ModelConfig(_Base):
     n_classes: int = Field(ge=2)                        # from configs/model.yaml; no default in code
+    class_names: list[str] | None = None                # ordered class names; null -> read from the subtype profile file
     branches: dict[str, BranchConfig]
     fusion: FusionConfig = FusionConfig()
-    subject_aggregation: str = "mean_probability"
+    subject_aggregation: str = "mean_probability"       # mean_probability | majority_vote
+
+    @model_validator(mode="after")
+    def _names_match(self) -> "ModelConfig":
+        if self.class_names is not None and len(self.class_names) != self.n_classes:
+            raise ValueError(f"class_names has {len(self.class_names)} entries but n_classes={self.n_classes}")
+        return self
 
 
 class SplitConfig(_Base):
     test_fraction: float | None = Field(None, gt=0, lt=1)
     n_cv_folds: int | None = Field(None, ge=2)
     group_key: str = "subject_id"
+    min_subjects_per_class: int = Field(2, ge=1)        # below this a class cannot be stratified (rule in splits.py)
+    shuffle_control_seed: int = 1234                    # seed for the label-shuffle leakage control
 
 
 class OptimizerConfig(_Base):
@@ -232,7 +241,10 @@ class OptimizerConfig(_Base):
 class TrainConfig(_Base):
     random_seed: int = 42
     split: SplitConfig = SplitConfig()
-    label_source: str | None = None
+    label_source: str | None = None                     # file | rule | cluster (docs/decisions.md D-001)
+    label_column: str = "group"                         # column of subjects.csv / metadata used by FileLabels
+    label_rules_path: str | None = None                 # RuleLabels: JSON/YAML with the authoritative thresholds
+    cluster_k: int | None = Field(None, ge=2)           # ClusterLabels: number of clusters (fitted on training subjects only)
     class_imbalance: str | None = None
     optimizer: OptimizerConfig = OptimizerConfig()
     batch_size: int | None = Field(None, ge=1)

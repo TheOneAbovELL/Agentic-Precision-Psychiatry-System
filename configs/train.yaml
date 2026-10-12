@@ -4,7 +4,12 @@ split:
   test_fraction: null          # held-out test subjects; decided in Phase 4 once class counts are known
   n_cv_folds: null             # GroupKFold over subjects
   group_key: subject_id
-label_source: null             # see docs/decisions.md D-001
+  min_subjects_per_class: 2
+  shuffle_control_seed: 1234
+label_source: null             # file | rule | cluster, see docs/decisions.md D-001
+label_column: group
+label_rules_path: null         # RuleLabels: authoritative thresholds file (D-003), status must be VERIFIED
+cluster_k: null                # ClusterLabels: fitted on training subjects only
 class_imbalance: null          # class_weights | balanced_sampler
 optimizer: {name: adamw, lr: null, weight_decay: null}
 batch_size: null               # sized for CPU-only hardware (see decisions D-004)

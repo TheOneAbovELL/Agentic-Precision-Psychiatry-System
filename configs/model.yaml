@@ -1,5 +1,6 @@
 # Model architecture config (Phases 6-7). Sizes are set by experiment, start small.
 n_classes: 6
+class_names: null              # null -> read from the subtype profile file (WU-25); the dev profile names the placeholder archetypes
 branches:
   cnn: {enabled: true, embedding_dim: null}
   gcn: {enabled: true, embedding_dim: null, edge_sparsification: null}
