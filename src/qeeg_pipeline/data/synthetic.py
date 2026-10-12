@@ -1,0 +1,271 @@
+"""Synthetic multichannel EEG generator (plumbing tests only).
+
+Generates "realistic-enough" EEG for ANY montage and sampling rate:
+
+* a 1/f background per channel,
+* band-limited oscillations (delta..gamma) with a spatial profile taken from the montage's regions,
+  a per-subject random gain, and a share common to all channels (crude volume conduction),
+* six placeholder archetypes that differ by band gains, lateralisation and lagged inter-region
+  coupling (all parameters in ``configs/synthetic.yaml``),
+* optional artifacts: eye blinks on frontal channels, muscle bursts on temporal channels, one flat or
+  noisy bad channel, and mains line noise.
+
+Nothing here is clinical. The archetypes are named ``archetype_k`` on purpose.
+
+Determinism: each subject has its own seed derived from the cohort seed, the archetype index and the
+subject index, so the same config gives byte-identical files and no two subjects share a draw.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import re
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import mne
+import numpy as np
+import pandas as pd
+
+from qeeg_pipeline.config.schema import ArchetypeConfig, SyntheticConfig, config_hash
+from qeeg_pipeline.montage import Montage, dig_montage
+
+logger = logging.getLogger(__name__)
+
+_TRAILING_DIGITS = re.compile(r"(\d+)$")
+
+
+# ---- helpers ---------------------------------------------------------------------------------------
+def hemisphere(channel: str) -> str:
+    """'left', 'right' or 'midline' from the 10-20 naming rule (odd = left, even = right, z = midline)."""
+    m = _TRAILING_DIGITS.search(channel)
+    if m is None:
+        return "midline"
+    return "left" if int(m.group(1)) % 2 == 1 else "right"
+
+
+def subject_seed(cohort_seed: int, archetype_index: int, subject_index: int) -> int:
+    """Independent, reproducible seed per subject (hashed so neighbours are unrelated)."""
+    key = f"{cohort_seed}:{archetype_index}:{subject_index}".encode()
+    return int.from_bytes(hashlib.sha256(key).digest()[:4], "little")
+
+
+def pink_noise(rng: np.random.Generator, n_times: int, fs: float, exponent: float, rms_uv: float) -> np.ndarray:
+    """1/f^exponent noise with the given RMS, built by shaping white noise in the frequency domain."""
+    white = rng.standard_normal(n_times)
+    spectrum = np.fft.rfft(white)
+    freqs = np.fft.rfftfreq(n_times, 1.0 / fs)
+    scale = np.ones_like(freqs)
+    nonzero = freqs > 0
+    scale[nonzero] = freqs[nonzero] ** (-exponent / 2.0)   # amplitude ~ f^(-exp/2) -> power ~ f^(-exp)
+    scale[0] = 0.0
+    out = np.fft.irfft(spectrum * scale, n=n_times)
+    return out * (rms_uv / (out.std() + 1e-12))
+
+
+def band_noise(rng: np.random.Generator, n_times: int, fs: float, center: float, width: float) -> np.ndarray:
+    """Unit-RMS band-limited noise: white noise windowed with a Gaussian around ``center`` in frequency."""
+    white = rng.standard_normal(n_times)
+    spectrum = np.fft.rfft(white)
+    freqs = np.fft.rfftfreq(n_times, 1.0 / fs)
+    sigma = max(width / 2.0, 0.25)
+    spectrum *= np.exp(-0.5 * ((freqs - center) / sigma) ** 2)
+    out = np.fft.irfft(spectrum, n=n_times)
+    return out / (out.std() + 1e-12)
+
+
+def region_of(montage: Montage, channel: str) -> list[str]:
+    return [r for r, members in montage.regions.items() if channel in members]
+
+
+# ---- generation ------------------------------------------------------------------------------------
+@dataclass
+class InjectedArtifacts:
+    """What was injected into one subject, so later tests can check it was found and removed."""
+    blink_times_s: list[float] = field(default_factory=list)
+    muscle_windows_s: list[tuple[float, float]] = field(default_factory=list)
+    bad_channel: str | None = None
+    bad_channel_kind: str | None = None
+    line_noise_hz: float | None = None
+
+    def to_record(self) -> dict[str, Any]:
+        return {
+            "n_blinks": len(self.blink_times_s),
+            "n_muscle_bursts": len(self.muscle_windows_s),
+            "bad_channel": self.bad_channel or "",
+            "bad_channel_kind": self.bad_channel_kind or "",
+            "line_noise_hz": self.line_noise_hz if self.line_noise_hz is not None else "",
+            "blink_times_s": json.dumps([round(t, 3) for t in self.blink_times_s]),
+            "muscle_windows_s": json.dumps([[round(a, 3), round(b, 3)] for a, b in self.muscle_windows_s]),
+        }
+
+
+def channel_band_gain(cfg: SyntheticConfig, arche: ArchetypeConfig, montage: Montage,
+                      channel: str, band: str) -> float:
+    """Amplitude multiplier for one channel and band: region profile x archetype x lateralisation."""
+    gain = 1.0
+    regions = region_of(montage, channel)
+    for r in regions:
+        gain *= cfg.region_profile.get(band, {}).get(r, 1.0)
+        gain *= arche.region_band_gain.get(r, {}).get(band, 1.0)
+    gain *= arche.band_gain.get(band, 1.0)
+    lat = arche.lateralisation.get(band, 0.0)
+    if lat:
+        side = hemisphere(channel)
+        if side == "right":
+            gain *= float(np.exp(lat / 2.0))
+        elif side == "left":
+            gain *= float(np.exp(-lat / 2.0))
+    return gain
+
+
+def generate_subject(cfg: SyntheticConfig, montage: Montage, arche: ArchetypeConfig, seed: int,
+                     fs: float | None = None, duration_s: float | None = None,
+                     ) -> tuple[np.ndarray, InjectedArtifacts]:
+    """Return ``(data_uv, injected)`` with ``data_uv`` shaped (n_channels, n_times) in microvolts."""
+    fs = float(fs or cfg.fs_hz)
+    duration_s = float(duration_s or cfg.duration_s)
+    n_ch, n_t = montage.n_channels, int(round(fs * duration_s))
+    rng = np.random.default_rng(seed)
+    subject_gain = float(np.exp(rng.normal(0.0, cfg.subject_variability)))
+    data = np.zeros((n_ch, n_t), dtype=np.float64)
+
+    # 1) background
+    for i in range(n_ch):
+        data[i] += pink_noise(rng, n_t, fs, cfg.background_exponent, cfg.background_amp_uv)
+
+    # 2) band oscillations: common part (all channels) + independent part, scaled per channel
+    for band, center in cfg.band_centers_hz.items():
+        width, base_amp = cfg.band_width_hz[band], cfg.band_amp_uv[band]
+        common = band_noise(rng, n_t, fs, center, width) * np.sqrt(cfg.common_fraction)
+        for i, ch in enumerate(montage.channels):
+            indep = band_noise(rng, n_t, fs, center, width) * np.sqrt(1.0 - cfg.common_fraction)
+            amp = base_amp * subject_gain * channel_band_gain(cfg, arche, montage, ch, band)
+            data[i] += amp * (common + indep)
+
+    # 3) archetype coupling: one shared oscillation into two region groups, the second lagged
+    for cpl in arche.coupling:
+        members_a = [c for c in montage.regions.get(cpl.regions[0], ()) if c in montage.channels]
+        members_b = [c for c in montage.regions.get(cpl.regions[1], ()) if c in montage.channels]
+        if not members_a or not members_b:
+            logger.warning("coupling %s skipped: regions missing from montage '%s'", cpl.regions, montage.name)
+            continue
+        shared = band_noise(rng, n_t, fs, cfg.band_centers_hz[cpl.band], cfg.band_width_hz[cpl.band])
+        amp = cfg.band_amp_uv[cpl.band] * cpl.strength * subject_gain
+        lag = int(round(cpl.lag_ms / 1000.0 * fs))
+        lagged = np.roll(shared, lag)
+        for ch in members_a:
+            data[montage.index(ch)] += amp * shared
+        for ch in members_b:
+            data[montage.index(ch)] += amp * lagged
+
+    # 4) artifacts
+    inj = InjectedArtifacts()
+    art = cfg.artifacts
+    t = np.arange(n_t) / fs
+    if art.blink_rate_per_min > 0:
+        n_blinks = rng.poisson(art.blink_rate_per_min * duration_s / 60.0)
+        half = art.blink_duration_s / 2.0
+        for _ in range(n_blinks):
+            t0 = float(rng.uniform(half, duration_s - half))
+            inj.blink_times_s.append(t0)
+            shape = np.exp(-0.5 * ((t - t0) / (half / 2.0)) ** 2)   # Gaussian bump, ~duration wide
+            for i, ch in enumerate(montage.channels):
+                w = 1.0 if ch.upper().startswith("FP") else (0.4 if ch.upper().startswith("F") else 0.0)
+                if w:
+                    data[i] += w * art.blink_amp_uv * shape
+    if art.muscle_rate_per_min > 0:
+        temporal = [c for c in montage.channels if c.upper().startswith(("T", "FT", "TP"))]
+        n_bursts = rng.poisson(art.muscle_rate_per_min * duration_s / 60.0) if temporal else 0
+        for _ in range(n_bursts):
+            length = float(rng.uniform(0.5, 1.5))
+            t0 = float(rng.uniform(0.0, max(duration_s - length, 0.0)))
+            a, b = int(t0 * fs), int((t0 + length) * fs)
+            inj.muscle_windows_s.append((t0, t0 + length))
+            lo, hi = art.muscle_band_hz
+            burst = band_noise(rng, b - a, fs, (lo + hi) / 2.0, hi - lo) * art.muscle_amp_uv
+            for ch in temporal:
+                data[montage.index(ch), a:b] += burst * float(rng.uniform(0.6, 1.0))
+    if art.line_noise_uv > 0:
+        inj.line_noise_hz = art.mains_hz
+        data += art.line_noise_uv * np.sqrt(2.0) * np.sin(2 * np.pi * art.mains_hz * t + rng.uniform(0, 2 * np.pi))
+    # the bad channel comes last so a "flat" channel really is flat (no mains, no oscillations)
+    if art.bad_channel_prob > 0 and rng.uniform() < art.bad_channel_prob:
+        i = int(rng.integers(n_ch))
+        inj.bad_channel = montage.channels[i]
+        if rng.uniform() < 0.5:
+            inj.bad_channel_kind = "flat"
+            data[i] = rng.normal(0.0, 0.01, n_t)
+        else:
+            inj.bad_channel_kind = "noisy"
+            data[i] += rng.normal(0.0, 8.0 * cfg.background_amp_uv, n_t)
+
+    return data.astype(np.float32), inj
+
+
+def to_raw(data_uv: np.ndarray, montage: Montage, fs: float, meas_date: str) -> mne.io.RawArray:
+    """Wrap microvolt data as an MNE Raw with channel positions and a fixed measurement date."""
+    info = mne.create_info(list(montage.channels), sfreq=fs, ch_types="eeg")
+    raw = mne.io.RawArray(data_uv.astype(np.float64) * 1e-6, info, verbose="ERROR")
+    raw.set_montage(dig_montage(montage), verbose="ERROR")
+    raw.set_meas_date(datetime.fromisoformat(meas_date).replace(tzinfo=timezone.utc))
+    return raw
+
+
+def write_recording(raw: mne.io.BaseRaw, path_stem: Path, fmt: str) -> Path:
+    """Write EDF (needs the ``edfio`` writer) or FIF; falls back to FIF if EDF is unavailable."""
+    fmt = fmt.lower()
+    if fmt == "edf":
+        try:
+            path = path_stem.with_suffix(".edf")
+            raw.export(path, fmt="edf", overwrite=True, verbose="ERROR")
+            return path
+        except (ImportError, RuntimeError) as exc:  # edfio missing -> fall back loudly
+            logger.warning("EDF export unavailable (%s); writing FIF instead", exc)
+            fmt = "fif"
+    if fmt == "fif":
+        path = path_stem.with_name(path_stem.name + "_raw.fif")
+        raw.save(path, fmt="single", overwrite=True, verbose="ERROR")  # float32 (int16 would need cal factors)
+        return path
+    raise ValueError(f"unsupported file_format '{fmt}' (use edf or fif)")
+
+
+def generate_cohort(cfg: SyntheticConfig, montage: Montage, out_dir: str | Path, *,
+                    fs: float | None = None, duration_s: float | None = None,
+                    subjects_per_archetype: int | None = None) -> pd.DataFrame:
+    """Generate the whole cohort into ``out_dir`` and write ``metadata.csv`` + ``synthetic_config.json``."""
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    fs = float(fs or cfg.fs_hz)
+    duration_s = float(duration_s or cfg.duration_s)
+    n_per = int(subjects_per_archetype or cfg.subjects_per_archetype)
+    rows: list[dict[str, Any]] = []
+    sub_no = 0
+    for a_idx, arche in enumerate(cfg.archetypes):
+        for k in range(n_per):
+            sub_no += 1
+            sid = f"sub-{sub_no:03d}"
+            seed = subject_seed(cfg.seed, a_idx, k)
+            data, inj = generate_subject(cfg, montage, arche, seed, fs=fs, duration_s=duration_s)
+            raw = to_raw(data, montage, fs, cfg.meas_date)
+            path = write_recording(raw, out / sid, cfg.file_format)
+            rows.append({
+                "subject_id": sid, "archetype": arche.name, "archetype_index": a_idx, "seed": seed,
+                "path": str(path.relative_to(out)), "fs_hz": fs, "duration_s": duration_s,
+                "n_channels": montage.n_channels, "montage": montage.name,
+                "channel_hash": montage.channel_hash, "synthetic": True, **inj.to_record(),
+            })
+            logger.info("wrote %s (%s, %s)", path.name, arche.name, path.stat().st_size // 1024)
+    meta = pd.DataFrame(rows)
+    meta.to_csv(out / "metadata.csv", index=False)
+    (out / "synthetic_config.json").write_text(
+        json.dumps({"config_hash": config_hash(cfg), "fs_hz": fs, "duration_s": duration_s,
+                    "subjects_per_archetype": n_per, "montage": montage.name,
+                    "channel_hash": montage.channel_hash, "config": cfg.model_dump(mode="json")},
+                   indent=2), encoding="utf-8")
+    total_mb = sum(p.stat().st_size for p in out.iterdir()) / 1e6
+    logger.info("cohort: %d subjects, %d channels, %.1f MB in %s", len(meta), montage.n_channels, total_mb, out)
+    return meta

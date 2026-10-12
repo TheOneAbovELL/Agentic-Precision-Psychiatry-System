@@ -226,39 +226,67 @@ class ApiConfig(_Base):
 
 
 # ---- synthetic cohort (development data only) -----------------------------------------------------
+class CouplingConfig(_Base):
+    """A shared band-limited oscillation injected into two region groups with a lag (gives connectivity)."""
+    regions: list[str] = Field(min_length=2, max_length=2)
+    band: str
+    strength: float = Field(1.0, ge=0)                  # amplitude as a multiple of the band's base amplitude
+    lag_ms: float = Field(0.0, ge=0)                    # lag of the second region relative to the first
+
+
 class ArchetypeConfig(_Base):
     """One placeholder archetype. NOT a clinical subtype: it only has to be separable for testing."""
     name: str
     band_gain: dict[str, float] = {}                    # global multiplier per band
     region_band_gain: dict[str, dict[str, float]] = {}  # region -> band -> multiplier
     lateralisation: dict[str, float] = {}               # band -> log(right/left) amplitude ratio
-    coupling: list[dict[str, Any]] = []                 # shared oscillation between regions
+    coupling: list[CouplingConfig] = []                 # shared oscillation between regions
 
 
 class ArtifactConfig(_Base):
-    blink_prob: float = Field(0.0, ge=0, le=1)
-    muscle_prob: float = Field(0.0, ge=0, le=1)
-    bad_channel_prob: float = Field(0.0, ge=0, le=1)
-    line_noise_uv: float = Field(0.0, ge=0)
+    blink_rate_per_min: float = Field(0.0, ge=0)        # 0 disables blinks
+    muscle_rate_per_min: float = Field(0.0, ge=0)       # 0 disables muscle bursts
+    bad_channel_prob: float = Field(0.0, ge=0, le=1)    # probability that a subject has one bad channel
+    line_noise_uv: float = Field(0.0, ge=0)             # 0 disables mains noise
     blink_amp_uv: float = Field(120.0, gt=0)
+    blink_duration_s: float = Field(0.3, gt=0)
     muscle_amp_uv: float = Field(25.0, gt=0)
+    muscle_band_hz: list[float] = [20.0, 45.0]
     mains_hz: float = Field(50.0, gt=0)
 
 
 class SyntheticConfig(_Base):
+    """Synthetic cohort generator. Everything here is artificial and exists only to test the plumbing."""
     seed: int = 7
     fs_hz: float = Field(250.0, gt=0)
-    duration_s: float = Field(45.0, gt=0)
-    subjects_per_archetype: int = Field(8, ge=1)
-    file_format: str = "fif"                            # fif | edf
-    background_exponent: float = Field(1.0, ge=0)
-    background_amp_uv: float = Field(6.0, gt=0)
+    duration_s: float = Field(60.0, gt=0)
+    subjects_per_archetype: int = Field(10, ge=1)
+    file_format: str = "edf"                            # edf | fif (falls back to fif if the EDF writer is missing)
+    meas_date: str = "2000-01-01T00:00:00"              # fixed so output files are byte-identical for a seed
+    background_exponent: float = Field(1.0, ge=0)       # 1/f^exponent power spectrum
+    background_amp_uv: float = Field(6.0, gt=0)         # RMS of the background per channel
     band_centers_hz: dict[str, float]
-    band_amp_uv: dict[str, float]
+    band_width_hz: dict[str, float]
+    band_amp_uv: dict[str, float]                       # RMS of each band's oscillation before multipliers
     region_profile: dict[str, dict[str, float]] = {}    # band -> region -> default multiplier
-    subject_variability: float = Field(0.15, ge=0)      # sd of log-normal subject gain
+    common_fraction: float = Field(0.2, ge=0, le=1)     # share of each band's power that is common to all channels
+    subject_variability: float = Field(0.15, ge=0)      # sd of log-normal per-subject gain
     artifacts: ArtifactConfig = ArtifactConfig()
     archetypes: list[ArchetypeConfig]
+
+    @model_validator(mode="after")
+    def _bands_consistent(self) -> "SyntheticConfig":
+        bands = set(self.band_centers_hz)
+        if set(self.band_width_hz) != bands or set(self.band_amp_uv) != bands:
+            raise ValueError("band_centers_hz, band_width_hz and band_amp_uv must define the same bands")
+        names = [a.name for a in self.archetypes]
+        if len(set(names)) != len(names):
+            raise ValueError("archetype names must be unique")
+        for a in self.archetypes:
+            for b in list(a.band_gain) + list(a.lateralisation) + [c.band for c in a.coupling]:
+                if b not in bands:
+                    raise ValueError(f"archetype '{a.name}' refers to unknown band '{b}'")
+        return self
 
 
 # ---- project -----------------------------------------------------------------------------------

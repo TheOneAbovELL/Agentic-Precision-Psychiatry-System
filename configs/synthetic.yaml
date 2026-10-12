@@ -1,0 +1,59 @@
+# Synthetic EEG cohort for PLUMBING TESTS ONLY.
+#
+# The six archetypes below are artificial. They are NOT the project's six clinical subtypes, they
+# are not derived from any clinical source, and nothing measured on them is a research result.
+# They only have to differ in band power, lateralisation and connectivity so that every stage of the
+# pipeline (features, graphs, models, agent, report) can be exercised and tested end to end.
+#
+# Units: amplitudes are microvolt RMS. The generator works for ANY montage and sampling rate; the
+# montage comes from data.montage, and regions are resolved from the montage YAML at run time.
+seed: 7
+fs_hz: 250.0
+duration_s: 60.0
+subjects_per_archetype: 10            # 6 archetypes x 10 = 60 subjects
+file_format: edf                      # int16 on disk, ~0.57 MB per 19-channel minute; fif if edf writer missing
+meas_date: "2000-01-01T00:00:00"      # fixed so output files are byte-identical for a given seed
+
+background_exponent: 1.0              # 1/f background
+background_amp_uv: 6.0
+common_fraction: 0.2                  # share of each band common to all channels (crude volume conduction)
+subject_variability: 0.15             # log-normal sd of a per-subject global gain
+
+band_centers_hz: {delta: 2.5, theta: 6.0, alpha: 10.0, beta: 20.0, gamma: 36.0}
+band_width_hz:   {delta: 2.0, theta: 3.0, alpha: 3.0,  beta: 10.0, gamma: 10.0}
+band_amp_uv:     {delta: 4.0, theta: 3.0, alpha: 5.0,  beta: 2.0,  gamma: 0.8}
+
+# Default spatial profile (band -> region -> multiplier); regions missing from a montage are ignored.
+region_profile:
+  alpha: {occipital: 2.0, parietal: 1.5}
+  theta: {frontal: 1.3}
+  beta:  {central: 1.3}
+  delta: {frontal: 1.2}
+
+artifacts:
+  blink_rate_per_min: 8.0             # positive ~300 ms deflections on frontal channels (Fp strongest)
+  muscle_rate_per_min: 2.0            # 20-45 Hz bursts on temporal channels
+  bad_channel_prob: 0.25              # one flat or very noisy channel in a quarter of subjects
+  line_noise_uv: 2.0                  # mains sinusoid on all channels
+  blink_amp_uv: 120.0
+  blink_duration_s: 0.3
+  muscle_amp_uv: 25.0
+  muscle_band_hz: [20.0, 45.0]
+  mains_hz: 50.0
+
+# Placeholder archetypes. Names are archetype_0..5 on purpose; never rename them after clinical labels.
+archetypes:
+  - name: archetype_0                 # reference: default profile, no changes
+  - name: archetype_1                 # frontal slow-wave excess
+    region_band_gain: {frontal: {theta: 2.5, delta: 1.5}}
+  - name: archetype_2                 # low alpha, high beta everywhere
+    band_gain: {alpha: 0.5, beta: 1.8}
+  - name: archetype_3                 # right-lateralised alpha (log right/left = 0.7 -> ~2x amplitude)
+    lateralisation: {alpha: 0.7}
+  - name: archetype_4                 # strong lagged frontal-parietal alpha coupling (connectivity, not power)
+    coupling:
+      - {regions: [frontal, parietal], band: alpha, strength: 1.5, lag_ms: 12.0}
+  - name: archetype_5                 # fast-activity excess plus lagged temporal-occipital theta coupling
+    band_gain: {beta: 1.5, gamma: 2.0}
+    coupling:
+      - {regions: [temporal, occipital], band: theta, strength: 1.5, lag_ms: 20.0}
