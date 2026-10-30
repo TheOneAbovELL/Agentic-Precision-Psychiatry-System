@@ -78,10 +78,12 @@ def compute_spectral(epochs_uv: np.ndarray, sfreq: float, montage: Montage, cfg:
     names: list[str] = []
     if sp.absolute_power:
         for b in bands:
-            cols.append(abs_pow[b]), names.append(f"abs_{b}")
+            cols.append(abs_pow[b])
+            names.append(f"abs_{b}")
     if sp.relative_power:
         for b in bands:
-            cols.append(abs_pow[b] / total), names.append(f"rel_{b}")
+            cols.append(abs_pow[b] / total)
+            names.append(f"rel_{b}")
     if sp.peak_frequency_range_hz:
         lo, hi = sp.peak_frequency_range_hz
         sel = band_mask(freqs, lo, hi)
@@ -90,12 +92,14 @@ def compute_spectral(epochs_uv: np.ndarray, sfreq: float, montage: Montage, cfg:
             logger.warning(notes[-1])
         else:
             peak = freqs[sel][np.argmax(psd[..., sel], axis=-1)]
-            cols.append(peak), names.append(f"peak_freq_{sp.peak_frequency_name}")
+            cols.append(peak)
+            names.append(f"peak_freq_{sp.peak_frequency_name}")
     for ratio in sp.ratios:
         a, b = ratio.split("_", 1)
         if a not in bands or b not in bands:
             raise ValueError(f"ratio '{ratio}' refers to unknown band(s); bands are {list(bands)}")
-        cols.append(abs_pow[a] / np.maximum(abs_pow[b], 1e-12)), names.append(f"ratio_{a}_{b}")
+        cols.append(abs_pow[a] / np.maximum(abs_pow[b], 1e-12))
+        names.append(f"ratio_{a}_{b}")
     per_channel = np.stack(cols, axis=-1).astype(np.float32) if cols else np.zeros((len(epochs_uv), montage.n_channels, 0), np.float32)
 
     # pair features (asymmetry) from the montage's homologous pairs: log(right) - log(left)
@@ -125,7 +129,8 @@ def compute_spectral(epochs_uv: np.ndarray, sfreq: float, montage: Montage, cfg:
             if not idx:
                 continue
             for b in bands:
-                reg_cols.append(abs_pow[b][:, idx].mean(axis=1)), reg_names.append(f"region_{region}_abs_{b}")
+                reg_cols.append(abs_pow[b][:, idx].mean(axis=1))
+                reg_names.append(f"region_{region}_abs_{b}")
     reg_arr = np.stack(reg_cols, axis=-1).astype(np.float32) if reg_cols else np.zeros((len(epochs_uv), 0), np.float32)
 
     return SpectralFeatures(per_channel, names, pair_arr, pair_names, reg_arr, reg_names, freqs,

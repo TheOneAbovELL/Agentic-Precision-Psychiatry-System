@@ -4,15 +4,21 @@ Every shape-sensitive test runs on all three shipped montages (8, 19 and 32 chan
 """
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import pytest
 import yaml
 
 from qeeg_pipeline.montage import (
-    ChannelMappingError, Montage, MontageError, dig_montage, list_montages, load_montage,
-    map_channels, normalise_name, reduce_montage,
+    ChannelMappingError,
+    Montage,
+    MontageError,
+    dig_montage,
+    list_montages,
+    load_montage,
+    map_channels,
+    normalise_name,
+    reduce_montage,
 )
 from qeeg_pipeline.paths import MONTAGE_DIR, REPO_ROOT
 

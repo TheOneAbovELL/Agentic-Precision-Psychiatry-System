@@ -6,7 +6,7 @@ import logging
 import subprocess
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 def new_run_id(name: str = "run") -> str:
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     safe = "".join(c if c.isalnum() or c in "-_" else "-" for c in name)
     return f"{safe}-{stamp}-{uuid.uuid4().hex[:6]}"
 
@@ -76,7 +76,7 @@ def start_run(cfg: ProjectConfig | None, name: str, *, base_dir: str | Path | No
     run.write_json("run_meta.json", {"run_id": run_id, "name": name, "seed": seed,
                                      "config_hash": cfg.hash if cfg else None,
                                      "profile": cfg.profile if cfg else None,
-                                     "started_utc": datetime.now(timezone.utc).isoformat(), **(extra or {})})
+                                     "started_utc": datetime.now(UTC).isoformat(), **(extra or {})})
     run.write_json("metrics.json", {})
     setup_logging(log_file=run.path("run.log"))
     logger.info("started run %s in %s", run_id, run.dir)

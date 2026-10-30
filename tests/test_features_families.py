@@ -218,7 +218,6 @@ def test_fft_backend_agrees_with_mne_reference(fcfg, measure: str) -> None:
     m = load_montage("std19_1020")
     rng = np.random.default_rng(7)
     n_ep, n_t = 10, 500
-    t = np.arange(n_t) / FS
     x = rng.normal(0, 1, (n_ep, m.n_channels, n_t))
     from qeeg_pipeline.data.synthetic import band_noise
     pairs = [(0, 1, 2.0), (2, 3, 4.0), (4, 5, 6.0), (6, 7, 8.0)]           # (i, j, amplitude of the shared alpha source)

@@ -9,13 +9,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-from qeeg_pipeline.paths import REPO_ROOT, CONFIG_DIR  # noqa: E402
+from qeeg_pipeline.paths import CONFIG_DIR, REPO_ROOT  # noqa: E402
 
 STAGES = ("data", "preprocess", "features", "model", "train", "agent", "api", "synthetic")
 OPTIONAL_STAGES = {"synthetic"}
@@ -96,7 +97,7 @@ class EpochConfig(_Base):
     flat_uv: float | None = Field(None, ge=0)
 
     @model_validator(mode="after")
-    def _overlap_lt_length(self) -> "EpochConfig":
+    def _overlap_lt_length(self) -> EpochConfig:
         if self.overlap_s >= self.length_s:
             raise ValueError("epoch.overlap_s must be smaller than epoch.length_s")
         return self
@@ -238,7 +239,7 @@ class ModelConfig(_Base):
     subject_aggregation: str = "mean_probability"       # mean_probability | majority_vote
 
     @model_validator(mode="after")
-    def _names_match(self) -> "ModelConfig":
+    def _names_match(self) -> ModelConfig:
         if self.class_names is not None and len(self.class_names) != self.n_classes:
             raise ValueError(f"class_names has {len(self.class_names)} entries but n_classes={self.n_classes}")
         return self
@@ -299,6 +300,11 @@ class AgentConfig(_Base):
     log_dir: str = "reports/agent_logs"
     reference_stats_path: str | None = None            # ReferenceStats JSON written at training time
 
+    @property
+    def mode_literal(self) -> Literal["development", "clinical_review"]:
+        """``mode`` narrowed to the two values the validator allows (for typed callers)."""
+        return "clinical_review" if self.mode == "clinical_review" else "development"
+
     @field_validator("mode")
     @classmethod
     def _mode(cls, v: str) -> str:
@@ -324,6 +330,7 @@ class ApiConfig(_Base):
     reference_stats_path: str | None = None             # ReferenceStats JSON for the agent's biomarker z-scores
     work_dir: str = "data/interim/api"                  # uploads and per-request processed files
     max_upload_mb: float = Field(50.0, gt=0)
+    max_runs: int = Field(500, ge=1)                    # UI run records kept under <work_dir>/runs (oldest pruned)
     allowed_input_roots: list[str] = ["data"]           # server-side paths accepted by the JSON endpoints (repo-relative)
 
 
@@ -377,7 +384,7 @@ class SyntheticConfig(_Base):
     archetypes: list[ArchetypeConfig]
 
     @model_validator(mode="after")
-    def _bands_consistent(self) -> "SyntheticConfig":
+    def _bands_consistent(self) -> SyntheticConfig:
         bands = set(self.band_centers_hz)
         if set(self.band_width_hz) != bands or set(self.band_amp_uv) != bands:
             raise ValueError("band_centers_hz, band_width_hz and band_amp_uv must define the same bands")
@@ -407,11 +414,24 @@ class ProjectConfig(_Base):
     def hash(self) -> str:
         return config_hash(self)
 
+    def preprocess_hash_for(self, montage: Any) -> str:
+        """Hash of everything that shapes the processed signal for ``montage`` (the montage actually used,
+        which a script may pass instead of ``data.montage``): the montage's name and signal content
+        (channels, aliases, positions - D-021) and the preprocess section. Validation policy
+        (data.validation) and paths are deliberately excluded."""
+        return config_hash({"montage": montage.name, "montage_signal": montage.signal_hash,
+                            "preprocess": self.preprocess.model_dump(mode="json")})
+
     @property
     def preprocess_hash(self) -> str:
-        """Hash of everything that shapes the processed signal: the montage and the preprocess section.
-        Validation policy (data.validation) and paths are deliberately excluded."""
-        return config_hash({"montage": self.data.montage, "preprocess": self.preprocess.model_dump(mode="json")})
+        """``preprocess_hash_for`` the configured montage (``data.montage``)."""
+        from qeeg_pipeline.montage.core import load_montage
+        return self.preprocess_hash_for(load_montage(self.data.montage))
+
+    def features_hash_for(self, montage: Any) -> str:
+        """Hash of the features section plus the montage regions and homologous pairs, which shape the
+        regional and asymmetry features (D-021). Stored in every feature artifact and checkpoint."""
+        return config_hash({"features": self.features.model_dump(mode="json"), "montage_layout": montage.layout_hash})
 
     def section_hash(self, *sections: str) -> str:
         """Hash of selected stages only (e.g. data+preprocess), so an API port change does not

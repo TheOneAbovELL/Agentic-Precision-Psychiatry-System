@@ -1,0 +1,29 @@
+GATE H - v1 Stage 0: baseline and hygiene - 2026-10-31 - PASS
+
+Baseline before any change (full suite incl. slow, branch coverage):
+  317 tests: 315 passed, 2 failed (test_progress_system.py x2), coverage 89 %
+  (the prompt's "~358 tests" and its root cause for the two failures were both out of date; see
+   docs/ENGINEERING_PLAN.md section 2)
+
+After Stage 0:
+  > python scripts/tasks.py test-all
+  332 passed, 66 warnings in 338.50s ; coverage 88 % (4394 statements, branch coverage)
+  + tests/test_generated_docs.py (2) added after that run: 2 passed
+  > python scripts/tasks.py check   -> lint pass, typecheck pass, docs-check pass, workflow pass,
+                                       ui-guard pass, js-test pass (none yet), test pass
+  ruff: All checks passed (was: 138 findings) ; mypy src/qeeg_pipeline: no issues in 53 files (was: 100 errors)
+  generated documents: 4/4 current (OpenAPI 9 -> 15 paths; feature dictionary; config reference; n8n export)
+
+Fixed:
+  - progress invariant (tests check structure, not a pinned 33/6); status.json gains `blocks`, pending gates
+  - D-021 preprocessing/feature hashes follow montage CONTENT actually used (latent bug: preprocess_cohort.py
+    --montage std32_1010 with the 19-ch default stamped 32-ch data with a 19-ch hash); tests/test_hash_provenance.py
+  - GCN implementation=pyg wired through build_model with a logged dense fallback; parity through config tested
+  - data_uv() annotation; 3 doc generators -> scripts/gen_docs.py (+ --check)
+  - D-029 single generated n8n workflow; stage-wise JSON retired. SECURITY: the generated workflow wrote
+    errors/<subject_id>_... with an unsanitised webhook-supplied id (audit M5 lost in Block G); now sanitised
+    to the API's safe-name rule, verified by evaluating the n8n expression in Node with hostile ids
+  - parallel-draft/ moved out of the repo to Desktop/qEEG_Project_Audit/archived_parallel_session_draft_2026-10-12
+  - sklearn "y_prob do not sum to one" warning (log loss now renormalises after clipping)
+Added: requirements-dev.txt (ruff, mypy, hypothesis, pre-commit pinned), scripts/tasks.py, Makefile,
+       .pre-commit-config.yaml (local hooks only), D-021/D-029/D-030

@@ -22,7 +22,7 @@ import json
 import logging
 import re
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -213,7 +213,7 @@ def to_raw(data_uv: np.ndarray, montage: Montage, fs: float, meas_date: str) -> 
     info = mne.create_info(list(montage.channels), sfreq=fs, ch_types="eeg")
     raw = mne.io.RawArray(data_uv.astype(np.float64) * 1e-6, info, verbose="ERROR")
     raw.set_montage(dig_montage(montage), verbose="ERROR")
-    raw.set_meas_date(datetime.fromisoformat(meas_date).replace(tzinfo=timezone.utc))
+    raw.set_meas_date(datetime.fromisoformat(meas_date).replace(tzinfo=UTC))
     raw.info["subject_info"] = {"his_id": "SYNTHETIC"}  # travels into the EDF/FIF header
     return raw
 

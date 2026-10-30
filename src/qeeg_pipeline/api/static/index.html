@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>qEEG Decision Support</title><link rel="stylesheet" href="/static/app.css"></head>
+<body>
+<header><div><h1>qEEG Decision Support</h1><p class="sub">Research prototype &middot; AI-generated clinical decision support for qualified clinician review</p></div>
+<div id="status" class="pills" aria-live="polite"></div></header>
+<div id="banner" class="banner" hidden></div>
+<main>
+<section class="card" id="upload-card"><h2>1 &middot; Analyze a recording</h2>
+<form id="form">
+<div id="drop" class="drop" tabindex="0" role="button" aria-label="Choose EEG file"><input id="file" type="file" accept=".edf,.fif,.csv,.set,.bdf" hidden>
+<span id="file-label">Drop an EEG file here or click to browse (EDF / FIF / CSV)</span></div>
+<div class="row"><label>Subject ID <small>(optional)</small><input id="subject" maxlength="64" pattern="[A-Za-z0-9._\-]+" placeholder="auto from file"></label>
+<label class="chk"><input id="synthetic" type="checkbox"> Mark as synthetic data</label>
+<label id="keybox" hidden>API key<input id="apikey" type="password" autocomplete="off"></label></div>
+<button id="go" type="submit" disabled>Run pipeline</button>
+<div id="progress" hidden><div class="bar"><i></i></div><span>Validating &rarr; preprocessing &rarr; features &rarr; model &rarr; recommendation &rarr; report&hellip;</span></div>
+<div id="err" class="error" role="alert" hidden></div>
+</form></section>
+<section class="card" id="result" hidden><h2>2 &middot; Result</h2><div id="result-body"></div><div id="report-box" hidden></div></section>
+<section class="card"><h2>Run history <button id="refresh" class="ghost" type="button">Refresh</button></h2>
+<table><thead><tr><th>Time (UTC)</th><th>File</th><th>Subtype</th><th>Conf.</th><th>Status</th><th></th></tr></thead><tbody id="runs"></tbody></table>
+<p id="empty" class="muted" hidden>No runs yet.</p></section>
+</main>
+<footer id="disclaimer"></footer>
+<script src="/static/app.js"></script></body></html>

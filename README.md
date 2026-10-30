@@ -39,7 +39,29 @@ recommendation, with JSON contracts between stages. The channel count is **never
 shape comes from a montage file (`configs/montages/`, 19- and 32-channel layouts ship; a tokenizer
 scan in the tests fails on a bare literal 19 or 32).
 
-## Quick start (Windows, CPU-only; Python 3.11+)
+## Start everything with one file
+
+```bash
+python start.py
+```
+
+[start.py](start.py) is the launcher: it finds a Python that has the project installed (this one, then
+`%USERPROFILE%\.venvs\eeg-minor`, `.venv`, `venv`), picks the newest trained run under `experiments/` with
+its reference statistics and its montage, starts the FastAPI server, waits for `/health` and opens the web
+UI in the browser. It needs nothing but the standard library to do that. Stop it with Ctrl+C.
+
+| First run | What to type |
+|---|---|
+| no virtual environment yet | `python start.py --install` (creates it and installs the requirements) |
+| no trained model yet | `python start.py --setup` (synthetic cohort → preprocessing → features → training → reference stats, ~15 min on CPU, then starts) |
+| want the key-protected mode | `python start.py --api-key my-secret` |
+| port 8000 taken | `python start.py --port 8100` |
+| see the plan without starting | `python start.py --check` |
+
+Other flags: `--run experiments/<run>` (serve a specific run), `--no-model` (page loads, analysis
+unavailable), `--no-browser`, `--host 0.0.0.0`, `--profile`, `--reload`.
+
+## Manual setup (same thing, step by step; Windows, CPU-only, Python 3.11+)
 
 ```powershell
 python -m venv $env:USERPROFILE\.venvs\eeg-minor        # keep venvs at short paths (Windows path limit)
@@ -73,7 +95,7 @@ python scripts/run_pipeline.py --file data/raw/synthetic_std19/sub-001.edf --syn
 
 The report lands in `reports/pipeline/sub-001_report.html` (watermarked `DEVELOPMENT - PLACEHOLDER
 KNOWLEDGE BASE / SYNTHETIC DATA`). With n8n installed, import
-`orchestration/n8n/qeeg_pipeline_workflow.json` and drop a file into the watched folder
+`orchestration/n8n/qeeg_pipeline_automation.json` and drop a file into the watched folder
 ([docs/n8n_setup.md](docs/n8n_setup.md)). `curl` examples:
 
 ```bash
@@ -81,6 +103,23 @@ curl -s http://127.0.0.1:8000/health
 curl -s -X POST http://127.0.0.1:8000/validate -H "Content-Type: application/json" -d "{\"path\": \"data/raw/synthetic_std19/sub-001.edf\"}"
 curl -s -X POST http://127.0.0.1:8000/run_all  -H "Content-Type: application/json" -d "{\"path\": \"data/raw/synthetic_std19/sub-001.edf\", \"synthetic\": true}"
 ```
+
+## Run the UI (clinician-facing web page on the same server)
+
+```bash
+set QEEG_OVERRIDES=api.checkpoint_path=experiments/<run>/cnn+gcn+transformer_final_best.pt;api.reference_stats_path=experiments/<run>/reference_stats.json
+uvicorn qeeg_pipeline.api.main:app --port 8000
+```
+
+Open `http://127.0.0.1:8000/`: drop an EDF/FIF/CSV recording on the page, press **Run pipeline**, and the
+result card shows the predicted subtype, the model confidence (labelled as *not* clinical certainty), the
+placeholder knowledge-base fields, the class-probability bars and a link to the full clinician report; the
+run history lists every run (failed ones too). The watermark (`DEVELOPMENT - PLACEHOLDER KNOWLEDGE BASE /
+SYNTHETIC DATA`) and the synthetic flag are decided by the server, never by the browser. Set `QEEG_API_KEY`
+on the server to require an `X-API-Key` header on every `/api/*` and stage endpoint (the page then shows a
+key field; `/`, `/health` and `/static/*` stay public). Screenshots: `docs/progress/ui/`. The same run API
+(`POST /api/analyze`, `POST /api/analyze_path`, `GET /api/runs...`) drives the n8n automation workflow
+([docs/n8n_setup.md](docs/n8n_setup.md)).
 
 ## Repository layout
 

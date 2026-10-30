@@ -23,7 +23,6 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 from qeeg_pipeline import __version__
-from qeeg_pipeline.utils.names import UnsafeNameError, safe_name
 from qeeg_pipeline.config.schema import ProjectConfig
 from qeeg_pipeline.data.loader import LoadError, load_recording, validate_recording
 from qeeg_pipeline.features.assembly import FeatureArtifactError, extract_subject_features, save_subject_features
@@ -36,6 +35,7 @@ from qeeg_pipeline.recommendation.agent import AgentError, AgentInput, Recommend
 from qeeg_pipeline.recommendation.biomarkers import ReferenceStats
 from qeeg_pipeline.recommendation.knowledge_base import KnowledgeBase, KnowledgeBaseError, load_knowledge_base
 from qeeg_pipeline.recommendation.report import ReportError, render_report, write_report
+from qeeg_pipeline.utils.names import UnsafeNameError, safe_name
 
 logger = logging.getLogger(__name__)
 
@@ -157,7 +157,7 @@ class ServiceState:
         self.cfg, self.montage = cfg, montage
         self.checkpoint = Path(checkpoint_path) if checkpoint_path else None
         self.kb = kb or load_knowledge_base(cfg.agent.knowledge_base_path, cfg.agent.knowledge_base_schema or
-                                            "knowledge_base/subtype_profiles.schema.json", cfg.agent.mode)
+                                            "knowledge_base/subtype_profiles.schema.json", cfg.agent.mode_literal)
         self.stats = ReferenceStats.load(reference_stats_path) if reference_stats_path else None
         self.work_dir = cfg.resolve(cfg.api.work_dir)
         self.reports_dir = cfg.resolve(cfg.api.reports_dir) / "api"
@@ -240,7 +240,8 @@ def create_app(cfg: ProjectConfig, montage: Montage, *, checkpoint_path: str | P
             while chunk := await file.read(1 << 20):
                 size += len(chunk)
                 if size > limit:
-                    fh.close(), dest.unlink(missing_ok=True)
+                    fh.close()
+                    dest.unlink(missing_ok=True)
                     raise HTTPException(413, f"upload exceeds api.max_upload_mb = {cfg.api.max_upload_mb}")
                 fh.write(chunk)
         return {"path": str(dest), "bytes": size}
@@ -369,6 +370,10 @@ def create_app(cfg: ProjectConfig, montage: Montage, *, checkpoint_path: str | P
         return RunAllResponse(prediction=pred.to_dict(), recommendation=rec.model_dump(), report=rep,
                               timing_s={"predict": round(t1 - t0, 3), "recommend": round(t2 - t1, 3),
                                         "report": round(t3 - t2, 3), "total": round(t3 - t0, 3)})
+
+    from qeeg_pipeline.api.ui import register_ui
+    register_ui(app, state, cfg=cfg, montage=montage, request_model=PathRequest,
+                predict=_predict, recommend=_recommend, report=_report, errors=_errors)
 
     return app
 

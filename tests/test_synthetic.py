@@ -14,7 +14,12 @@ from scipy.signal import welch
 from qeeg_pipeline.config import load_config
 from qeeg_pipeline.config.schema import SyntheticConfig
 from qeeg_pipeline.data.synthetic import (
-    generate_cohort, generate_subject, hemisphere, subject_seed, write_recording, to_raw,
+    generate_cohort,
+    generate_subject,
+    hemisphere,
+    subject_seed,
+    to_raw,
+    write_recording,
 )
 from qeeg_pipeline.montage import Montage, load_montage
 

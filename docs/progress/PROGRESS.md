@@ -775,3 +775,88 @@ Independent hostile review + safety review: 3 high, 6 medium, 12 low findings; a
 with regression tests (`tests/test_audit_fixes.py`, 12), lows fixed or logged with reasons;
 `docs/progress/audits/final_audit.md` carries the verdicts with evidence. The experiments were re-run
 under the pre-registered test policy (test set only for baselines + the full fusion model + robustness).
+
+---
+
+# Block G — Web UI, run API, n8n automation (branch `block-g-frontend`) — 2026-10-12
+
+Block G started from an UNCOMMITTED reviewer draft (UI + run API + generated n8n workflow) whose tests
+were stubs. The baseline suite before any change: 298 passed, **1 failed** (`test_no_hard_coded_channel_count_in_code`:
+the draft's `ui.py` used a literal `> 32` and the stub test a literal `n_channels=19`), coverage 90 %.
+`PROJECT_CONTEXT.md` / `PROJECT_CONSTITUTION.md` named by the prompt do not exist in the repo; the sprint
+prompts, `docs/decisions.md` and `docs/progress/` were used as the constitution.
+
+## WU-34 — Web UI and run API — ✅ done — 2026-10-12
+**Draft bugs found and fixed** (`src/qeeg_pipeline/api/ui.py`, `static/app.js`):
+1. `_run` called `errors(exc)` expecting it to *raise*; the app's `_errors` *returns* an `HTTPException`, so every
+   mapped failure (422/404/409/503) would have become a 500 → uses the returned exception, logs unexpected ones.
+2. A form `subject_id` with path traversal raised a pydantic error inside the worker thread → 500 → now 422 and the
+   run is recorded as failed.
+3. Reports were named `<subject>_report.html`, so two runs of the same subject overwrote each other and old run
+   records pointed at newer reports → `<subject>_<run_id>_report.html`.
+4. `runs/` grew without bound → `api.max_runs` (default 500) with pruning (`A-010`).
+5. The result card showed treatment fields before any watermark/disclaimer → watermark banner, low-confidence flag
+   and the confidence note come first; KB fields are labelled "(from the knowledge-base record)"; the server's
+   `safety_disclaimer` is appended; `/api/config` carries `confidence_note` ("…not clinical certainty").
+6. With `QEEG_API_KEY` set the key box never appeared (it was shown only after `/api/config` succeeded, which
+   needs the key) → the box is shown on a 401 with a hint; entering the key reloads config + history.
+7. `window.open` of the report returned `null` in pop-up-blocking browsers and nothing happened → inline
+   sandboxed `<iframe>` fallback.
+8. Literal channel counts in new code → named constants (`# not-a-channel-count`) / `load_montage("test8")`.
+**Evidence**: `tests/test_ui_integration.py` (10, real `create_app` + tiny injected model) and `tests/test_ui_api.py`
+(8, stubs) — see the test file docstrings for the list; the browser session is in WU-36.
+
+## WU-35 — n8n automation workflow — ⚠ validated structurally only — 2026-10-12
+Draft generator `scripts/build_n8n_workflow.py` → `orchestration/n8n/qeeg_pipeline_automation.json` (19 nodes:
+watch-folder / webhook `qeeg-analyze` / manual → normalise → health (retried) → model-ready? → `POST /api/analyze_path`
+(retried) → summary + report files, failure → `errors/*.json`, optional notify); `scripts/validate_n8n_workflow.py`;
+`tests/test_n8n_workflow.py` (10). Read in full; no code change was needed for the structure.
+**Honest status: validated structurally only - NOT executed in n8n.** Second and last install attempt
+(`npx --yes n8n@2.42.7 --version`, 27.5 min, ~1,100 packages, no Docker on the machine) exited 1 in the native build
+of `isolated-vm` (npm log: unfinished `build:run:install:node_modules/isolated-vm`, EBUSY/EPERM cleanup); Gate F's
+`npm install -g` had failed with `MODULE_NOT_FOUND`. Root cause: n8n 2.x on Windows needs a C++ toolchain or Docker,
+neither installed and both outside the no-large-download rule. The three triggers and the three failure cases were
+therefore **not run**; the step-by-step owner procedure (Docker command, curl for the webhook, folder drop, the
+three failure cases and the expected output files) is in `docs/n8n_setup.md`. No node parameter was changed because
+nothing could be observed. The API side of every node is covered by `tests/test_ui_integration.py`.
+
+## WU-36 — Browser verification, docs, gate — ✅ done — 2026-10-12
+**Ran** (built-in Chromium pane of the desktop app, D-015; server `uvicorn qeeg_pipeline.api.main:app`, profile
+`synthetic_dev`, checkpoint `experiments/experiments-synthetic_std19-20261012-085054-f532b4`):
+- a 32 s std19 EDF built in the page and submitted through the real form → `POST /api/analyze` 200; result card:
+  watermark banner `DEVELOPMENT - PLACEHOLDER KNOWLEDGE BASE / SYNTHETIC DATA — not for clinical use`, confidence
+  note, `archetype_3 67.7 % (model confidence ≠ clinical certainty)`, three `[PLACEHOLDER …]` KB fields, six
+  probability bars whose widths equal the probabilities, disclaimer; history row `completed (synthetic)`;
+  run record `data/interim/api/runs/<id>.json`; report `reports/api/browser-demo_<id>_report.html` served with
+  `Content-Security-Policy: sandbox`, watermark id present;
+- pop-up blocked in the pane → report shown inline (sandboxed iframe) — screenshot 05;
+- keyboard: drop zone `role=button tabindex=0`, Enter and Space open the file picker, tab order drop → subject →
+  synthetic → key → Run → report link → Refresh → View;
+- dark mode (default) and light mode, 375 px width: no horizontal page overflow (the history table scrolls inside
+  its card) — screenshots 03/04;
+- auth: server restarted with `QEEG_API_KEY`; without a key `/api/config` 401 → key box + hint shown, history
+  empty; wrong key → same; correct key → config, footer disclaimer and history load; a 5 s file through the form →
+  `… rejected at validate: duration 5.0 s shorter than minimum 30 s` in the error box and a `failed` history row;
+  a 300-byte file → `could not be read` — screenshot 06;
+- console: no errors from the page (the single 400 in the log was my own probe of `/api/runs/undefined`).
+- `grep innerHTML|insertAdjacentHTML|outerHTML static/app.js` → 0.
+**Not run**: Playwright/Chrome (not installed); `window.open` in a normal browser (blocked in the pane, fallback used).
+Timing of that run: preprocess 36 s, features 39 s, model 3 s (78.6 s predict) while an npm install and a `du`
+were running concurrently — see I-017.
+**Tests after Block G**: {{TESTS}}
+
+---
+
+# v1 completion (docs/ENGINEERING_PLAN.md) — 2026-10-31
+
+## Stage 0 / Block H — baseline and hygiene — ✅ gate H passed
+**Baseline** (before any change): full suite 317 tests, 315 passed, 2 failed (the progress-system tests:
+WU-34..36 carried block `G`, the test pinned 33 units / 6 gates), branch coverage 89 %. No linter, type checker,
+pre-commit or task runner existed.
+**Done**: progress invariant rewritten (structure, not counts); D-021 montage-content hashes (fixes a latent
+provenance bug for scripts that pass another montage than `data.montage`); GCN `pyg` switch wired with a
+fallback; one doc generator with `--check`; D-029 one generated n8n workflow — and a **security fix**: the
+generated workflow built error-file names from an unsanitised webhook-supplied subject id (audit M5 had been
+lost in Block G); ruff/mypy/hypothesis/pre-commit pinned in `requirements-dev.txt`; `scripts/tasks.py check`;
+`parallel-draft/` archived outside the repo.
+**Evidence**: `docs/progress/gates/H.txt` — 332 passed (full suite), coverage 88 %, ruff 138 → 0, mypy 100 → 0.

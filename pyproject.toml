@@ -15,7 +15,7 @@ dependencies = []
 where = ["src"]
 
 [tool.setuptools.package-data]
-qeeg_pipeline = ["recommendation/templates/*.html"]
+qeeg_pipeline = ["recommendation/templates/*.html", "api/static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -31,3 +31,42 @@ filterwarnings = [
 [tool.coverage.run]
 source = ["qeeg_pipeline"]
 branch = true
+
+[tool.ruff]
+line-length = 140
+target-version = "py311"
+src = ["src", "scripts", "tests"]
+extend-exclude = ["graphify-out", "graphify-code", "notebooks"]
+
+[tool.ruff.lint]
+# pyflakes, pycodestyle errors/warnings, import order, bugbear, pyupgrade, simplify (selected), no print in library code
+select = ["F", "E", "W", "I", "B", "UP", "SIM101", "SIM102", "SIM103", "SIM108", "SIM118", "T20", "RUF013"]
+ignore = [
+  "E731",   # small lambdas are clearer than defs in a few places
+  "B008",   # FastAPI's File(...)/Form(...) defaults are the documented pattern
+  "B905",   # zip(strict=) everywhere would be noise; lengths are checked where they matter
+]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*" = ["T20"]          # command-line scripts print by design
+"tests/*" = ["T20", "B011", "E501", "E702"]   # dense one-line asserts are the test-suite style
+"scripts/build_n8n_workflow.py" = ["E501"]  # n8n expressions are long single strings
+"scripts/benchmark.py" = ["E501"]           # markdown table rows
+"start.py" = ["T20"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["qeeg_pipeline"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src/qeeg_pipeline"]
+ignore_missing_imports = true          # mne, sklearn, antropy, torch_geometric ship partial or no stubs
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_return_any = false
+no_implicit_optional = true
+check_untyped_defs = true
+strict_equality = true
+show_error_codes = true
+plugins = ["pydantic.mypy"]
+pretty = false

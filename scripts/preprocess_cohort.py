@@ -87,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
     subjects = cfg.resolve(cfg.data.metadata_dir) / args.cohort / "subjects.csv"
     raw_dir = cfg.resolve(cfg.data.raw_dir) / args.cohort
     out = cfg.resolve(cfg.data.processed_dir) / args.cohort
-    summary = preprocess_cohort(subjects, raw_dir, cfg, montage, out, limit=args.limit)
+    preprocess_cohort(subjects, raw_dir, cfg, montage, out, limit=args.limit)
     totals = json.loads((out / "qc_summary.json").read_text(encoding="utf-8"))
     print(json.dumps({k: v for k, v in totals.items() if k != "rejected"}, indent=1))
     for p in plots(out, cfg.resolve("reports/preprocessing"), montage.name, args.label):

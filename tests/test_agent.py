@@ -10,12 +10,18 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+from pydantic import ValidationError
 
 from qeeg_pipeline.config import load_config
 from qeeg_pipeline.montage import load_montage
 from qeeg_pipeline.recommendation.agent import (
-    DISCLAIMER, WATERMARK, AgentError, AgentInput, OfflineTemplateClient, RecommendationAgent, Recommendation,
-    recommendation_from_json, validate_rationale,
+    DISCLAIMER,
+    WATERMARK,
+    AgentError,
+    AgentInput,
+    RecommendationAgent,
+    recommendation_from_json,
+    validate_rationale,
 )
 from qeeg_pipeline.recommendation.biomarkers import ReferenceStats, compare_biomarkers, resolve_biomarker
 from qeeg_pipeline.recommendation.knowledge_base import KnowledgeBaseError, load_knowledge_base
@@ -229,9 +235,9 @@ def test_unknown_subtype_and_bad_input_are_errors(kb, m19, stats, tmp_path: Path
     agent = make_agent(cfg, kb, m19, st, tmp_path=tmp_path)
     with pytest.raises(AgentError, match="unknown subtype"):
         agent.recommend(AgentInput(subject_id="x", predicted_subtype="archetype_42", model_confidence=0.9))
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         AgentInput(subject_id="x", predicted_subtype="archetype_0", model_confidence=1.7)
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         AgentInput(subject_id="", predicted_subtype="archetype_0", model_confidence=0.5)
 
 

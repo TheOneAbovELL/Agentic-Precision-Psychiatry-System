@@ -8,10 +8,10 @@ import pytest
 from scipy.signal import welch
 
 from qeeg_pipeline.config import load_config
+from qeeg_pipeline.data.synthetic import to_raw
 from qeeg_pipeline.montage import load_montage
 from qeeg_pipeline.preprocessing.base import PreprocessingError
 from qeeg_pipeline.preprocessing.filtering import filter_and_resample, fir_transition_bandwidths, notch_frequencies
-from qeeg_pipeline.data.synthetic import to_raw
 
 MONTAGES = ["test8", "std19_1020", "std32_1010"]
 

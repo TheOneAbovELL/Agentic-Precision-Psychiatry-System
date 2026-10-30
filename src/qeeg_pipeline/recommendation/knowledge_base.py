@@ -13,9 +13,8 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 
 import jsonschema
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -94,7 +93,7 @@ class KnowledgeBase(BaseModel):
     content_hash: str = ""
 
     @model_validator(mode="after")
-    def _mode_rule(self) -> "KnowledgeBase":
+    def _mode_rule(self) -> KnowledgeBase:
         if self.mode == "clinical_review":
             unverified = self.unverified_items()
             if unverified:

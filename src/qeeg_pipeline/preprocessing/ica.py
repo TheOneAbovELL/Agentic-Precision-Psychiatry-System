@@ -165,13 +165,14 @@ def run_ica(raw: mne.io.BaseRaw, cfg: IcaConfig, *, seed: int, n_interpolated: i
     for i in range(n_fitted):
         flags: list[str] = []
         score = 0.0
-        if eog_rule_active and eog_corr[i] >= cfg.eog_corr_threshold:
+        if eog_rule_active and cfg.eog_corr_threshold is not None and eog_corr[i] >= cfg.eog_corr_threshold:
             flags.append(f"eog_corr={eog_corr[i]:.2f}>={cfg.eog_corr_threshold}")
             score = max(score, eog_corr[i])
+        p_i = probs[i]
         if (icl is not None and labels[i] in (cfg.icalabel_reject_labels or [])
-                and probs[i] is not None and probs[i] >= (cfg.icalabel_min_probability or 0.0)):
-            flags.append(f"iclabel={labels[i]}({probs[i]:.2f}>={cfg.icalabel_min_probability})")
-            score = max(score, float(probs[i]))
+                and p_i is not None and p_i >= (cfg.icalabel_min_probability or 0.0)):
+            flags.append(f"iclabel={labels[i]}({p_i:.2f}>={cfg.icalabel_min_probability})")
+            score = max(score, float(p_i))
         if flags:
             candidates.append((score, i, flags))
     candidates.sort(key=lambda t: (-t[0], t[1]))

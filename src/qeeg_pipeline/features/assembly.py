@@ -20,9 +20,10 @@ from __future__ import annotations
 import json
 import logging
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -119,14 +120,17 @@ def extract_subject_features(processed_path: str | Path, cfg: ProjectConfig, mon
     sfreq = meta["sfreq"]
     n_ep, n_ch, _ = epochs.shape
     info: dict[str, Any] = {"timing_s": {}}
-    node_blocks, node_names = [], []
-    flat_blocks, flat_names = [], []
+    node_blocks: list[np.ndarray] = []
+    node_names: list[str] = []
+    flat_blocks: list[np.ndarray] = []
+    flat_names: list[str] = []
 
     t0 = time.perf_counter()
     sp = compute_spectral(epochs, sfreq, montage, fcfg) if "spectral" in fams else None
     info["timing_s"]["spectral"] = round(time.perf_counter() - t0, 3)
     if sp is not None:
-        node_blocks.append(sp.per_channel), node_names.extend(sp.per_channel_names)
+        node_blocks.append(sp.per_channel)
+        node_names.extend(sp.per_channel_names)
         info["spectral_notes"] = sp.notes
         pairs, pair_names, regional, regional_names = sp.pairs, sp.pair_names, sp.regional, sp.regional_names
     else:
@@ -136,7 +140,8 @@ def extract_subject_features(processed_path: str | Path, cfg: ProjectConfig, mon
     t0 = time.perf_counter()
     if "nonlinear" in fams:
         nl, nl_names, nl_info = compute_nonlinear(epochs, fcfg.nonlinear)
-        node_blocks.append(nl), node_names.extend(nl_names)
+        node_blocks.append(nl)
+        node_names.extend(nl_names)
         info["nonlinear"] = nl_info
     info["timing_s"]["nonlinear"] = round(time.perf_counter() - t0, 3)
 
@@ -152,7 +157,8 @@ def extract_subject_features(processed_path: str | Path, cfg: ProjectConfig, mon
             node_blocks.append(np.transpose(offdiag, (0, 2, 1)).astype(np.float32))
             node_names.extend(f"conn_strength_{measure}_{b}" for b in band_names)
         global_mean = np.array([conn[:, b][:, ~np.eye(n_ch, dtype=bool)].mean(axis=-1) for b in range(len(band_names))]).T
-        flat_blocks.append(global_mean.astype(np.float32)), flat_names.extend(f"conn_global_{measure}_{b}" for b in band_names)
+        flat_blocks.append(global_mean.astype(np.float32))
+        flat_names.extend(f"conn_global_{measure}_{b}" for b in band_names)
     else:
         conn, band_names = np.zeros((n_ep, 0, n_ch, n_ch), np.float32), []
     adjacency = build_adjacency(conn, fcfg.graph) if conn.shape[1] else conn.copy()
@@ -169,7 +175,7 @@ def extract_subject_features(processed_path: str | Path, cfg: ProjectConfig, mon
 
     return SubjectFeatures(
         subject_id=meta["subject_id"], montage=montage.name, channel_hash=montage.channel_hash,
-        preprocess_config_hash=meta["preprocess_config_hash"], features_config_hash=cfg.section_hash("features"),
+        preprocess_config_hash=meta["preprocess_config_hash"], features_config_hash=cfg.features_hash_for(montage),
         feature_set_version=FEATURE_SET_VERSION, synthetic=bool(meta["synthetic"]), sfreq=sfreq,
         epoch_length_s=meta["epoch_length_s"], processed_path=str(processed_path),
         node=node.astype(np.float32), node_names=node_names, pairs=pairs, pair_names=pair_names,
@@ -247,7 +253,7 @@ class FeatureScaler:
     fitted_on_subjects: list[str] = field(default_factory=list)
     n_features: int = 0
 
-    def fit(self, x: np.ndarray, subject_ids: list[str], train_subjects: Iterable[str]) -> "FeatureScaler":
+    def fit(self, x: np.ndarray, subject_ids: list[str], train_subjects: Iterable[str]) -> FeatureScaler:
         allowed = set(train_subjects)
         offenders = sorted(set(subject_ids) - allowed)
         if offenders:
@@ -274,7 +280,7 @@ class FeatureScaler:
                 "fitted_on_subjects": self.fitted_on_subjects, "n_features": self.n_features}
 
     @classmethod
-    def from_dict(cls, d: dict[str, Any]) -> "FeatureScaler":
+    def from_dict(cls, d: dict[str, Any]) -> FeatureScaler:
         return cls(mean=None if d["mean"] is None else np.asarray(d["mean"], np.float32),
                    std=None if d["std"] is None else np.asarray(d["std"], np.float32),
                    fitted_on_subjects=list(d["fitted_on_subjects"]), n_features=int(d["n_features"]))
@@ -286,7 +292,8 @@ def extract_cohort_features(processed_dir: str | Path, cfg: ProjectConfig, monta
     """Extract every ``*.npz`` in ``processed_dir``; write ``features/<sid>_features.npz`` and an index."""
     pdir, out = Path(processed_dir), Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    rows, t_start = [], time.perf_counter()
+    rows: list[dict[str, Any]] = []
+    t_start = time.perf_counter()
     feats: list[SubjectFeatures] = []
     for p in sorted(pdir.glob("*.npz")):
         t0 = time.perf_counter()
@@ -308,7 +315,7 @@ def extract_cohort_features(processed_dir: str | Path, cfg: ProjectConfig, monta
     summary = {"n_subjects": int(len(index)), "n_ok": int(len(ok)), "n_failed": int((index["status"] != "ok").sum()),
                "families": list(cfg.features.families_enabled), "connectivity_measure": cfg.features.connectivity.measure,
                "graph": cfg.features.graph.model_dump(), "feature_set_version": FEATURE_SET_VERSION,
-               "features_config_hash": cfg.section_hash("features"), "montage": montage.name,
+               "features_config_hash": cfg.features_hash_for(montage), "montage": montage.name,
                "channel_hash": montage.channel_hash,
                "node_names": feats[0].node_names if feats else [], "n_flat": int(ok["n_flat"].iloc[0]) if len(ok) else 0,
                "seconds_per_subject_mean": float(ok["seconds"].mean()) if len(ok) else 0.0,

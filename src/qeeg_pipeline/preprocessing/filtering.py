@@ -1,11 +1,11 @@
 """WU-07: notch, band-pass and resampling on CONTINUOUS data (filter first, epoch later, so filter
 edge effects stay at the recording ends and not inside every epoch).
 
-Plain-language note: a band-pass keeps the frequencies we study (default 1-45 Hz) and removes slow
-drifts below 1 Hz and high-frequency noise above 45 Hz. A notch removes the narrow mains line
-(50 Hz in India and most of Europe/Asia, 60 Hz in the Americas and parts of Asia) and its harmonics. Resampling to a fixed ``target_fs`` makes every
-recording comparable regardless of the amplifier it came from; MNE low-passes before decimating so
-no aliasing is introduced.
+Plain-language note: a band-pass keeps the frequencies we study (0.5-45 Hz in the protocol profile, D-017)
+and removes slow drifts below the low edge and high-frequency noise above the high edge. A notch removes
+the narrow mains line (50 Hz in India and most of Europe/Asia, 60 Hz in the Americas and parts of Asia)
+and its harmonics. Resampling to a fixed ``target_fs`` makes every recording comparable regardless of
+the amplifier it came from; MNE low-passes before decimating so no aliasing is introduced.
 """
 from __future__ import annotations
 

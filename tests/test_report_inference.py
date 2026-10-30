@@ -3,23 +3,18 @@ WU-29: predict_subject runs twice identically, refuses a different channel count
 reduction only when allowed (and logs it)."""
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from qeeg_pipeline.config import load_config
 from qeeg_pipeline.data.synthetic import generate_subject, subject_seed, to_raw, write_recording
 from qeeg_pipeline.inference import InferenceError, predict_subject
 from qeeg_pipeline.montage import load_montage
 from qeeg_pipeline.recommendation.agent import AgentInput, RecommendationAgent
 from qeeg_pipeline.recommendation.biomarkers import ReferenceStats
-from qeeg_pipeline.recommendation.knowledge_base import load_knowledge_base
 from qeeg_pipeline.recommendation.report import ReportError, check_report, render_report, write_report
-from qeeg_pipeline.training.splits import make_splits
-from qeeg_pipeline.training.trainer import run_cross_validation
 
 KB = "knowledge_base/subtype_profiles.placeholder.json"
 SCHEMA = "knowledge_base/subtype_profiles.schema.json"

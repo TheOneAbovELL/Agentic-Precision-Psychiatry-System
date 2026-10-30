@@ -15,14 +15,13 @@ from __future__ import annotations
 import base64
 import io
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from qeeg_pipeline.paths import REPO_ROOT
 from qeeg_pipeline.recommendation.agent import Recommendation
 
 logger = logging.getLogger(__name__)
@@ -58,7 +57,9 @@ def band_power_chart(band_rel: dict[str, dict[str, float]]) -> str:
     for i, b in enumerate(bands):
         ax.bar(np.arange(len(regions)) + i * width, [band_rel[r][b] for r in regions], width, label=b)
     ax.set_xticks(np.arange(len(regions)) + 0.4 - width / 2), ax.set_xticklabels(regions, fontsize=8)
-    ax.set_ylabel("relative power", fontsize=8), ax.legend(fontsize=7, ncol=len(bands)), ax.grid(alpha=0.3, axis="y")
+    ax.set_ylabel("relative power", fontsize=8)
+    ax.legend(fontsize=7, ncol=len(bands))
+    ax.grid(alpha=0.3, axis="y")
     ax.set_title("Relative band power by region (subject mean over clean epochs)", fontsize=9)
     fig.tight_layout()
     return _png_b64(fig)
@@ -97,7 +98,7 @@ def render_report(rec: Recommendation, *, qc: dict[str, Any] | None, band_rel: d
         rec=rec, qc=qc or {}, montage_name=montage_name, show_watermark=show_watermark, banner=banner,
         band_png=band_power_chart(band_rel) if band_rel else None,
         conn_png=connectivity_chart(conn_matrix, channels or [], conn_label) if conn_matrix is not None else None,
-        generated_at=generated_at or datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        generated_at=generated_at or datetime.now(UTC).isoformat(timespec="seconds"),
         required_sections=REQUIRED_SECTIONS,
     )
     check_report(html, expect_watermark=show_watermark)
@@ -128,12 +129,12 @@ def write_report(html: str, path: str | Path, pdf: bool = True) -> dict[str, str
     if pdf:
         pdf_path = p.with_suffix(".pdf")
         try:
-            from weasyprint import HTML  # type: ignore[import-not-found]
+            from weasyprint import HTML
             HTML(string=html, base_url=str(p.parent)).write_pdf(str(pdf_path))
             out["pdf"] = str(pdf_path)
         except ImportError:
             try:
-                from xhtml2pdf import pisa  # type: ignore[import-not-found]
+                from xhtml2pdf import pisa
                 with open(pdf_path, "wb") as fh:
                     status = pisa.CreatePDF(html, dest=fh)
                 out["pdf"] = None if status.err else str(pdf_path)

@@ -9,10 +9,23 @@ import pandas as pd
 import pytest
 
 from qeeg_pipeline.training.labels import (
-    ClusterLabels, FileLabels, LabelError, Rule, RuleLabels, class_distribution, encode,
+    ClusterLabels,
+    FileLabels,
+    LabelError,
+    Rule,
+    RuleLabels,
+    class_distribution,
+    encode,
 )
 from qeeg_pipeline.training.splits import (
-    LeakageError, SplitError, SplitSpec, check_no_leakage, load_splits, make_splits, save_splits, shuffle_labels,
+    LeakageError,
+    SplitError,
+    SplitSpec,
+    check_no_leakage,
+    load_splits,
+    make_splits,
+    save_splits,
+    shuffle_labels,
 )
 
 CLASSES = [f"archetype_{i}" for i in range(6)]

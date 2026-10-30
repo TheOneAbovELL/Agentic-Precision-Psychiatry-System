@@ -10,9 +10,10 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -74,7 +75,7 @@ class ReferenceStats:
     kb_hash: str = ""
     version: int = REFERENCE_STATS_VERSION
 
-    def fit(self, table: pd.DataFrame, train_subjects: Iterable[str], kb: KnowledgeBase, montage: Montage) -> "ReferenceStats":
+    def fit(self, table: pd.DataFrame, train_subjects: Iterable[str], kb: KnowledgeBase, montage: Montage) -> ReferenceStats:
         allowed = set(train_subjects)
         rows = table.set_index("subject_id")
         missing = sorted(allowed - set(rows.index))
@@ -100,7 +101,7 @@ class ReferenceStats:
         return p
 
     @classmethod
-    def load(cls, path: str | Path) -> "ReferenceStats":
+    def load(cls, path: str | Path) -> ReferenceStats:
         d = json.loads(Path(path).read_text(encoding="utf-8"))
         if d.get("version") != REFERENCE_STATS_VERSION:
             raise ReferenceError(f"{path}: reference stats version {d.get('version')} != {REFERENCE_STATS_VERSION}")
@@ -159,4 +160,4 @@ def findings_summary(findings: list[BiomarkerFinding]) -> dict[str, Any]:
     ev = [f for f in findings if f.status == "evaluated" and f.z is not None]
     return {"n_biomarkers": len(findings), "n_evaluated": len(ev), "n_not_evaluable": len(findings) - len(ev),
             "n_direction_match": sum(1 for f in ev if f.direction_match),
-            "mean_abs_z": float(np.mean([abs(f.z) for f in ev])) if ev else None}
+            "mean_abs_z": float(np.mean([abs(f.z) for f in ev if f.z is not None])) if ev else None}

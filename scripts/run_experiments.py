@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import itertools
-import json
 import logging
 import sys
 import time
@@ -184,7 +183,8 @@ def main(argv: list[str] | None = None) -> int:
         try:
             m2 = load_montage(args.robustness_montage)
             feat2, table2, labels2, _, hashes2 = cohort_inputs(cfg, args.robustness_cohort)
-            spec2 = make_splits(labels2, class_names, test_fraction=cfg.train.split.test_fraction, n_folds=min(cfg.train.split.n_cv_folds, 2),
+            spec2 = make_splits(labels2, class_names, test_fraction=cfg.train.split.test_fraction,
+                                n_folds=min(cfg.train.split.n_cv_folds, 2),
                                 seed=cfg.train.random_seed, min_subjects_per_class=cfg.train.split.min_subjects_per_class)
             check_no_leakage(spec2, content_hashes=hashes2)
             save_splits(spec2, run.path("splits_robustness.json"))

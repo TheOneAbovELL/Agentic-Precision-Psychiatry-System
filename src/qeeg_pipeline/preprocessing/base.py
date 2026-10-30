@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 import mne
+import numpy as np
 
 
 @dataclass
@@ -25,6 +26,6 @@ class PreprocessingError(RuntimeError):
     """A recording cannot be preprocessed under the current config (e.g. too many bad channels)."""
 
 
-def data_uv(raw: mne.io.BaseRaw, picks: Any = "eeg") -> "mne.io.BaseRaw":
+def data_uv(raw: mne.io.BaseRaw, picks: Any = "eeg") -> np.ndarray:
     """Signal in microvolts (MNE stores volts)."""
     return raw.get_data(picks=picks) * 1e6

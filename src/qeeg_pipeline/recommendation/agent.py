@@ -19,7 +19,7 @@ import logging
 import os
 import re
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -28,7 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from qeeg_pipeline.config.schema import AgentConfig
 from qeeg_pipeline.montage import Montage
 from qeeg_pipeline.paths import REPO_ROOT
-from qeeg_pipeline.recommendation.biomarkers import BiomarkerFinding, ReferenceStats, compare_biomarkers, findings_summary
+from qeeg_pipeline.recommendation.biomarkers import ReferenceStats, compare_biomarkers, findings_summary
 from qeeg_pipeline.recommendation.knowledge_base import KnowledgeBase, KnowledgeBaseError, SubtypeProfile
 from qeeg_pipeline.utils.names import safe_name
 
@@ -299,14 +299,14 @@ class RecommendationAgent:
                                                          "knowledge_base_status": self.kb.status,
                                                          "llm_provider": self.client.name,
                                                          "llm_model": getattr(self.client, "model", None)}),
-            generated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            generated_at=datetime.now(UTC).isoformat(timespec="seconds"),
         )
         self._log(inp, prompt, payload, rec)
         return rec
 
     def _log(self, inp: AgentInput, prompt: str, payload: dict[str, Any], rec: Recommendation) -> Path:
         self.log_dir.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
         p = self.log_dir / f"{safe_name(inp.subject_id, 'subject_id')}_{stamp}.json"
         p.write_text(json.dumps({"input": inp.model_dump(), "system_prompt": SYSTEM_PROMPT, "prompt": prompt,
                                  "retrieved_record": payload["record"], "output": rec.model_dump()},

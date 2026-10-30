@@ -117,9 +117,9 @@ def load_checkpoint(path: str | Path, cfg: ProjectConfig, montage: Montage, *, s
     if strict_features:
         if meta["feature_set_version"] != FEATURE_SET_VERSION:
             raise CheckpointError(f"{p.name}: feature set version {meta['feature_set_version']} != {FEATURE_SET_VERSION}")
-        if meta["features_config_hash"] != cfg.section_hash("features"):
+        if meta["features_config_hash"] != cfg.features_hash_for(montage):
             raise CheckpointError(f"{p.name}: features config hash {meta['features_config_hash']} != current "
-                                  f"{cfg.section_hash('features')} (features must be re-extracted or the config restored)")
+                                  f"{cfg.features_hash_for(montage)} (features must be re-extracted or the config restored)")
     from qeeg_pipeline.config.schema import ModelConfig
     model_cfg = ModelConfig.model_validate(meta["model_config"])
     model = build_model(model_cfg, n_channels=meta["n_channels"], n_times=meta["n_times"],
@@ -143,6 +143,7 @@ class Trainer:
         tc = cfg.train
         lr = tc.optimizer.lr or 1e-3
         wd = tc.optimizer.weight_decay or 0.0
+        self.optimizer: torch.optim.Optimizer
         if tc.optimizer.name.lower() == "adamw":
             self.optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=wd)
         elif tc.optimizer.name.lower() == "adam":
@@ -285,7 +286,9 @@ def run_cross_validation(cfg: ProjectConfig, montage: Montage, features_dir: str
     seed = cfg.train.random_seed if seed is None else seed
     labels_int = dict(zip(labels.index, encode(labels, class_names)))
     run_dir = Path(run_dir)
-    fold_results, fold_metrics, temps = [], [], []
+    fold_results: list[dict[str, Any]] = []
+    fold_metrics: list[dict[str, Any]] = []
+    temps: list[float] = []
     for f in spec.folds:
         train_ds, val_ds, std, any_sub = prepare_fold(features_dir, f.train, f.val, labels_int)
         set_seed(seed + f.index)
@@ -308,7 +311,7 @@ def run_cross_validation(cfg: ProjectConfig, montage: Montage, features_dir: str
     out: dict[str, Any] = {"tag": tag, "branches": branches, "folds": fold_results, "cv": fold_summary(fold_metrics),
                            "fold_metrics": fold_metrics, "n_parameters": model.n_parameters()}
     if evaluate_test and spec.test:
-        best_epochs = [r["best_epoch"] for r in fold_results]
+        best_epochs = [int(r["best_epoch"]) for r in fold_results]
         n_epochs = (int(np.median(best_epochs)) + 1) if cfg.train.test_epochs == "median_best" else (cfg.train.max_epochs or 10)
         dev = spec.dev
         train_ds, test_ds, std, any_sub = prepare_fold(features_dir, dev, spec.test, labels_int)

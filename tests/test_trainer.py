@@ -17,7 +17,13 @@ from qeeg_pipeline.training.data import EpochDataset, Standardiser, load_subject
 from qeeg_pipeline.training.labels import encode
 from qeeg_pipeline.training.splits import make_splits
 from qeeg_pipeline.training.trainer import (
-    CheckpointError, Trainer, checkpoint_metadata, class_weights, load_checkpoint, prepare_fold, run_cross_validation,
+    CheckpointError,
+    Trainer,
+    checkpoint_metadata,
+    class_weights,
+    load_checkpoint,
+    prepare_fold,
+    run_cross_validation,
 )
 from qeeg_pipeline.utils.seeding import set_seed
 

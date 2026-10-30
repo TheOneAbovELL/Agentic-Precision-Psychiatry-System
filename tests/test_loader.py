@@ -14,7 +14,11 @@ import pytest
 from qeeg_pipeline.config import load_config
 from qeeg_pipeline.config.schema import DataConfig
 from qeeg_pipeline.data.loader import (
-    LoadError, align_to_montage, build_subjects_table, load_recording, validate_recording,
+    LoadError,
+    align_to_montage,
+    build_subjects_table,
+    load_recording,
+    validate_recording,
 )
 from qeeg_pipeline.data.synthetic import generate_subject, to_raw, write_recording
 from qeeg_pipeline.montage import load_montage

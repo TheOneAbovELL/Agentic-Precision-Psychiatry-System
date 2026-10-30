@@ -1,7 +1,7 @@
 # Configuration reference
 
-Generated from `src/qeeg_pipeline/config/schema.py` by `scripts/make_config_reference.py`. Base values live in
-`configs/*.yaml`; the `synthetic_dev` profile overrides the development-only values. See `docs/configuration.md`.
+Generated from `src/qeeg_pipeline/config/schema.py` by `scripts/gen_docs.py`. Base values live in
+`configs/*.yaml`; profiles in `configs/profiles/` override them. See `docs/configuration.md`.
 
 | key | type | code default | note |
 |---|---|---|---|
@@ -146,6 +146,7 @@ Generated from `src/qeeg_pipeline/config/schema.py` by `scripts/make_config_refe
 | `api.reference_stats_path` | str, null | `None` | ReferenceStats JSON for the agent's biomarker z-scores |
 | `api.work_dir` | str | `'data/interim/api'` | uploads and per-request processed files |
 | `api.max_upload_mb` | float | `50.0` |  |
+| `api.max_runs` | int | `500` | UI run records kept under <work_dir>/runs (oldest pruned) |
 | `api.allowed_input_roots` | list[str] | `['data']` | server-side paths accepted by the JSON endpoints (repo-relative) |
 | `synthetic.seed` | int | `7` |  |
 | `synthetic.fs_hz` | float | `250.0` |  |

@@ -40,7 +40,7 @@ def plots(feat_dir: Path, report_dir: Path, montage, label: str) -> list[Path]:
     if bands and regions:
         fig, axes = plt.subplots(1, len(bands), figsize=(3.2 * len(bands), 3.6), sharey=True)
         width = 0.8 / max(len(archetypes), 1)
-        for bi, (ax, band) in enumerate(zip(np.atleast_1d(axes), bands)):
+        for ax, band in zip(np.atleast_1d(axes), bands):
             col = any_sf.node_names.index(f"rel_{band}")
             for ai, arch in enumerate(archetypes):
                 vals = []

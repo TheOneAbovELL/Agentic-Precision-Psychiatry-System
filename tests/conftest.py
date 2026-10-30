@@ -1,8 +1,6 @@
 """Shared fixtures: a tiny end-to-end synthetic cohort (8 channels) with features, built once per session."""
 from __future__ import annotations
 
-from pathlib import Path
-
 import pandas as pd
 import pytest
 

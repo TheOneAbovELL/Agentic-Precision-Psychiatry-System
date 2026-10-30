@@ -106,6 +106,8 @@ def predict_subject(path: str | Path, cfg: ProjectConfig, montage: Montage, chec
 
     t2 = time.perf_counter()
     try:
+        if qc.output_path is None:
+            raise InferenceError(f"{qc.subject_id}: preprocessing produced no output file")
         sf = extract_subject_features(qc.output_path, cfg, montage)
         check_compatible(sf, montage, meta["preprocess_config_hash"], meta["feature_set_version"], meta["features_config_hash"])
     except FeatureArtifactError as exc:

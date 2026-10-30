@@ -12,9 +12,10 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -58,7 +59,7 @@ class SplitSpec:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, d: dict[str, Any]) -> "SplitSpec":
+    def from_dict(cls, d: dict[str, Any]) -> SplitSpec:
         d = dict(d)
         d["folds"] = [Fold(**f) for f in d["folds"]]
         return cls(**d)
@@ -148,7 +149,7 @@ def check_no_leakage(spec: SplitSpec, epoch_subjects: Iterable[str] | None = Non
             raise LeakageError(f"epochs belong to subjects outside the split: {sorted(unknown)[:10]}")
     if content_hashes is not None:
         h = content_hashes.dropna()
-        for value, group in h.groupby(h):
+        for _, group in h.groupby(h):
             members = list(group.index)
             if len(members) > 1:
                 sides = {("test" if m in test else "dev") for m in members}

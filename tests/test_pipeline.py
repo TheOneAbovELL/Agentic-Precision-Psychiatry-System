@@ -10,10 +10,9 @@ import pandas as pd
 import pytest
 
 from qeeg_pipeline.config import load_config
-from qeeg_pipeline.data.synthetic import generate_cohort
 from qeeg_pipeline.data.loader import build_subjects_table
+from qeeg_pipeline.data.synthetic import generate_cohort
 from qeeg_pipeline.montage import load_montage
-from qeeg_pipeline.paths import REPO_ROOT
 from qeeg_pipeline.preprocessing.pipeline import load_processed, preprocess_cohort, preprocess_recording
 
 # 32 channels is marked slow: the default suite covers 8 and 19 channels; gates run `-m "slow or not slow"`
@@ -118,7 +117,7 @@ def test_synthetic_flag_and_stage_hash_travel_with_artifacts(cfg, cohorts, tmp_p
     summary = preprocess_cohort(d / "subjects.csv", d, cfg, load_montage("test8"), tmp_path)
     assert summary["synthetic"].all()
     _, meta = load_processed(summary["output_path"][0])
-    assert meta["synthetic"] is True and meta["preprocess_config_hash"] == cfg.preprocess_hash
+    assert meta["synthetic"] is True and meta["preprocess_config_hash"] == cfg.preprocess_hash_for(load_montage("test8"))
     assert meta["preprocess_config_hash"] != cfg.hash
     qc = json.loads(Path(summary["output_path"][0]).with_name(summary["subject_id"][0] + "_qc.json").read_text())
     assert qc["synthetic"] is True

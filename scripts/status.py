@@ -15,7 +15,7 @@ import argparse
 import json
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,6 +35,7 @@ STATUS_ICON = {
     "blocked": "⛔",
     "skipped": "⏭️",
 }
+GATE_RESULTS = ("pass", "fail", "pending")
 
 
 def load_status() -> dict:
@@ -42,7 +43,7 @@ def load_status() -> dict:
 
 
 def save_status(status: dict) -> None:
-    status["updated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    status["updated_at"] = datetime.now(UTC).isoformat(timespec="seconds")
     STATUS_JSON.write_text(json.dumps(status, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
@@ -97,6 +98,12 @@ def render(status: dict) -> str:
     ]
     for g in status["gates"]:
         lines.append(f"| {g['id']} – {g['title']} | {g['result']} | {g.get('at') or ''} | {g.get('evidence') or ''} |")
+    open_gates = [b for b in status.get("blocks", {}) if b not in {g["id"] for g in status["gates"]}]
+    if open_gates:
+        lines.append("")
+        lines.append("Blocks without a recorded gate: " + ", ".join(f"{b} ({status['blocks'][b]})" for b in open_gates) + "."
+                     + (" Block G's gate was not passed in its own session because n8n was never executed; that item "
+                        "is carried into block M." if "G" in open_gates else ""))
 
     lines += ["", "## Work units", "", "| ID | Block | Title | Status | Note |", "|---|---|---|---|---|"]
     for u in units:
@@ -129,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     status = load_status()
-    now = datetime.now(timezone.utc).isoformat(timespec="minutes")
+    now = datetime.now(UTC).isoformat(timespec="minutes")
 
     if args.set:
         wu_id, new_status = args.set
@@ -144,6 +151,8 @@ def main(argv: list[str] | None = None) -> int:
             matches[0]["note"] = args.note
     if args.gate:
         gate_id, result = args.gate
+        if result not in GATE_RESULTS:
+            ap.error(f"gate result must be one of {GATE_RESULTS}")
         matches = [g for g in status["gates"] if g["id"] == gate_id]
         if not matches:
             ap.error(f"unknown gate {gate_id}")

@@ -8,10 +8,7 @@ note reports/models/SYNTHETIC_baselines_<cohort>.md headed "SYNTHETIC - PLUMBING
 from __future__ import annotations
 
 import argparse
-import json
-import logging
 import sys
-from pathlib import Path
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # Windows consoles default to cp1252
@@ -72,7 +69,8 @@ def main(argv: list[str] | None = None) -> int:
              f"Run: `{run.run_id}` · config hash `{cfg.hash}` · {len(labels)} subjects, {len(class_names)} classes, "
              f"test {len(spec.test)} subjects, {spec.n_folds} {'stratified' if spec.stratified else 'plain'} folds · "
              f"{real['n_features']} features", "",
-             "| model | CV macro-F1 (mean ± sd) | CV accuracy | CV ECE | held-out test macro-F1 [95 % CI] | test accuracy | shuffled-label CV macro-F1 |",
+             "| model | CV macro-F1 (mean ± sd) | CV accuracy | CV ECE | held-out test macro-F1 [95 % CI] | test accuracy "
+             "| shuffled-label CV macro-F1 |",
              "|---|---|---|---|---|---|---|"]
     for name, e in real["models"].items():
         cv, te, ci = e["cv"], e["test"], e["test_macro_f1_ci"]

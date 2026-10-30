@@ -34,3 +34,16 @@ build/
 dist/
 .coverage
 htmlcov/
+
+# Generated at run time by the UI / run API / agent (never committed)
+reports/agent_logs/
+reports/api/
+reports/n8n/
+data/watched/
+
+# Local developer tooling (desktop-app launch configs, knowledge-graph caches): not part of the product
+graphify-out/
+graphify-code/
+
+# Generated coverage report
+reports/coverage/

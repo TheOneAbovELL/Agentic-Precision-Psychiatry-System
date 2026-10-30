@@ -64,7 +64,8 @@ def compute_nonlinear(epochs_uv: np.ndarray, cfg: NonlinearConfig) -> tuple[np.n
                     n_undefined += 1
                     v = 0.0
                 se[i, j] = v
-        cols.append(se), names.append("sample_entropy")
+        cols.append(se)
+        names.append("sample_entropy")
     if cfg.fractal_dimension:
         if cfg.fractal_dimension.lower() != "higuchi":
             raise ValueError(f"unknown fractal_dimension '{cfg.fractal_dimension}' (implemented: higuchi)")
@@ -80,7 +81,8 @@ def compute_nonlinear(epochs_uv: np.ndarray, cfg: NonlinearConfig) -> tuple[np.n
                     n_undefined += 1
                     v = 1.0
                 fd[i, j] = v
-        cols.append(fd), names.append("higuchi_fd")
+        cols.append(fd)
+        names.append("higuchi_fd")
     feats = np.stack(cols, axis=-1).astype(np.float32) if cols else np.zeros((n_ep, n_ch, 0), np.float32)
     feats = np.nan_to_num(feats)
     elapsed = time.perf_counter() - t0

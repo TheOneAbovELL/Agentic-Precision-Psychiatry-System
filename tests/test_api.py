@@ -1,7 +1,6 @@
 """WU-30: every endpoint and failure case through TestClient, plus a real uvicorn start-up."""
 from __future__ import annotations
 
-import json
 import socket
 import threading
 import time

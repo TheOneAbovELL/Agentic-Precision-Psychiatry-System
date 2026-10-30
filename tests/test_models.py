@@ -5,13 +5,12 @@ from __future__ import annotations
 
 import itertools
 
-import numpy as np
 import pytest
 import torch
 
 from qeeg_pipeline.config import load_config
 from qeeg_pipeline.models.cnn import CNNBranch
-from qeeg_pipeline.models.fusion import BRANCHES, FusionModel, build_model
+from qeeg_pipeline.models.fusion import BRANCHES, build_model
 from qeeg_pipeline.models.gcn import DenseGCNLayer, GCNBranch, normalise_adjacency, pyg_available
 from qeeg_pipeline.models.transformer import TransformerBranch
 from qeeg_pipeline.montage import load_montage
@@ -38,7 +37,7 @@ def overfit(model: torch.nn.Module, call, y: torch.Tensor, steps: int = 150, lr:
         loss = torch.nn.functional.cross_entropy(call(), y)
         loss.backward()
         opt.step()
-    return float(loss)
+    return float(loss.detach())
 
 
 @pytest.mark.parametrize("mname", MONTAGES)
@@ -116,6 +115,40 @@ def test_pyg_parity_with_dense_layer() -> None:
     assert torch.allclose(out_dense, out_pyg, atol=1e-5), float((out_dense - out_pyg).abs().max())
 
 
+@pytest.mark.skipif(not pyg_available(), reason="torch_geometric not installed")
+def test_pyg_switch_through_config_matches_dense() -> None:
+    """model.branches.gcn.implementation=pyg selects the PyG layers through build_model, and with the same
+    weights the whole branch gives the dense branch's output (was an unwired flag before v1)."""
+    from qeeg_pipeline.config.schema import ModelConfig
+    from qeeg_pipeline.models.fusion import build_model
+    from qeeg_pipeline.models.gcn import PyGGCNLayer
+    n_ch = load_montage("test8").n_channels
+    cfgs = {impl: ModelConfig.model_validate({"n_classes": NCLS, "branches": {"gcn": {"implementation": impl, "embedding_dim": 8, "hidden": 8}}})
+            for impl in ("dense", "pyg")}
+    set_seed(0)
+    dense = build_model(cfgs["dense"], n_channels=n_ch, n_times=T, n_node_features=F).eval()
+    pyg = build_model(cfgs["pyg"], n_channels=n_ch, n_times=T, n_node_features=F).eval()
+    gd, gp = dense.branches["gcn"], pyg.branches["gcn"]
+    assert gp.implementation == "pyg" and all(isinstance(layer, PyGGCNLayer) for layer in gp.layers)
+    state = {k: v for k, v in dense.state_dict().items() if ".layers." not in k}
+    pyg.load_state_dict(state, strict=False)
+    for ld, lp in zip(gd.layers, gp.layers):
+        lp.load_from_dense(ld)
+    batch = fake_batch(n_ch, n=3)
+    with torch.no_grad():
+        assert torch.allclose(dense(batch)["logits"], pyg(batch)["logits"], atol=1e-5)
+
+
+def test_pyg_switch_falls_back_to_dense_when_pyg_is_missing(monkeypatch, caplog) -> None:
+    import qeeg_pipeline.models.gcn as gcn_mod
+    monkeypatch.setattr(gcn_mod, "pyg_available", lambda: False)
+    with caplog.at_level("WARNING"):
+        b = gcn_mod.GCNBranch(4, F, implementation="pyg")
+    assert b.implementation == "dense" and "torch_geometric is not importable" in caplog.text
+    with pytest.raises(ValueError, match="unknown GCN implementation"):
+        gcn_mod.GCNBranch(4, F, implementation="sparse")
+
+
 @pytest.mark.parametrize("mname", MONTAGES)
 @pytest.mark.parametrize("token_type", ["patch", "channel"])
 def test_transformer_shapes_attention_overfit(mname: str, token_type: str) -> None:
@@ -164,7 +197,7 @@ def test_every_branch_subset_builds_and_loss_falls() -> None:
             if "transformer" in subset:
                 assert out["transformer_attention"] is not None
             first = float(torch.nn.functional.cross_entropy(out["logits"], y))
-            last = overfit(model, lambda: model(batch)["logits"], y, steps=30)
+            last = overfit(model, lambda model=model: model(batch)["logits"], y, steps=30)
             assert last < first, (subset, first, last)
     with pytest.raises(ValueError, match="no branch enabled"):
         build_model(cfg, n_channels=n_ch, n_times=T, n_node_features=F, branches=[])
