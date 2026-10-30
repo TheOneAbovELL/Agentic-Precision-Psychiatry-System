@@ -2,8 +2,9 @@
 
     python scripts/fit_reference_stats.py --run experiments/experiments-synthetic_std19-... --cohort synthetic_std19
 
-Writes <run>/reference_stats.json (mean/sd/n per knowledge-base biomarker, fitted on the dev split -
-never on the held-out test subjects) and points configs/profiles at it only if you ask (--set-profile).
+Writes <run>/reference_stats.json (mean/sd/n per knowledge-base biomarker, fitted on the dev split - never on the
+held-out test subjects). With a reference group (``agent.reference_group`` or --reference-group, D-020) only the
+development subjects of that class form the reference; the report states the group and its size.
 """
 from __future__ import annotations
 
@@ -27,16 +28,22 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cohort", required=True)
     ap.add_argument("--profile", default="synthetic_dev")
     ap.add_argument("--montage", default=None)
+    ap.add_argument("--reference-group", default=None, help="class id; default agent.reference_group (none = all)")
     args = ap.parse_args(argv)
     setup_logging("INFO")
     cfg = load_config(profile=args.profile)
     montage = load_montage(args.montage or cfg.data.montage)
-    kb = load_knowledge_base(cfg.agent.knowledge_base_path, cfg.agent.knowledge_base_schema, cfg.agent.mode)
+    from qeeg_pipeline.biotypes import load_registry
+    kb = load_knowledge_base(cfg.agent.knowledge_base_path, cfg.agent.knowledge_base_schema
+                             or "knowledge_base/subtype_profiles.schema.json", cfg.agent.mode_literal,
+                             registry=load_registry(cfg.model.class_registry))
     spec = load_splits(Path(args.run) / "splits.json")
     table = pd.read_csv(cfg.resolve(cfg.data.processed_dir) / args.cohort / "features" / "subject_table.csv")
-    stats = ReferenceStats().fit(table, spec.dev, kb, montage)
+    group = args.reference_group or cfg.agent.reference_group
+    labels = table.set_index("subject_id")[cfg.train.label_column].astype(str) if group else None
+    stats = ReferenceStats().fit(table, spec.dev, kb, montage, labels=labels, group=group)
     out = stats.save(Path(args.run) / "reference_stats.json")
-    print(f"wrote {out}: {len(stats.stats)} biomarkers from {len(stats.fitted_on_subjects)} development subjects "
+    print(f"wrote {out}: {len(stats.stats)} biomarkers, reference = {stats.description} "
           f"(test subjects excluded: {len(spec.test)})")
     return 0
 

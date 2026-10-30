@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from qeeg_pipeline.config import load_config
+from qeeg_pipeline.config.schema import NonlinearConfig
 from qeeg_pipeline.features.connectivity import compute_connectivity
 from qeeg_pipeline.features.nonlinear import compute_nonlinear, hjorth
 from qeeg_pipeline.features.registry import REGISTRY, feature_dictionary_markdown
@@ -255,3 +256,25 @@ def test_fft_backend_resolution_guard(fcfg) -> None:
         compute_connectivity(x, FS, m, fcfg.bands_hz, fcfg.connectivity.model_copy(update={"backend": "fft", "segment_s": 0.2}))
     with pytest.raises(ValueError, match="unknown connectivity backend"):
         compute_connectivity(x, FS, m, fcfg.bands_hz, fcfg.connectivity.model_copy(update={"backend": "magic"}))
+
+
+def test_parallel_nonlinear_kernels_are_bit_identical_to_antropy() -> None:
+    """WU-41: the batched numba loop runs antropy's own kernel per series, so values must not change at all."""
+    import antropy as ant
+
+    from qeeg_pipeline.features.nonlinear import compute_nonlinear, higuchi_batch, sample_entropy_batch
+    rng = np.random.default_rng(3)
+    x = rng.normal(size=(6, 4, 400)).cumsum(-1) * 0.1 + rng.normal(size=(6, 4, 400))
+    x[0, 0] = 1.5                                            # constant series: undefined, defaulted and counted
+    series = x.reshape(-1, 400)
+    se, ok = sample_entropy_batch(series, 2)
+    fd, ok_fd = higuchi_batch(series, 10)
+    assert not ok[0] and se[0] == 0.0 and not ok_fd[0] and fd[0] == 1.0
+    for i in range(1, len(series)):
+        assert se[i] == ant.sample_entropy(series[i], order=2)
+        assert fd[i] == ant.higuchi_fd(series[i], kmax=10)
+    cfg = NonlinearConfig()
+    par, names, info = compute_nonlinear(x, cfg)
+    seq, _, _ = compute_nonlinear(x, cfg, parallel=False)
+    assert np.array_equal(par, seq) and names[-2:] == ["sample_entropy", "higuchi_fd"]
+    assert info["n_undefined_set_to_default"] == 2

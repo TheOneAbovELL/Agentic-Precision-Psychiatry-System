@@ -1,0 +1,30 @@
+GATE J - v1 Stage 2: the six Tozzi 2024 biotypes - 2026-10-31 - PASS
+
+Delivered:
+  - knowledge_base/biotypes.yaml (D-018): the ONLY list of class ids - dc_sc_ac_plus (169 in source), ac_minus
+    (161), nsa_pa_plus (154), ca_plus (258), ntcc_ca_minus (15), no_dysfunction (DXSXAXNXPXCX, 44); each with
+    circuits, task-free / task-evoked definition and resting-EEG recoverability. model.yaml, the generator, the
+    knowledge base and the agent are checked against it (consistency_problems)
+  - synthetic generator: one archetype per biotype from the circuits (effect jitter, baseline coupling,
+    channel_band_gain), subjects_per_class; cohorts rebuilt: synthetic_protocol32 (48 subjects, 32 ch, 100 s,
+    48/48 preprocessed in 582 s) and synthetic_std19_small (24 subjects, 19 ch, robustness)
+  - label provenance in every checkpoint and report (TrainConfig.label_provenance, require_label_provenance);
+    protocol clustering provider HierarchicalClusterLabels (1 - r, Ward) with elbow / silhouette / MVN-null /
+    split-half evaluation (tests/test_clustering.py); small-class policy refuse | drop | merge (D-024)
+  - knowledge base v1.1 DRAFT (D-019): only statements traceable to Tozzi 2024 with page numbers (I-CARE P=0.037
+    and P=0.002, venlafaxine P=0.034); the source has no TMS data and the TMS field says so; every unsupported
+    biomarker is basis "assumption"; watermark "DRAFT KNOWLEDGE BASE - NOT CLINICALLY VERIFIED"
+  - safety: treatment-word validator extended with drug names and therapy names (a real gap: "venlafaxine" in an
+    LLM rationale was not rejected before); tests added
+  - agent evidence against a named reference group (D-020); bug fixed: reference statistics counted a biomarker
+    shared by two records twice (regression test); report shows biotype label, recoverability, the
+    task-dependence note (id="task-dependent"), basis column, evidence table, run id
+
+Tests: full suite as in gate I (same run). New/rewritten: test_biotype_registry (4), test_agent (19),
+  test_synthetic (16), test_labels_splits (small-class policy), test_clustering (4).
+Quick smoke bundle on the new cohort (plumbing check, SYNTHETIC):
+  experiments/bundle-synthetic_protocol32-quick-20261030-221055-bfaed3 - fusion held-out macro-F1 0.778
+  [0.47, 0.83] on 12 subjects (chance 0.167); label-shuffle logreg 0.082 +- 0.077 (2 seeds) -> no leakage sign.
+
+Honesty notes: three of the six biotypes are defined by task-evoked circuits; resting EEG cannot recover them
+directly and the report says so. Synthetic separability reflects the generator's assumptions only.

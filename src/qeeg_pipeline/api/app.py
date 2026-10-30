@@ -26,7 +26,7 @@ from qeeg_pipeline import __version__
 from qeeg_pipeline.config.schema import ProjectConfig
 from qeeg_pipeline.data.loader import LoadError, load_recording, validate_recording
 from qeeg_pipeline.features.assembly import FeatureArtifactError, extract_subject_features, save_subject_features
-from qeeg_pipeline.inference import InferenceError, PredictionResult, predict_subject
+from qeeg_pipeline.inference import InferenceError, PredictionResult, RunCancelled, predict_subject
 from qeeg_pipeline.montage import Montage
 from qeeg_pipeline.paths import REPO_ROOT
 from qeeg_pipeline.preprocessing.base import PreprocessingError
@@ -154,18 +154,36 @@ class HealthResponse(BaseModel):
 class ServiceState:
     def __init__(self, cfg: ProjectConfig, montage: Montage, checkpoint_path: str | Path | None,
                  reference_stats_path: str | Path | None, kb: KnowledgeBase | None = None) -> None:
+        from qeeg_pipeline.biotypes import load_registry
         self.cfg, self.montage = cfg, montage
         self.checkpoint = Path(checkpoint_path) if checkpoint_path else None
+        self.registry = load_registry(cfg.model.class_registry)
         self.kb = kb or load_knowledge_base(cfg.agent.knowledge_base_path, cfg.agent.knowledge_base_schema or
-                                            "knowledge_base/subtype_profiles.schema.json", cfg.agent.mode_literal)
+                                            "knowledge_base/subtype_profiles.schema.json", cfg.agent.mode_literal,
+                                            registry=self.registry)
         self.stats = ReferenceStats.load(reference_stats_path) if reference_stats_path else None
         self.work_dir = cfg.resolve(cfg.api.work_dir)
         self.reports_dir = cfg.resolve(cfg.api.reports_dir) / "api"
-        self.agent = RecommendationAgent(cfg.agent, self.kb, montage, self.stats or ReferenceStats(montage=montage.name))
+        self.agent = RecommendationAgent(cfg.agent, self.kb, montage, self.stats or ReferenceStats(montage=montage.name),
+                                         registry=self.registry)
         self.checkpoint_meta: dict[str, Any] | None = None
+        self.checkpoint_sha256: str | None = None
         if self.checkpoint and self.checkpoint.exists():   # load once at start-up so /health reports a real verification
+            import hashlib
+
             from qeeg_pipeline.training.trainer import load_checkpoint
             _, self.checkpoint_meta, _ = load_checkpoint(self.checkpoint, cfg, montage)
+            self.checkpoint_sha256 = hashlib.sha256(self.checkpoint.read_bytes()).hexdigest()
+        # provenance written into every run record (the UI's audit trail)
+        self.provenance = {
+            "checkpoint": self.checkpoint.name if self.checkpoint else None, "checkpoint_sha256": self.checkpoint_sha256,
+            "config_hash": cfg.hash, "preprocess_hash": cfg.preprocess_hash_for(montage),
+            "features_hash": cfg.features_hash_for(montage), "montage": montage.name,
+            "channel_hash": montage.channel_hash, "montage_signal_hash": montage.signal_hash,
+            "knowledge_base_status": self.kb.status, "knowledge_base_hash": self.kb.content_hash,
+            "knowledge_base_schema": self.kb.schema_version, "mode": self.kb.mode,
+            "label_provenance": (self.checkpoint_meta or {}).get("label_provenance"),
+            "reference": self.stats.description if self.stats else "no reference statistics"}
 
     def resolve_input(self, path: str) -> Path:
         """Only files inside the allowed roots (or the work dir) may be read by path."""
@@ -284,13 +302,15 @@ def create_app(cfg: ProjectConfig, montage: Montage, *, checkpoint_path: str | P
                                 n_node_features=int(sf.node.shape[-1]), n_flat=int(sf.flat.shape[-1]), bands=sf.band_names,
                                 connectivity_measure=sf.connectivity_measure, feature_set_version=sf.feature_set_version)
 
-    def _predict(req: PathRequest) -> PredictionResult:
+    def _predict(req: PathRequest, progress: Any = None, work: Path | None = None) -> PredictionResult:
         if not state.checkpoint:
             raise HTTPException(503, "no checkpoint configured (api.checkpoint_path)")
         p = state.resolve_input(req.path)
         try:
-            return predict_subject(p, cfg, montage, state.checkpoint, work_dir=state.work_dir / "predict",
-                                   subject_id=req.subject_id, synthetic=req.synthetic)
+            return predict_subject(p, cfg, montage, state.checkpoint, work_dir=work or state.work_dir / "predict",
+                                   subject_id=req.subject_id, synthetic=req.synthetic, progress=progress)
+        except RunCancelled:
+            raise
         except Exception as exc:  # noqa: BLE001
             raise _errors(exc) from exc
 
@@ -305,6 +325,7 @@ def create_app(cfg: ProjectConfig, montage: Montage, *, checkpoint_path: str | P
                              supporting_features=pred.get("subject_features", {}), qc_summary=pred.get("qc", {}),
                              montage=pred.get("montage", montage.name), synthetic=bool(pred.get("synthetic", False)),
                              provenance={"checkpoint_id": pred.get("checkpoint_id"),
+                                         "label_source": pred.get("checkpoint_meta", {}).get("label_provenance"),
                                          **{k: pred.get("checkpoint_meta", {}).get(k) for k in
                                             ("config_hash", "feature_set_version", "preprocess_config_hash")}})
             return state.agent.recommend(inp)
@@ -334,7 +355,7 @@ def create_app(cfg: ProjectConfig, montage: Montage, *, checkpoint_path: str | P
         if rec.safety_disclaimer != cfg.agent.disclaimer:
             raise HTTPException(409, "recommendation disclaimer differs from the server's")
 
-    def _report(pred: dict[str, Any], rec: Recommendation, name: str | None) -> ReportResponse:
+    def _report(pred: dict[str, Any], rec: Recommendation, name: str | None, run_id: str | None = None) -> ReportResponse:
         _check_recommendation_against_server(rec)
         synthetic = bool(pred.get("synthetic", True)) or rec.synthetic      # either flag marks it synthetic
         try:
@@ -342,7 +363,8 @@ def create_app(cfg: ProjectConfig, montage: Montage, *, checkpoint_path: str | P
             html = render_report(rec, qc=pred.get("qc"), band_rel=pred.get("band_power_by_region"), conn_matrix=conn,
                                  channels=pred.get("channels"), conn_label=pred.get("connectivity_label", "connectivity"),
                                  montage_name=pred.get("montage", montage.name), data_source_real=not synthetic,
-                                 kb_verified=not state.kb.watermark)
+                                 kb_verified=not state.kb.watermark, kb_watermark=state.kb.watermark_text,
+                                 run_id=run_id)
             safe = safe_name(name or rec.subject_id, "output_name")
             out = write_report(html, state.reports_dir / f"{safe}_report.html")
         except Exception as exc:  # noqa: BLE001

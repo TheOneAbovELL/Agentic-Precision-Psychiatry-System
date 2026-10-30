@@ -16,7 +16,7 @@ from qeeg_pipeline.recommendation.agent import AgentInput, RecommendationAgent
 from qeeg_pipeline.recommendation.biomarkers import ReferenceStats
 from qeeg_pipeline.recommendation.report import ReportError, check_report, render_report, write_report
 
-KB = "knowledge_base/subtype_profiles.placeholder.json"
+KB = "knowledge_base/subtype_profiles.json"
 SCHEMA = "knowledge_base/subtype_profiles.schema.json"
 
 
@@ -45,7 +45,7 @@ def test_predict_subject_twice_identical_and_report_renders(trained, tmp_path: P
     html = render_report(rec, qc=a.qc, band_rel=a.band_power_by_region, conn_matrix=np.array(a.connectivity_mean),
                          channels=a.channels, conn_label=a.connectivity_label, montage_name=m.name, data_source_real=False)
     out = write_report(html, tmp_path / "report.html")
-    assert Path(out["html"]).exists() and "SYNTHETIC DATA" in html and "PLACEHOLDER KNOWLEDGE BASE" in html
+    assert Path(out["html"]).exists() and "SYNTHETIC DATA" in html and "DRAFT KNOWLEDGE BASE" in html
     assert 'id="watermark"' in html and "not clinical certainty" in html and "data:image/png;base64," in html
 
 

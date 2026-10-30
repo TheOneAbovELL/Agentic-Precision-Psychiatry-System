@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,14 @@ logger = logging.getLogger(__name__)
 
 class InferenceError(RuntimeError):
     pass
+
+
+class RunCancelled(RuntimeError):
+    """Raised by a progress callback to stop a run between stages (the UI's Cancel button, D-027)."""
+
+
+ProgressFn = Callable[[str], None]
+STAGES = ("load_model", "preprocess", "features", "model")   # reported to the progress callback in this order
 
 
 @dataclass
@@ -76,9 +85,15 @@ def _subject_band_power(sf, montage: Montage) -> dict[str, dict[str, float]]:
 
 def predict_subject(path: str | Path, cfg: ProjectConfig, montage: Montage, checkpoint_path: str | Path, *,
                     work_dir: str | Path | None = None, subject_id: str | None = None,
-                    synthetic: bool | None = None) -> PredictionResult:
+                    synthetic: bool | None = None, progress: ProgressFn | None = None) -> PredictionResult:
+    """``progress(stage)`` is called before each stage in ``STAGES``; it may raise ``RunCancelled``."""
+    def step(name: str) -> None:
+        if progress is not None:
+            progress(name)
+
     t0 = time.perf_counter()
     timing: dict[str, float] = {}
+    step("load_model")
     ckpt = Path(checkpoint_path)
     if not ckpt.exists():
         raise InferenceError(f"checkpoint not found: {ckpt}")
@@ -89,6 +104,7 @@ def predict_subject(path: str | Path, cfg: ProjectConfig, montage: Montage, chec
     class_names = list(meta["class_names"])
     timing["load_checkpoint"] = round(time.perf_counter() - t0, 3)
 
+    step("preprocess")
     t1 = time.perf_counter()
     work = Path(work_dir) if work_dir else cfg.resolve(cfg.api.work_dir) / "infer" / uuid.uuid4().hex[:8]
     # synthetic: an explicit flag wins; otherwise the preprocessing step reads the generator's header mark
@@ -104,6 +120,7 @@ def predict_subject(path: str | Path, cfg: ProjectConfig, montage: Montage, chec
                        qc.subject_id, montage.name)
     timing["preprocess"] = round(time.perf_counter() - t1, 3)
 
+    step("features")
     t2 = time.perf_counter()
     try:
         if qc.output_path is None:
@@ -114,12 +131,17 @@ def predict_subject(path: str | Path, cfg: ProjectConfig, montage: Montage, chec
         raise InferenceError(str(exc)) from exc
     if sf.node_names != list(meta["node_names"]):
         raise InferenceError("node feature names differ from the checkpoint's (feature config mismatch)")
+    if list(sf.graph_node_names) != list(meta.get("graph_node_names") or montage.channels):
+        raise InferenceError(f"graph nodes ({sf.node_definition}) differ from the checkpoint's "
+                             f"({meta.get('node_definition', 'electrode')}): features config mismatch")
     timing["features"] = round(time.perf_counter() - t2, 3)
 
+    step("model")
     t3 = time.perf_counter()
     std = Standardiser.from_dict(meta["standardiser"])
     from qeeg_pipeline.training.data import SubjectArrays
-    arrays = SubjectArrays(sf.subject_id, sf.load_epochs(), sf.node, sf.adjacency, sf)
+    assert sf.graph_node is not None and sf.graph_adjacency is not None
+    arrays = SubjectArrays(sf.subject_id, sf.load_epochs(), sf.graph_node, sf.graph_adjacency, sf)
     ep, nd = std.transform(arrays)
     batch = {"epochs": torch.from_numpy(ep), "node": torch.from_numpy(nd), "adj": torch.from_numpy(arrays.adj.astype(np.float32))}
     model.eval()
@@ -147,7 +169,8 @@ def predict_subject(path: str | Path, cfg: ProjectConfig, montage: Montage, chec
         qc={k2: v for k2, v in qc.to_dict().items() if k2 not in ("steps", "ica_decisions", "psd_before", "psd_after")},
         synthetic=bool(sf.synthetic), checkpoint_id=ckpt.stem, checkpoint_meta={k2: meta[k2] for k2 in (
             "montage_name", "channel_hash", "config_hash", "feature_set_version", "preprocess_config_hash",
-            "features_config_hash", "branches", "seed", "synthetic") if k2 in meta},
+            "features_config_hash", "branches", "seed", "synthetic", "label_source", "label_provenance",
+            "node_definition") if k2 in meta},
         timing_s=timing, temperature=temperature)
     logger.info("%s -> %s (model confidence %.2f over %d epochs) in %.1f s", result.subject_id, result.predicted_subtype,
                 result.model_confidence, result.n_epochs, timing["total"])

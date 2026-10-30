@@ -75,7 +75,7 @@ def ui_guard() -> int:
 
 
 def js_test() -> int:
-    tests = sorted((ROOT / "src" / "qeeg_pipeline" / "api" / "static").rglob("*.test.mjs"))
+    tests = sorted((ROOT / "tests" / "js").glob("*.test.mjs"))
     if not tests:
         print("js-test: no JS unit tests")
         return 0

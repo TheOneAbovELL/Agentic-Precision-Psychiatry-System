@@ -38,7 +38,7 @@ from qeeg_pipeline.preprocessing.pipeline import load_processed
 
 logger = logging.getLogger(__name__)
 
-FEATURE_FILE_VERSION = 2   # v2: conn stored as float16, adjacency rebuilt on load
+FEATURE_FILE_VERSION = 3   # v2: conn stored as float16, adjacency rebuilt on load; v3: graph node definition (D-022)
 
 
 class FeatureArtifactError(RuntimeError):
@@ -71,6 +71,10 @@ class SubjectFeatures:
     flat_names: list[str]
     families: list[str]
     info: dict[str, Any] = field(default_factory=dict)
+    node_definition: str = "electrode"    # graph nodes: electrode | region (D-022)
+    graph_node_names: list[str] = field(default_factory=list)
+    graph_node: np.ndarray | None = None          # (epochs, G, F): the GCN's node features (G = channels or regions)
+    graph_adjacency: np.ndarray | None = None     # (epochs, bands, G, G), sparsified
 
     @property
     def n_epochs(self) -> int:
@@ -105,6 +109,59 @@ def build_adjacency(conn: np.ndarray, cfg: GraphConfig) -> np.ndarray:
     idx = np.arange(n)
     adj[..., idx, idx] = 1.0 if cfg.self_loops else 0.0
     return adj
+
+
+def _aggregate(node: np.ndarray, conn: np.ndarray, members: list[list[int]]) -> tuple[np.ndarray, np.ndarray]:
+    g_node = np.stack([node[:, idx].mean(axis=1) for idx in members], axis=1).astype(np.float32)
+    g_conn = np.zeros(conn.shape[:2] + (len(members), len(members)), np.float32)
+    for i, a in enumerate(members):
+        for j, b in enumerate(members):
+            if i != j:
+                g_conn[:, :, i, j] = conn[:, :, a][:, :, :, b].mean(axis=(-1, -2))
+    return g_node, g_conn
+
+
+def region_members(montage: Montage) -> dict[str, list[int]]:
+    """Region -> electrode indices, for the regions that have at least one channel in this montage."""
+    out = {}
+    for region, chans in montage.regions.items():
+        idx = [montage.index(c) for c in chans if c in montage.channels]
+        if idx:
+            out[region] = idx
+    return out
+
+
+def region_graph(node: np.ndarray, conn: np.ndarray, montage: Montage) -> tuple[list[str], np.ndarray, np.ndarray]:
+    """Electrode graph -> montage-region graph (D-022, a sensor-level proxy for cortical nodes).
+
+    ``node`` (epochs, channels, F) -> (epochs, regions, F): mean over the region's electrodes.
+    ``conn`` (epochs, bands, channels, channels) -> (epochs, bands, regions, regions): mean connectivity between the
+    electrodes of two regions; the diagonal is 0 (the GCN layer adds its own self-loops). Channels in no region are
+    ignored (logged); regions with no channel in this montage are skipped.
+    """
+    members = region_members(montage)
+    if not members:
+        raise FeatureArtifactError(f"montage '{montage.name}' defines no regions; node_definition=region is impossible")
+    covered = {i for m in members.values() for i in m}
+    if len(covered) < montage.n_channels:
+        logger.warning("region graph: channels %s are in no region of montage '%s' and are ignored",
+                       [c for i, c in enumerate(montage.channels) if i not in covered], montage.name)
+    g_node, g_conn = _aggregate(node, conn, list(members.values()))
+    return list(members), g_node, g_conn
+
+
+def graph_inputs(node: np.ndarray, conn: np.ndarray, graph: GraphConfig, definition: str, channels: list[str],
+                 members: dict[str, list[int]] | None) -> tuple[list[str], np.ndarray, np.ndarray]:
+    """Graph node names, node features and sparsified adjacency for the configured node definition."""
+    if definition == "electrode":
+        names, g_node, g_conn = list(channels), node, conn
+    else:
+        if not members:
+            raise FeatureArtifactError("node_definition=region needs the region membership")
+        names = list(members)
+        g_node, g_conn = _aggregate(node, conn, list(members.values()))
+    adj = build_adjacency(g_conn, graph) if g_conn.shape[1] else g_conn.copy()
+    return names, np.asarray(g_node, np.float32), adj
 
 
 # ---- extraction --------------------------------------------------------------------------------------
@@ -172,15 +229,22 @@ def extract_subject_features(processed_path: str | Path, cfg: ProjectConfig, mon
     flat_names = [f"{ch}__{f}" for ch in montage.channels for f in node_names] + pair_names + regional_names + flat_names
     if not np.isfinite(flat).all() or not np.isfinite(adjacency).all():
         raise FeatureArtifactError(f"{Path(processed_path).name}: non-finite feature values")
+    node = node.astype(np.float32)
+    members = region_members(montage) if fcfg.node_definition == "region" else None
+    if fcfg.node_definition == "region" and not members:
+        raise FeatureArtifactError(f"montage '{montage.name}' defines no regions; node_definition=region is impossible")
+    g_names, g_node, g_adj = graph_inputs(node, conn, fcfg.graph, fcfg.node_definition, list(montage.channels), members)
+    info["graph_nodes"] = {"definition": fcfg.node_definition, "members": members}
 
     return SubjectFeatures(
         subject_id=meta["subject_id"], montage=montage.name, channel_hash=montage.channel_hash,
         preprocess_config_hash=meta["preprocess_config_hash"], features_config_hash=cfg.features_hash_for(montage),
         feature_set_version=FEATURE_SET_VERSION, synthetic=bool(meta["synthetic"]), sfreq=sfreq,
         epoch_length_s=meta["epoch_length_s"], processed_path=str(processed_path),
-        node=node.astype(np.float32), node_names=node_names, pairs=pairs, pair_names=pair_names,
+        node=node, node_names=node_names, pairs=pairs, pair_names=pair_names,
         regional=regional, regional_names=regional_names, conn=conn, band_names=band_names,
-        connectivity_measure=measure, adjacency=adjacency, flat=flat, flat_names=flat_names, families=fams, info=info)
+        connectivity_measure=measure, adjacency=adjacency, flat=flat, flat_names=flat_names, families=fams, info=info,
+        node_definition=fcfg.node_definition, graph_node_names=g_names, graph_node=g_node, graph_adjacency=g_adj)
 
 
 # ---- persistence -------------------------------------------------------------------------------------
@@ -191,7 +255,7 @@ def save_subject_features(sf: SubjectFeatures, path: str | Path) -> Path:
                                            "features_config_hash", "feature_set_version", "synthetic", "sfreq",
                                            "epoch_length_s", "processed_path", "node_names", "pair_names",
                                            "regional_names", "band_names", "connectivity_measure", "flat_names",
-                                           "families", "info")}
+                                           "families", "info", "node_definition", "graph_node_names")}
     header["file_version"] = FEATURE_FILE_VERSION
     # connectivity is in [0, 1]: float16 (precision ~1e-3) halves the file; adjacency is rebuilt on load
     # from the stored graph config, so it is not written at all.
@@ -210,7 +274,11 @@ def load_subject_features(path: str | Path) -> SubjectFeatures:
     h.pop("file_version", None)
     graph = GraphConfig.model_validate(h["info"]["graph"])
     adjacency = build_adjacency(conn, graph) if conn.shape[1] else conn.copy()
-    return SubjectFeatures(**h, **arrays, conn=conn, adjacency=adjacency)
+    if h["node_definition"] == "electrode":
+        g_node, g_adj = arrays["node"], adjacency
+    else:
+        _, g_node, g_adj = graph_inputs(arrays["node"], conn, graph, "region", [], h["info"]["graph_nodes"]["members"])
+    return SubjectFeatures(**h, **arrays, conn=conn, adjacency=adjacency, graph_node=g_node, graph_adjacency=g_adj)
 
 
 def check_compatible(sf: SubjectFeatures, montage: Montage, preprocess_config_hash: str | None = None,

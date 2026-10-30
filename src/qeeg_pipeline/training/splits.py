@@ -70,6 +70,47 @@ def _balance(ids: Iterable[str], labels: pd.Series, class_names: list[str]) -> d
     return {c: int((sub == c).sum()) for c in class_names}
 
 
+@dataclass
+class ClassPolicyResult:
+    labels: pd.Series
+    class_names: list[str]
+    actions: list[dict[str, Any]]
+
+
+def apply_small_class_policy(labels: pd.Series, class_names: list[str], *, min_subjects: int, policy: str
+                             ) -> ClassPolicyResult:
+    """D-024: what happens to a class with fewer than ``min_subjects`` subjects (e.g. NTCC-CA-, n = 15 of 801 in
+    the source study). ``refuse`` raises; ``drop`` removes the class and its subjects; ``merge:<id>`` relabels its
+    subjects as ``<id>``. Every action is returned so the run bundle and the report can state it."""
+    labels = labels.astype(str)
+    counts = labels.value_counts()
+    small = [c for c in class_names if counts.get(c, 0) < min_subjects]
+    actions: list[dict[str, Any]] = []
+    if not small:
+        return ClassPolicyResult(labels, list(class_names), actions)
+    if policy == "refuse":
+        raise SplitError(f"classes {small} have fewer than {min_subjects} subjects; cannot split "
+                         f"(counts: {counts.to_dict()}); set train.split.small_class_policy to drop or merge:<class>")
+    if policy == "drop":
+        keep = [c for c in class_names if c not in small]
+        for c in small:
+            actions.append({"action": "dropped", "class": c, "n_subjects": int(counts.get(c, 0)),
+                            "reason": f"fewer than {min_subjects} subjects"})
+        out = labels[labels.isin(keep)]
+        logger.warning("small-class policy: dropped %s", [(a["class"], a["n_subjects"]) for a in actions])
+        return ClassPolicyResult(out, keep, actions)
+    target = policy.split(":", 1)[1]
+    if target not in class_names or target in small:
+        raise SplitError(f"merge target '{target}' must be a class with at least {min_subjects} subjects")
+    out = labels.copy()
+    for c in small:
+        actions.append({"action": "merged", "class": c, "into": target, "n_subjects": int(counts.get(c, 0)),
+                        "reason": f"fewer than {min_subjects} subjects"})
+        out[out == c] = target
+    logger.warning("small-class policy: merged %s into %s", [a["class"] for a in actions], target)
+    return ClassPolicyResult(out, [c for c in class_names if c not in small], actions)
+
+
 def make_splits(labels: pd.Series, class_names: list[str], *, test_fraction: float, n_folds: int, seed: int,
                 min_subjects_per_class: int = 2) -> SplitSpec:
     """``labels``: subject_id-indexed class names. Returns a stratified held-out test set and K folds."""

@@ -25,8 +25,8 @@ DASHBOARD_MD = PROGRESS_DIR / "STATUS_DASHBOARD.md"
 
 # Folders that count toward the 200 MB session data budget.
 DATA_DIRS = ["data", "experiments", "models/checkpoints", "reports", "tests/fixtures"]
-DISK_WARN_MB = 150.0
-DISK_FAIL_MB = 200.0
+DISK_WARN_MB = 300.0   # D-031 (was 150/200 for the 19-channel sprint cohort)
+DISK_FAIL_MB = 400.0
 
 STATUS_ICON = {
     "not_started": "⬜",
@@ -174,7 +174,7 @@ def main(argv: list[str] | None = None) -> int:
     DASHBOARD_MD.write_text(render(status), encoding="utf-8")
     print(f"dashboard written to {DASHBOARD_MD.relative_to(ROOT)}")
     if status.get("disk_mb", {}).get("total", 0) >= DISK_FAIL_MB:
-        print("ERROR: data on disk exceeds the 200 MB session budget", file=sys.stderr)
+        print(f"ERROR: data on disk exceeds the {DISK_FAIL_MB:.0f} MB budget", file=sys.stderr)
         return 2
     return 0
 

@@ -1,21 +1,39 @@
 """Web UI + run-oriented API (``/``, ``/api/*``) layered on the stage endpoints.
 
-Kept free of torch/MNE imports: ``register_ui`` receives the pipeline callables from ``create_app`` so it
-can be tested with stubs as well as with the real app. Optional shared-secret auth: set ``QEEG_API_KEY``
-and send ``X-API-Key`` (the UI asks for it; ``/``, ``/health`` and ``/static/*`` stay public).
-Run records live in ``<work_dir>/runs/<run_id>.json`` (bounded by ``api.max_runs``); reports are served
-only from ``state.reports_dir``. The watermark, synthetic flag and treatment text in a run come from the
-server's own prediction/recommendation/report calls - never from the client.
+Kept free of torch/MNE imports: ``register_ui`` receives the pipeline callables from ``create_app`` so it can be
+tested with stubs as well as with the real app.
+
+Runs (D-027): ``POST /api/analyze`` (multipart upload) and ``POST /api/analyze_path`` (server path) run the chain
+predict -> recommend -> report. ``mode=async`` (upload form field) or ``?wait=false`` returns 202 at once and the
+run executes in a bounded worker pool (``api.max_concurrent_runs``); the record shows the real stage
+(``load_model``, ``preprocess``, ``features``, ``model``, ``recommendation``, ``report``) with timings, and
+``POST /api/runs/{id}/cancel`` stops it at the next stage boundary. The synchronous form stays for n8n, the
+watch-folder runner and scripts.
+
+Privacy (D-028): an upload is stored under a random name (the original file name is never stored or logged), its
+SHA-256 and size are recorded, a pseudonymous subject id (``subj-<hash>``) is used when none is given, and the
+upload and the run's working files are deleted after the run unless ``api.keep_uploads``. Run records live in
+``<work_dir>/runs/<run_id>.json`` (bounded by ``api.max_runs``) and carry the provenance the audit view shows:
+operator (``X-Operator`` header or form field, pseudonymous), checkpoint and its SHA-256, config / preprocessing /
+feature / montage hashes, knowledge-base status and hash.
+
+Optional shared-secret auth: set ``QEEG_API_KEY`` and send ``X-API-Key`` (the UI asks for it; ``/``, ``/health``
+and ``/static/*`` stay public). The watermark, synthetic flag and treatment text always come from the server.
 """
 from __future__ import annotations
 
+import hashlib
 import hmac
 import json
 import logging
 import os
+import re
+import shutil
+import threading
 import time
 import uuid
 from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -28,12 +46,28 @@ logger = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "static"
 _PUBLIC = ("/", "/health", "/static/", "/favicon.ico")
 _HEADERS = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
-            "Cache-Control": "no-store"}
-_CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; "
-        "frame-ancestors 'none'")
+            "Cache-Control": "no-store", "Cross-Origin-Opener-Policy": "same-origin",
+            "Permissions-Policy": "camera=(), microphone=(), geolocation=()"}
+_CSP = ("default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self'; "
+        "frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+_STATIC_NAME = re.compile(r"^[a-z0-9_-]+\.(js|mjs|css|svg)$")
+_FIGURE_NAME = re.compile(r"^fig_[a-z0-9_]+\.png$")
 _ID_OK = set("0123456789abcdef")
 RUN_ID_HEX_CHARS = 12          # uuid4 prefix; 48 bits - collisions are negligible for a run log  # not-a-channel-count
 _RUN_ID_MAX_LEN = 2 * RUN_ID_HEX_CHARS
+STAGES = ["load_model", "preprocess", "features", "model", "recommendation", "report"]
+CONFIDENCE_NOTE = "Model confidence is the classifier's probability for the predicted subtype. It is not clinical certainty."
+_SAFE = re.compile(r"[^A-Za-z0-9_.-]+")
+
+
+def _now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def _pseudonym(value: str | None, fallback: str) -> str:
+    """Operator / subject pseudonym in the API's safe-name form; ``fallback`` if empty."""
+    s = _SAFE.sub("_", value or "").strip("._-")[:64]
+    return s if s and s[0].isalnum() and ".." not in s else fallback
 
 
 def _runs_dir(state: Any) -> Path:
@@ -52,7 +86,7 @@ def _save_run(state: Any, rec: dict[str, Any], max_runs: int | None = None) -> N
 
 
 def prune_runs(d: Path, max_runs: int) -> int:
-    """Keep the newest ``max_runs`` records (by creation time stored in the file name order = mtime)."""
+    """Keep the newest ``max_runs`` records (by modification time)."""
     files = sorted(d.glob("*.json"), key=lambda q: q.stat().st_mtime)
     excess = files[: max(0, len(files) - max_runs)]
     for p in excess:
@@ -74,19 +108,54 @@ def _load_run(state: Any, run_id: str) -> dict[str, Any]:
 
 def _summary(r: dict[str, Any]) -> dict[str, Any]:
     pred, rec = r.get("prediction") or {}, r.get("recommendation") or {}
-    return {"run_id": r["run_id"], "created_at": r["created_at"], "status": r["status"], "source": r.get("source"),
-            "filename": r.get("filename"), "subject_id": pred.get("subject_id"),
-            "predicted_subtype": pred.get("predicted_subtype"), "model_confidence": pred.get("model_confidence"),
-            "synthetic": pred.get("synthetic"), "watermarked": (r.get("report") or {}).get("watermarked"),
-            "watermark": rec.get("watermark"), "low_confidence_flag": rec.get("low_confidence_flag"),
-            "total_s": (r.get("timing_s") or {}).get("total"), "error": r.get("error"),
-            "mode": rec.get("mode")}
+    return {"run_id": r["run_id"], "created_at": r["created_at"], "finished_at": r.get("finished_at"), "status": r["status"],
+            "stage": r.get("stage"), "source": r.get("source"), "operator": r.get("operator"),
+            "subject_id": pred.get("subject_id") or r.get("subject_id"),
+            "predicted_subtype": pred.get("predicted_subtype"), "biotype_label": rec.get("biotype_label"),
+            "model_confidence": pred.get("model_confidence"), "synthetic": pred.get("synthetic"),
+            "watermarked": (r.get("report") or {}).get("watermarked"), "watermark": rec.get("watermark"),
+            "low_confidence_flag": rec.get("low_confidence_flag"), "task_dependent": rec.get("task_dependent"),
+            "qc_status": (pred.get("qc") or {}).get("status"),
+            "total_s": (r.get("timing_s") or {}).get("total"), "error": r.get("error"), "mode": rec.get("mode")}
+
+
+def _audit_row(r: dict[str, Any]) -> dict[str, Any]:
+    prov = r.get("provenance") or {}
+    return {"run_id": r["run_id"], "created_at": r["created_at"], "finished_at": r.get("finished_at"), "status": r["status"],
+            "operator": r.get("operator"), "source": r.get("source"), "subject_id": (r.get("prediction") or {}).get("subject_id")
+            or r.get("subject_id"), "input_sha256": (r.get("input") or {}).get("sha256"),
+            "predicted_subtype": (r.get("prediction") or {}).get("predicted_subtype"), **prov}
+
+
+def _sha256_file(p: Path) -> str:
+    h = hashlib.sha256()
+    with p.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _bundle_dir(state: Any, cfg: Any) -> Path | None:
+    """The experiment bundle to show: api.results_dir, else the run folder of the served checkpoint."""
+    cand = []
+    if getattr(cfg.api, "results_dir", None):
+        cand.append(Path(cfg.resolve(cfg.api.results_dir)))
+    if getattr(state, "checkpoint", None):
+        cand.append(Path(state.checkpoint).parent)
+    for c in cand:
+        if (c / "bundle.json").is_file():
+            return c
+    return None
 
 
 def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_model: type,
                 predict: Callable, recommend: Callable, report: Callable, errors: Callable) -> None:
     api_key = os.environ.get("QEEG_API_KEY") or None
     max_runs = int(getattr(cfg.api, "max_runs", 0) or 0) or None
+    keep_uploads = bool(getattr(cfg.api, "keep_uploads", False))
+    pool = ThreadPoolExecutor(max_workers=int(getattr(cfg.api, "max_concurrent_runs", 1) or 1), thread_name_prefix="qeeg-run")
+    active: dict[str, dict[str, Any]] = {}          # run_id -> {"cancel": Event, "future": Future}
+    lock = threading.Lock()
 
     @app.middleware("http")
     async def _security(request: Request, call_next):  # noqa: ANN001
@@ -101,33 +170,85 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
             resp.headers.setdefault("Content-Security-Policy", _CSP)
         return resp
 
-    def _fail(rec: dict[str, Any], status_code: int, detail: str) -> None:
-        rec.update(status="failed", error={"status_code": status_code, "detail": detail},
-                   finished_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+    def _stage(rec: dict[str, Any], name: str) -> None:
+        """Close the current stage and open ``name``; persist so the UI can poll it."""
+        now = time.perf_counter()
+        for st in rec["stages"]:
+            if st["status"] == "running":
+                st.update(status="done", seconds=round(now - st.pop("_t0"), 3))
+        nxt = next((st for st in rec["stages"] if st["name"] == name), None)
+        if nxt is not None:
+            nxt.update(status="running", _t0=now)
+        rec.update(status="running", stage=name)
+        _save_run(state, {**rec, "stages": [{k: v for k, v in st.items() if k != "_t0"} for st in rec["stages"]]}, None)
+
+    def _finish(rec: dict[str, Any], status: str, error: dict[str, Any] | None = None) -> None:
+        now = time.perf_counter()
+        for st in rec["stages"]:
+            if st["status"] == "running":
+                st.update(status="done" if status == "completed" else status, seconds=round(now - st.pop("_t0"), 3))
+            st.pop("_t0", None)
+        rec.update(status=status, stage=None, finished_at=_now(), **({"error": error} if error else {}))
         _save_run(state, rec, max_runs)
 
-    def _run(source: str, filename: str | None, path: str, subject_id: str | None, synthetic: bool | None) -> dict[str, Any]:
-        """Predict -> recommend -> report, recording the run (also on failure). Runs in a worker thread."""
-        run_id = uuid.uuid4().hex[:RUN_ID_HEX_CHARS]
-        rec: dict[str, Any] = {"run_id": run_id, "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                               "status": "running", "source": source, "filename": filename}
+    def _cleanup(rec: dict[str, Any], upload: Path | None, work: Path | None) -> None:
+        if upload is not None and not keep_uploads:
+            upload.unlink(missing_ok=True)
+            rec.setdefault("input", {})["kept"] = False
+        if work is not None:
+            shutil.rmtree(work, ignore_errors=True)
+
+    def _execute(rec: dict[str, Any], path: str, subject_id: str | None, synthetic: bool | None,
+                 upload: Path | None) -> dict[str, Any]:
+        """predict -> recommend -> report, recording the run (also on failure or cancellation)."""
+        run_id = rec["run_id"]
+        cancel = active.get(run_id, {}).get("cancel") or threading.Event()
+        work = Path(state.work_dir) / "predict" / run_id
         t0 = time.perf_counter()
+
+        def progress(name: str) -> None:
+            if cancel.is_set():
+                from qeeg_pipeline.inference import RunCancelled
+                raise RunCancelled(f"cancelled before {name}")
+            _stage(rec, name)
+
         try:
+            if cancel.is_set():
+                raise _Cancelled()
             try:
                 req = request_model(path=path, subject_id=subject_id, synthetic=synthetic)
             except ValidationError as exc:
                 raise HTTPException(422, f"invalid request: {exc.errors()[0].get('msg', exc)}") from exc
-            pred = predict(req).to_dict()
+            try:
+                pred = predict(req, progress=progress, work=work).to_dict()
+            except TypeError:                      # stub callables in tests take only the request
+                _stage(rec, "preprocess")
+                pred = predict(req).to_dict()
             t1 = time.perf_counter()
+            if cancel.is_set():
+                raise _Cancelled()
+            _stage(rec, "recommendation")
             r = recommend(pred)
             t2 = time.perf_counter()
+            if cancel.is_set():
+                raise _Cancelled()
+            _stage(rec, "report")
             # one report file per run, so an older run's record never points at a newer subject's report
-            rep = report(pred, r, f"{pred['subject_id']}_{run_id}")
+            rep = report(pred, r, f"{pred['subject_id']}_{run_id}", run_id)
             t3 = time.perf_counter()
+        except _Cancelled:
+            _finish(rec, "cancelled", {"status_code": 499, "detail": "cancelled by the user"})
+            _cleanup(rec, upload, work)
+            raise HTTPException(499, "run cancelled") from None
         except HTTPException as exc:
-            _fail(rec, exc.status_code, str(exc.detail))
+            _finish(rec, "failed", {"status_code": exc.status_code, "detail": str(exc.detail)})
+            _cleanup(rec, upload, work)
             raise
-        except Exception as exc:  # noqa: BLE001 - map through the app's error table; anything else is a 500
+        except Exception as exc:  # noqa: BLE001 - cancellation, the app's error table, or a 500
+            if type(exc).__name__ == "RunCancelled":
+                _finish(rec, "cancelled", {"status_code": 499, "detail": "cancelled by the user"})
+                _cleanup(rec, upload, work)
+                raise HTTPException(499, "run cancelled") from exc
             try:
                 mapped = errors(exc)            # returns an HTTPException for known errors, re-raises otherwise
             except HTTPException as he:
@@ -135,17 +256,54 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
             except Exception:  # noqa: BLE001
                 mapped = None
             if isinstance(mapped, HTTPException):
-                _fail(rec, mapped.status_code, str(mapped.detail))
+                _finish(rec, "failed", {"status_code": mapped.status_code, "detail": str(mapped.detail)})
+                _cleanup(rec, upload, work)
                 raise mapped from exc
             logger.exception("run %s failed unexpectedly", run_id)
-            _fail(rec, 500, f"unexpected error ({type(exc).__name__}); run id {run_id}")
+            _finish(rec, "failed", {"status_code": 500, "detail": f"unexpected error ({type(exc).__name__}); run id {run_id}"})
+            _cleanup(rec, upload, work)
             raise HTTPException(500, f"unexpected error ({type(exc).__name__}); run id {run_id}") from exc
-        rec.update(status="completed", prediction=pred, recommendation=r.model_dump(), report=rep.model_dump(),
-                   finished_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                   timing_s={"predict": round(t1 - t0, 3), "recommend": round(t2 - t1, 3),
-                             "report": round(t3 - t2, 3), "total": round(t3 - t0, 3)})
-        _save_run(state, rec, max_runs)
+        finally:
+            with lock:
+                active.pop(run_id, None)
+        rec.update(prediction=pred, recommendation=r.model_dump(), report=rep.model_dump(),
+                   subject_id=pred.get("subject_id"),
+                   timing_s={"predict": round(t1 - t0, 3), "recommend": round(t2 - t1, 3), "report": round(t3 - t2, 3),
+                             "total": round(t3 - t0, 3)})
+        _cleanup(rec, upload, work)
+        _finish(rec, "completed")
         return rec
+
+    def _new_record(request: Request, source: str, operator: str | None, info: dict[str, Any]) -> dict[str, Any]:
+        rec: dict[str, Any] = {
+            "record_version": 2, "run_id": uuid.uuid4().hex[:RUN_ID_HEX_CHARS], "created_at": _now(), "status": "queued",
+            "stage": None, "source": source,
+            "operator": _pseudonym(operator or request.headers.get("x-operator"), "unspecified"),
+            "request_id": getattr(request.state, "request_id", None), "input": info,
+            "provenance": dict(getattr(state, "provenance", {}) or {}),
+            "stages": [{"name": s, "status": "pending", "seconds": None} for s in STAGES]}
+        _save_run(state, rec, None)
+        return rec
+
+    def _launch(rec: dict[str, Any], path: str, subject_id: str | None, synthetic: bool | None, upload: Path | None,
+                wait: bool) -> Any:
+        cancel = threading.Event()
+        with lock:
+            active[rec["run_id"]] = {"cancel": cancel}
+        if wait:
+            return _execute(rec, path, subject_id, synthetic, upload)
+
+        def job() -> None:
+            try:
+                _execute(rec, path, subject_id, synthetic, upload)
+            except HTTPException:
+                pass                                # already recorded
+
+        fut: Future = pool.submit(job)
+        with lock:
+            if rec["run_id"] in active:
+                active[rec["run_id"]]["future"] = fut
+        return JSONResponse(_summary(rec) | {"queued_behind": max(0, len(active) - 1)}, status_code=202)
 
     @app.get("/", include_in_schema=False)
     def index() -> Response:
@@ -153,31 +311,41 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
 
     @app.get("/static/{name}", include_in_schema=False)
     def static(name: str) -> Response:
-        if name not in {"app.css", "app.js"}:
+        if not _STATIC_NAME.match(name) or not (STATIC / name).is_file():
             raise HTTPException(404, "not found")
-        return FileResponse(STATIC / name)
+        media = {"js": "text/javascript", "mjs": "text/javascript", "css": "text/css", "svg": "image/svg+xml"}[name.rsplit(".", 1)[1]]
+        return FileResponse(STATIC / name, media_type=media)
 
     @app.get("/api/config")
     def api_config() -> dict[str, Any]:
         kb = state.kb
+        registry = getattr(state, "registry", None)
         return {"montage": montage.name, "n_channels": montage.n_channels,
                 "checkpoint_loaded": state.checkpoint_meta is not None,
                 "knowledge_base_status": kb.status, "knowledge_base_mode": kb.mode,
                 "kb_watermark": bool(getattr(kb, "watermark", False)),
+                "kb_watermark_text": getattr(kb, "watermark_text", None),
+                "biotypes": registry.public()["biotypes"] if registry else [],
+                "recoverability_levels": registry.recoverability_levels if registry else {},
+                "source": registry.source if registry else {},
                 "max_upload_mb": cfg.api.max_upload_mb, "max_runs": max_runs, "auth_required": api_key is not None,
-                "disclaimer": cfg.agent.disclaimer,
-                "confidence_note": "Model confidence is the classifier's probability for the predicted subtype. "
-                                   "It is not clinical certainty."}
+                "keep_uploads": keep_uploads, "stages": STAGES,
+                "provenance": getattr(state, "provenance", {}),
+                "disclaimer": cfg.agent.disclaimer, "confidence_note": CONFIDENCE_NOTE}
 
     @app.post("/api/analyze")
-    async def analyze(file: UploadFile = File(...), subject_id: str | None = Form(None),
-                      synthetic: bool | None = Form(None)) -> dict[str, Any]:
+    async def analyze(request: Request, file: UploadFile = File(...), subject_id: str | None = Form(None),
+                      synthetic: bool | None = Form(None), operator: str | None = Form(None),
+                      mode: str | None = Form(None)) -> Any:
         from starlette.concurrency import run_in_threadpool
-        work = Path(state.work_dir)
+        work = Path(state.work_dir) / "uploads"
         work.mkdir(parents=True, exist_ok=True)
-        safe = Path(file.filename or "upload.edf").name
-        dest = work / f"{uuid.uuid4().hex[:8]}_{safe}"
+        suffix = Path(file.filename or "upload.edf").suffix.lower()
+        if not re.fullmatch(r"\.[a-z0-9]{1,5}", suffix or ""):
+            raise HTTPException(400, "the file needs an extension such as .edf, .bdf, .fif or .csv")
+        dest = work / f"{uuid.uuid4().hex}{suffix}"            # never the original file name (privacy, D-028)
         limit, size = int(cfg.api.max_upload_mb * 1e6), 0
+        h = hashlib.sha256()
         with dest.open("wb") as fh:
             while chunk := await file.read(1 << 20):
                 size += len(chunk)
@@ -185,17 +353,46 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
                     fh.close()
                     dest.unlink(missing_ok=True)
                     raise HTTPException(413, f"upload exceeds api.max_upload_mb = {cfg.api.max_upload_mb}")
+                h.update(chunk)
                 fh.write(chunk)
-        return await run_in_threadpool(_run, "upload", safe, str(dest), subject_id or None, synthetic)
+        digest = h.hexdigest()
+        sid = subject_id or f"subj-{digest[:10]}"             # pseudonymous default, never the file name
+        rec = _new_record(request, "upload", operator, {"sha256": digest, "bytes": size, "suffix": suffix, "kept": True})
+        if (mode or "").lower() == "async":
+            return _launch(rec, str(dest), sid, synthetic, dest, wait=False)
+        return await run_in_threadpool(_launch, rec, str(dest), sid, synthetic, dest, True)
 
-    def analyze_path(req: Any) -> dict[str, Any]:
-        state.resolve_input(req.path)   # 400/404 before any work is recorded
-        return _run("path", Path(req.path).name, req.path, req.subject_id, req.synthetic)
+    def analyze_path(request: Request, req: Any, wait: bool = True) -> Any:
+        p = Path(state.resolve_input(req.path))   # 400/404 before any work is recorded
+        info: dict[str, Any] = {"suffix": p.suffix.lower(), "kept": True}
+        if p.is_file():                            # a directory input (e.g. a BIDS folder) has no single checksum
+            info.update(sha256=_sha256_file(p), bytes=p.stat().st_size)
+        rec = _new_record(request, "path", request.headers.get("x-operator"), info)
+        return _launch(rec, req.path, req.subject_id, req.synthetic, None, wait)
 
     # `from __future__ import annotations` turns hints into strings FastAPI cannot resolve for a closure
     # variable, so the real request model is attached to the function's annotations explicitly.
     analyze_path.__annotations__["req"] = request_model
+    analyze_path.__annotations__["request"] = Request
     app.post("/api/analyze_path")(analyze_path)
+
+    @app.post("/api/runs/{run_id}/cancel")
+    def cancel_run(run_id: str) -> dict[str, Any]:
+        rec = _load_run(state, run_id)
+        with lock:
+            entry = active.get(run_id)
+        if rec["status"] not in ("queued", "running") or entry is None:
+            raise HTTPException(409, f"run is {rec['status']}; only queued or running runs can be cancelled")
+        entry["cancel"].set()
+        fut = entry.get("future")
+        if fut is not None and fut.cancel():     # still queued: it will never start
+            for st in rec["stages"]:
+                st["status"] = "cancelled"
+            rec.update(status="cancelled", finished_at=_now(), error={"status_code": 499, "detail": "cancelled before it started"})
+            _save_run(state, rec, max_runs)
+            with lock:
+                active.pop(run_id, None)
+        return {"run_id": run_id, "cancel_requested": True}
 
     @app.get("/api/runs")
     def runs(limit: int = 50) -> dict[str, Any]:
@@ -208,12 +405,23 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
                 continue
         return {"runs": items, "total": len(files)}
 
+    @app.get("/api/audit")
+    def audit(limit: int = 200) -> dict[str, Any]:
+        rows = []
+        files = sorted(_runs_dir(state).glob("*.json"), key=lambda q: q.stat().st_mtime, reverse=True)
+        for p in files[: max(1, min(limit, 500))]:
+            try:
+                rows.append(_audit_row(json.loads(p.read_text(encoding="utf-8"))))
+            except (OSError, ValueError, KeyError):
+                continue
+        return {"rows": rows, "total": len(files)}
+
     @app.get("/api/runs/{run_id}")
     def run_detail(run_id: str) -> dict[str, Any]:
         return _load_run(state, run_id)
 
     @app.get("/api/runs/{run_id}/report")
-    def run_report(run_id: str) -> Response:
+    def run_report(run_id: str, download: bool = False) -> Response:
         r = _load_run(state, run_id)
         html = (r.get("report") or {}).get("html_path")
         if not html:
@@ -221,4 +429,55 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
         p, root = Path(html).resolve(), Path(state.reports_dir).resolve()
         if root not in p.parents or not p.is_file():
             raise HTTPException(404, "report file not available")
-        return HTMLResponse(p.read_text(encoding="utf-8"), headers={"Content-Security-Policy": "sandbox"})
+        headers = {"Content-Security-Policy": "sandbox"}
+        if download:
+            headers["Content-Disposition"] = f'attachment; filename="qeeg_report_{run_id}.html"'
+        return HTMLResponse(p.read_text(encoding="utf-8"), headers=headers)
+
+    @app.get("/api/experiments")
+    def experiments() -> dict[str, Any]:
+        d = _bundle_dir(state, cfg)
+        if d is None:
+            return {"available": False, "reason": "no results bundle next to the served checkpoint (api.results_dir)"}
+        b = json.loads((d / "bundle.json").read_text(encoding="utf-8"))
+        for m in b.get("models", {}).values():          # per-subject probabilities stay in the bundle file
+            for k in ("oof_probabilities", "test_probabilities"):
+                m.pop(k, None)
+            if m.get("final_checkpoint"):               # file name only: no server paths in responses
+                m["final_checkpoint"] = Path(m["final_checkpoint"]).name
+        return {"available": True, "run_dir": d.name, "bundle": b}
+
+    @app.get("/api/pipeline")
+    def pipeline_view() -> dict[str, Any]:
+        from qeeg_pipeline.api.about import pipeline
+        return pipeline(cfg, montage)
+
+    @app.get("/api/about")
+    def about_view() -> dict[str, Any]:
+        from qeeg_pipeline.api.about import about
+        return about()
+
+    @app.get("/api/experiments/figures/{name}")
+    def experiment_figure(name: str) -> Response:
+        d = _bundle_dir(state, cfg)
+        if d is None or not _FIGURE_NAME.match(name) or not (d / name).is_file():
+            raise HTTPException(404, "figure not found")
+        return FileResponse(d / name, media_type="image/png")
+
+    @app.get("/api/benchmark")
+    def benchmark() -> dict[str, Any]:
+        root = Path(cfg.resolve("reports/benchmark"))
+        auto = root / "automated_benchmark.json"
+        out: dict[str, Any] = {"automated": json.loads(auto.read_text(encoding="utf-8")) if auto.is_file() else None,
+                               "raters": []}
+        packets = Path(cfg.resolve("benchmark"))
+        if packets.is_dir():
+            for p in sorted(packets.glob("rating_packet_*/results*.json")):
+                data = json.loads(p.read_text(encoding="utf-8"))
+                out["raters"].append({"packet": p.parent.name, "file": p.name, "simulated": bool(data.get("simulated")),
+                                      "watermark": data.get("watermark"), "results": data})
+        return out
+
+
+class _Cancelled(Exception):
+    """Internal: the cancel flag was seen between two stages."""

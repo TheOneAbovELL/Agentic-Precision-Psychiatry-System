@@ -7,7 +7,7 @@ import pytest
 from scipy.signal import welch
 
 from qeeg_pipeline.config import load_config
-from qeeg_pipeline.data.synthetic import generate_subject, subject_seed, to_raw
+from qeeg_pipeline.data.synthetic import generate_subject, reference_archetype, subject_seed, to_raw
 from qeeg_pipeline.montage import load_montage
 from qeeg_pipeline.preprocessing.epoching import rereference
 from qeeg_pipeline.preprocessing.filtering import filter_and_resample
@@ -26,7 +26,7 @@ def blinky_raw(cfg, mname: str, seed: int = 0, dur: float = 40.0, blink_rate: fl
     syn = cfg.synthetic.model_copy(update={"artifacts": cfg.synthetic.artifacts.model_copy(update={
         "blink_rate_per_min": blink_rate, "muscle_rate_per_min": 0.0, "bad_channel_prob": 0.0, "line_noise_uv": 0.0})})
     m = load_montage(mname)
-    data, inj = generate_subject(syn, m, syn.archetypes[0], subject_seed(21, 0, seed), duration_s=dur)
+    data, inj = generate_subject(syn, m, reference_archetype(syn), subject_seed(21, 0, seed), duration_s=dur)
     raw, _ = filter_and_resample(to_raw(data, m, syn.fs_hz, syn.meas_date), cfg.preprocess)
     raw, _ = rereference(raw, "average")
     return raw, m, inj

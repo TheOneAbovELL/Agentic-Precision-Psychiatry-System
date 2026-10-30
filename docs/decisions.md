@@ -315,3 +315,99 @@ proxy** for cortical networks: no source localisation is performed or claimed, a
 (amygdala, striatum, thalamus) cannot be resolved by scalp EEG at all. A source-localisation step (sLORETA
 in the AIIMS PDF) was rejected for this project: it needs individual or template anatomy decisions and real
 data to validate, and on synthetic data it would only add the appearance of anatomy.
+
+## D-018 — One biotype registry is the only list of class ids — **ASSUMED** (agent)
+*2026-10-31, v1 Stage 2*
+
+`knowledge_base/biotypes.yaml` defines the six classes of Tozzi et al., Nat Med 2024 (DC+SC+AC+, AC−,
+NSA+PA+, CA+, NTCC−CA−, DXSXAXNXPXCX) with stable ids, the source's own description of each (page cited), the
+circuits, whether the source definition is task-free or task-evoked, the source cluster size (169, 161, 154,
+258, 15, 44 — note NTCC−CA− is the 15 and DXSXAXNXPXCX the 44), and `eeg_recoverability`
+(`resting_plausible` for the two task-free connectivity biotypes, `task_dependent` for the three task-evoked
+ones, `partially_plausible` for "no dysfunction"). The recoverability judgement is this project's assumption
+and is printed next to every prediction. Config (`model.class_names: null` → registry), the generator, the
+label providers, the knowledge base (`load_knowledge_base(..., registry=)`), the report and `/api/config`
+read it; `tests/test_biotype_registry.py` fails on any disagreement. Rejected: class names in `model.yaml`
+(a second list that drifts).
+
+## D-019 — Knowledge base v1 is DRAFT and contains only Tozzi 2024 statements — **ASSUMED** (agent)
+*2026-10-31, v1 Stage 2*
+
+`knowledge_base/subtype_profiles.json` (schema 1.1) replaces the placeholder. Treatment fields contain only the
+three treatment-response findings in the main text of the source: DC+SC+AC+ responded better to I-CARE
+(behavioural problem-solving therapy with behavioural activation) than the other biotypes (P = 0.037, p. 2081);
+AC− responded comparatively worse to I-CARE (P = 0.002, p. 2081, stored as a caution, not a recommendation);
+CA+ responded better to venlafaxine (P = 0.034, p. 2082). All are exploratory, relative comparisons and are
+worded as such. The source has no TMS data, so every TMS field — and every other unsourced field — is the
+literal `[UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]`. Each qEEG expectation carries `basis` and `source_note`;
+all are `assumption` today (the project protocol's literature summary gives directions such as "frontal
+midline theta" without primary citations, and no citation was written from memory). The schema makes
+`basis: literature` require a reference. Root and profile status are DRAFT, `verified_by`/`verified_on` empty;
+`clinical_review` refuses the file (29 unverified items), and the UNVERIFIED marker alone is enough for
+refusal even if every status said VERIFIED. DRAFT has its own server-side watermark text, "DRAFT KNOWLEDGE BASE
+- NOT CLINICALLY VERIFIED". **Two safety findings fixed while doing this**: (1) the rationale validator's
+treatment vocabulary knew no actual drug names (written for the placeholder era), so an LLM could have added
+"escitalopram" to any rationale unnoticed — the vocabulary now covers the source's drugs and therapy, the common
+antidepressants and their mechanism words, and a test checks both directions; (2) reference statistics counted a
+subject twice when two profiles share an expectation (frontal theta), doubling n and biasing the sd — fixed and
+regression-tested.
+
+## D-020 — Biomarker z-scores are against a named reference group — **ASSUMED** (agent)
+*2026-10-31, v1 Stage 2*
+
+The protocol computes z-scores against an age- and sex-matched healthy-control norm (AIIMS protocol section 8);
+Tozzi 2024 references a healthy sample too. No such norm exists yet. `agent.reference_group` names the
+training subjects that form the reference: `no_dysfunction` in the synthetic profiles (the generator's reference
+profile — a stand-in, not a healthy cohort) and `null` (all training subjects) in the real-data protocol profile
+until the normative controls exist. `ReferenceStats` records the group and n; the report says "z-scores are
+relative to training subjects of class 'no_dysfunction' (n = …)". Only development-split subjects are used.
+
+## D-024 — Classes that are too small: refuse, drop or merge, always reported — **ASSUMED** (agent)
+*2026-10-31, v1 Stage 2*
+
+The source's class sizes are very uneven (NTCC−CA− 15 of 801). `train.split.small_class_policy`: `refuse`
+(default — the old behaviour), `drop` (the class and its subjects leave the run) or `merge:<class id>` (its
+subjects are relabelled). `apply_small_class_policy` returns every action; the experiment bundle and the report
+state it. Class weights are computed from subject counts (unchanged). Rejected: silently falling back to plain
+K-fold (kept only for stratification, and logged).
+
+## D-031 — Disk budget raised to warn 300 MB / fail 400 MB; tool caches excluded — **ASSUMED** (agent)
+*2026-10-31, v1 Stage 2*
+
+The sprint's 150/200 MB limits were sized for a 19-channel development cohort in a OneDrive-synced folder. The
+v1 protocol cohort (32 channels, 100 s, 48 subjects; D-016) needs about 190 MB of git-ignored, deterministic,
+regenerable data (raw 74 MB, processed epochs and features 117 MB), plus the 19-channel robustness cohort (35 MB).
+The guard now warns at 300 MB and fails at 400 MB, excludes local tool caches that are not project data
+(local tool folders, `graphify-out/`, `graphify-code/`, lint/type caches), the experiment runner deletes the temporary
+connectivity-ablation feature sets after use, and the raw protocol cohort is pruned to one recording per class
+once the benchmark has used it (`scripts/build_cohort.py --prune-raw` regenerates it byte for byte). I-001 (move
+the repository out of OneDrive) remains recommended.
+
+## D-023 — One results bundle per run; paired tests on shared subjects; pooled temperature; log-loss monitor — **ASSUMED** (agent)
+*2026-10-31, v1 Stage 3*
+
+`scripts/run_experiments.py` writes one folder `experiments/bundle-<profile>-<mode>-<time>-<id>/` with every
+number the documents quote: `bundle.json` (machine-readable), `RESULTS.md` (captioned SYNTHETIC when the labels
+are synthetic), `comparison.csv`, figures, and `manifest.json` (SHA-256 of every file, git commit and a dirty
+flag). Policy:
+- **Held-out test is pre-registered.** Only the fusion model and the three classical baselines are scored on the
+  test subjects; branches, pairs and ablations are cross-validation only. Evaluating every variant on 12 test
+  subjects and reporting the best would be selection on the test set.
+- **Paired comparisons use the same subjects for both models**: fusion vs the best single branch on the
+  out-of-fold development predictions; fusion vs the best baseline on the test set. Exact McNemar on the
+  discordant pairs and a paired bootstrap of the macro-F1 difference (95 % CI). With n = 12–36 a
+  non-significant result is reported as "not shown", never as "equal".
+- **Uncertainty**: subject-level bootstrap 95 % CIs on test macro-F1; CV mean ± sd across folds.
+- **Controls**: label shuffle with 10 seeds (logistic regression) and 3 seeds (fusion); a mean above chance
+  flags suspected leakage (I-013).
+- **Calibration (I-014)**: the temperature is fitted on the pooled out-of-fold validation logits of all folds
+  (`train.temperature_rule: pooled`); the per-fold median is still recorded. Raw and calibrated test ECE are
+  both reported.
+- **Early stopping (I-015)**: the real-data profile `protocol_32ch` monitors subject-level validation log-loss
+  (continuous); macro-F1 stays the reported metric. The synthetic profiles keep macro-F1 so earlier gates stay
+  comparable.
+- **Ablations**: feature families (spectral → +connectivity → +nonlinear) and connectivity measure
+  (wPLI / coherence / PLV) for logistic regression and the GCN; temporary ablation feature sets are deleted
+  after use (D-031).
+- **Feasibility endpoints** come from the pipeline's own QC and timing files (`evaluation/feasibility.py`).
+Rejected: a notebook per experiment (not reproducible from one command), scoring all variants on the test set.

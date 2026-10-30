@@ -84,48 +84,86 @@ def _mean_band_power(syn: SyntheticConfig, m: Montage, arche_idx: int, band: tup
     return float(np.mean(vals))
 
 
-def test_archetype_1_has_more_frontal_theta(syn: SyntheticConfig) -> None:
+def idx(syn: SyntheticConfig, name: str) -> int:
+    return [a.name for a in syn.archetypes].index(name)
+
+
+def test_classes_are_the_registry_biotypes_in_order(syn: SyntheticConfig) -> None:
+    from qeeg_pipeline.biotypes import load_registry
+    assert [a.name for a in syn.archetypes] == load_registry().ids
+
+
+def test_ca_plus_has_more_and_ntcc_ca_minus_less_frontal_midline_theta(syn: SyntheticConfig) -> None:
+    """Assumed proxies (configs/synthetic.yaml): frontal-midline theta up for CA+, down for NTCC-CA-."""
     m = load_montage("std19_1020")
+    fz = [m.index("Fz")]
+    ref = _mean_band_power(syn, m, idx(syn, "no_dysfunction"), (4, 8), fz)
+    assert _mean_band_power(syn, m, idx(syn, "ca_plus"), (4, 8), fz) > 2.0 * ref
+    assert _mean_band_power(syn, m, idx(syn, "ntcc_ca_minus"), (4, 8), fz) < 0.6 * ref
+
+
+def test_nsa_pa_plus_frontal_gamma_and_right_shifted_alpha(syn: SyntheticConfig) -> None:
+    m = load_montage("std19_1020")
+    ref, cls = idx(syn, "no_dysfunction"), idx(syn, "nsa_pa_plus")
     fr = region_idx(m, "frontal")
-    ref = _mean_band_power(syn, m, 0, (4, 8), fr)
-    a1 = _mean_band_power(syn, m, 1, (4, 8), fr)
-    assert a1 > 2.0 * ref, (ref, a1)  # configured gain 2.5 on amplitude -> ~6x power
+    assert _mean_band_power(syn, m, cls, (30, 45), fr) > 1.5 * _mean_band_power(syn, m, ref, (30, 45), fr)
+    left = [m.index(c) for c in ("O1", "P3", "T5", "F3")]
+    right = [m.index(c) for c in ("O2", "P4", "T6", "F4")]
+    ratio_ref = _mean_band_power(syn, m, ref, (8, 13), right) / _mean_band_power(syn, m, ref, (8, 13), left)
+    ratio_cls = _mean_band_power(syn, m, cls, (8, 13), right) / _mean_band_power(syn, m, cls, (8, 13), left)
+    assert 0.7 < ratio_ref < 1.4 and ratio_cls > 1.3, (ratio_ref, ratio_cls)
 
 
-def test_archetype_2_low_alpha_high_beta(syn: SyntheticConfig) -> None:
+def test_coupling_contrasts_between_classes(syn: SyntheticConfig) -> None:
+    """Lagged fronto-parietal alpha coupling: DC+SC+AC+ above the reference, AC- below it (assumed proxies)."""
     m = load_montage("std19_1020")
-    assert _mean_band_power(syn, m, 2, (8, 13)) < 0.5 * _mean_band_power(syn, m, 0, (8, 13))
-    assert _mean_band_power(syn, m, 2, (13, 30)) > 1.5 * _mean_band_power(syn, m, 0, (13, 30))
+    quiet = syn.model_copy(update={"effect_jitter": 0.0})
+
+    def fp_corr(name: str) -> float:
+        a_idx = idx(quiet, name)
+        vals = []
+        for k in range(3):
+            data, _ = generate_subject(quiet, m, quiet.archetypes[a_idx], subject_seed(3, a_idx, k), duration_s=20.0)
+            raw = to_raw(data, m, quiet.fs_hz, quiet.meas_date).filter(8, 13, verbose="ERROR")
+            x = raw.get_data(picks=[m.index("Fz")])[0]
+            y = raw.get_data(picks=[m.index("Pz")])[0]
+            lag = int(round(12e-3 * quiet.fs_hz))
+            vals.append(float(np.corrcoef(x[:-lag], y[lag:])[0, 1]))
+        return float(np.mean(vals))
+
+    hi, ref, lo = fp_corr("dc_sc_ac_plus"), fp_corr("no_dysfunction"), fp_corr("ac_minus")
+    assert hi > ref + 0.1 and ref > lo + 0.1, (hi, ref, lo)
 
 
-def test_archetype_3_alpha_is_right_lateralised(syn: SyntheticConfig) -> None:
+def test_effect_scales_class_deviations_towards_the_reference(syn: SyntheticConfig) -> None:
+    from qeeg_pipeline.data.synthetic import channel_band_gain, effective_couplings
     m = load_montage("std19_1020")
-    left = [m.index(c) for c in ("O1", "P3", "T5")]
-    right = [m.index(c) for c in ("O2", "P4", "T6")]
-    ratio_ref = _mean_band_power(syn, m, 0, (8, 13), right) / _mean_band_power(syn, m, 0, (8, 13), left)
-    ratio_a3 = _mean_band_power(syn, m, 3, (8, 13), right) / _mean_band_power(syn, m, 3, (8, 13), left)
-    assert 0.7 < ratio_ref < 1.4 and ratio_a3 > 1.6, (ratio_ref, ratio_a3)
+    ca = syn.archetypes[idx(syn, "ca_plus")]
+    ref = syn.archetypes[idx(syn, "no_dysfunction")]
+    assert channel_band_gain(syn, ca, m, "Fz", "theta", effect=0.0) == channel_band_gain(syn, ref, m, "Fz", "theta")
+    assert channel_band_gain(syn, ca, m, "Fz", "theta", effect=1.0) > channel_band_gain(syn, ca, m, "Fz", "theta", effect=0.5)
+    ac = syn.archetypes[idx(syn, "ac_minus")]
+    strength = {(tuple(sorted(c.regions)), c.band): c.strength for c in effective_couplings(syn, ac, effect=0.0)}
+    base = {(tuple(sorted(c.regions)), c.band): c.strength for c in syn.baseline_coupling}
+    assert strength == base                                          # effect 0 = the reference connectivity
+    full = {(tuple(sorted(c.regions)), c.band): c.strength for c in effective_couplings(syn, ac, effect=1.0)}
+    assert full[(("frontal", "parietal"), "alpha")] == pytest.approx(0.1)
 
 
-def test_archetype_4_coupling_raises_frontal_parietal_alpha_correlation(syn: SyntheticConfig) -> None:
-    """A lagged shared alpha source should make frontal/parietal alpha envelopes co-vary."""
-    m = load_montage("std19_1020")
-
-    def fp_corr(a_idx: int) -> float:
-        data, _ = generate_subject(syn, m, syn.archetypes[a_idx], subject_seed(3, a_idx, 0), duration_s=20.0)
-        raw = to_raw(data, m, syn.fs_hz, syn.meas_date).filter(8, 13, verbose="ERROR")
-        x = raw.get_data(picks=[m.index("Fz")])[0]
-        y = raw.get_data(picks=[m.index("Pz")])[0]
-        lag = int(round(12e-3 * syn.fs_hz))
-        return float(np.corrcoef(x[:-lag], y[lag:])[0, 1])
-
-    assert fp_corr(4) > fp_corr(0) + 0.2, (fp_corr(0), fp_corr(4))
+def test_subjects_per_class_makes_an_imbalanced_cohort(syn: SyntheticConfig, tmp_path: Path) -> None:
+    m = load_montage("test8")
+    small = syn.model_copy(update={"archetypes": syn.archetypes[:3], "subjects_per_class": {syn.archetypes[0].name: 3},
+                                   "subjects_per_archetype": 1})
+    meta = generate_cohort(small, m, tmp_path, duration_s=4.0)
+    counts = meta["archetype"].value_counts().to_dict()
+    assert counts == {syn.archetypes[0].name: 3, syn.archetypes[1].name: 1, syn.archetypes[2].name: 1}
 
 
 def test_default_spatial_profile_posterior_alpha(syn: SyntheticConfig) -> None:
     m = load_montage("std19_1020")
-    occ = _mean_band_power(syn, m, 0, (8, 13), region_idx(m, "occipital"))
-    fro = _mean_band_power(syn, m, 0, (8, 13), region_idx(m, "frontal"))
+    ref = idx(syn, "no_dysfunction")
+    occ = _mean_band_power(syn, m, ref, (8, 13), region_idx(m, "occipital"))
+    fro = _mean_band_power(syn, m, ref, (8, 13), region_idx(m, "frontal"))
     assert occ > 2.0 * fro
 
 

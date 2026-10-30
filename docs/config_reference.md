@@ -48,6 +48,7 @@ Generated from `src/qeeg_pipeline/config/schema.py` by `scripts/gen_docs.py`. Ba
 | `preprocess.ica.n_components` | int, float, null | `None` | None -> data rank minus 1 (average reference) |
 | `preprocess.ica.fit_highpass_hz` | float | `1.0` | ICA is fitted on a high-passed copy |
 | `preprocess.ica.decim` | int, null | `None` | fit on every k-th sample for speed |
+| `preprocess.ica.max_fit_samples` | int, null | `None` | raise decim so ICA fits on at most this many samples (long recordings) |
 | `preprocess.ica.max_iter` | int | `500` |  |
 | `preprocess.ica.max_components_removed` | int, null | `None` |  |
 | `preprocess.ica.eog_corr_threshold` | float, null | `None` | |corr| with the frontal EOG proxy |
@@ -91,9 +92,11 @@ Generated from `src/qeeg_pipeline/config/schema.py` by `scripts/gen_docs.py`. Ba
 | `features.graph.top_k` | int | `5` | keep the k strongest edges per node (sparsify=topk) |
 | `features.graph.self_loops` | bool | `False` | add identity (the GCN layer adds its own by default) |
 | `features.node_connectivity_strength` | bool | `True` | add per-channel mean connectivity per band to node features |
+| `features.node_definition` | str | `'electrode'` | GCN graph nodes: electrode | region (montage regions, D-022) |
 | `features.families_enabled` | list[str] | `['spectral', 'connectivity', 'nonlinear']` |  |
 | `model.n_classes` | int | **required** | from configs/model.yaml; no default in code |
-| `model.class_names` | list[str], null | `None` | ordered class names; null -> read from the subtype profile file |
+| `model.class_names` | list[str], null | `None` | ordered class ids (a subset for a restricted run); null -> the biotype registry |
+| `model.class_registry` | str | `'knowledge_base/biotypes.yaml'` | the only list of class ids (D-018) |
 | `model.branches` | dict[str, BranchConfig] | **required** |  |
 | `model.fusion.rule` | str | `'concat_mlp'` |  |
 | `model.fusion.hidden` | int | `64` |  |
@@ -105,8 +108,10 @@ Generated from `src/qeeg_pipeline/config/schema.py` by `scripts/gen_docs.py`. Ba
 | `train.split.n_cv_folds` | int, null | `None` |  |
 | `train.split.group_key` | str | `'subject_id'` |  |
 | `train.split.min_subjects_per_class` | int | `2` | below this a class cannot be stratified (rule in splits.py) |
+| `train.split.small_class_policy` | str | `'refuse'` | refuse | drop | merge:<class id> (D-024); every action is logged |
 | `train.split.shuffle_control_seed` | int | `1234` | seed for the label-shuffle leakage control |
 | `train.label_source` | str, null | `None` | file | rule | cluster (docs/decisions.md D-001) |
+| `train.label_provenance` | str, null | `None` | who made the labels (LABEL_PROVENANCE); printed in every report |
 | `train.label_column` | str | `'group'` | column of subjects.csv / metadata used by FileLabels |
 | `train.label_rules_path` | str, null | `None` | RuleLabels: JSON/YAML with the authoritative thresholds |
 | `train.cluster_k` | int, null | `None` | ClusterLabels: number of clusters (fitted on training subjects only) |
@@ -122,6 +127,7 @@ Generated from `src/qeeg_pipeline/config/schema.py` by `scripts/gen_docs.py`. Ba
 | `train.grad_clip` | float, null | `1.0` |  |
 | `train.num_workers` | int | `0` |  |
 | `train.test_epochs` | str | `'median_best'` | epochs for the final dev->test fit: median_best | max_epochs |
+| `train.temperature_rule` | str | `'pooled'` | pooled out-of-fold validation logits (I-014) | median_fold |
 | `train.device` | str | `'cpu'` |  |
 | `train.experiments_dir` | str | `'experiments'` |  |
 | `agent.knowledge_base_path` | str | **required** |  |
@@ -138,6 +144,7 @@ Generated from `src/qeeg_pipeline/config/schema.py` by `scripts/gen_docs.py`. Ba
 | `agent.low_confidence_text` | str | `'low confidence - clinician review required'` |  |
 | `agent.log_dir` | str | `'reports/agent_logs'` |  |
 | `agent.reference_stats_path` | str, null | `None` | ReferenceStats JSON written at training time |
+| `agent.reference_group` | str, null | `None` | z-scores against this class's TRAINING subjects (D-020); null = all |
 | `api.host` | str | `'127.0.0.1'` |  |
 | `api.port` | int | `8000` |  |
 | `api.watched_folder` | str, null | `None` | n8n file trigger folder (WU-31) |
@@ -148,6 +155,9 @@ Generated from `src/qeeg_pipeline/config/schema.py` by `scripts/gen_docs.py`. Ba
 | `api.max_upload_mb` | float | `50.0` |  |
 | `api.max_runs` | int | `500` | UI run records kept under <work_dir>/runs (oldest pruned) |
 | `api.allowed_input_roots` | list[str] | `['data']` | server-side paths accepted by the JSON endpoints (repo-relative) |
+| `api.max_concurrent_runs` | int | `1` | analysis runs at a time (CPU-bound); others wait in a queue |
+| `api.keep_uploads` | bool | `False` | privacy (D-028): uploaded files are deleted after their run |
+| `api.results_dir` | str, null | `None` | experiment bundle shown in the UI; null = the served checkpoint's run |
 | `synthetic.seed` | int | `7` |  |
 | `synthetic.fs_hz` | float | `250.0` |  |
 | `synthetic.duration_s` | float | `60.0` |  |
@@ -162,6 +172,9 @@ Generated from `src/qeeg_pipeline/config/schema.py` by `scripts/gen_docs.py`. Ba
 | `synthetic.region_profile` | dict[str, dict[str, float]] | `{}` | band -> region -> default multiplier |
 | `synthetic.common_fraction` | float | `0.3` | share of background and band power common to all channels |
 | `synthetic.subject_variability` | float | `0.15` | sd of log-normal per-subject gain |
+| `synthetic.effect_jitter` | float | `0.0` | sd of a per-subject multiplier on the archetype's effects (class overlap) |
+| `synthetic.baseline_coupling` | list[CouplingConfig] | `[]` | couplings present in every class unless an archetype overrides them |
+| `synthetic.subjects_per_class` | dict[str, int] | `{}` | per-archetype subject counts (imbalanced cohorts); default subjects_per_archetype |
 | `synthetic.artifacts.blink_rate_per_min` | float | `0.0` | 0 disables blinks |
 | `synthetic.artifacts.muscle_rate_per_min` | float | `0.0` | 0 disables muscle bursts |
 | `synthetic.artifacts.bad_channel_prob` | float | `0.0` | probability that a subject has one bad channel |

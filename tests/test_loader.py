@@ -198,7 +198,7 @@ def test_build_subjects_table_separates_valid_and_rejected(syn, cfg, tmp_path: P
     rows = []
     for k in range(3):
         p = write_recording(make_raw(syn, "test8", seed=k), cohort / f"sub-{k:03d}", "edf")
-        rows.append({"subject_id": f"sub-{k:03d}", "archetype": f"archetype_{k}", "path": p.name})
+        rows.append({"subject_id": f"sub-{k:03d}", "archetype": ["dc_sc_ac_plus", "ac_minus", "nsa_pa_plus"][k], "path": p.name})
     shutil.copy(cohort / "sub-000.edf", cohort / "sub-dup.edf")                       # duplicate content
     write_recording(make_raw(syn, "test8", duration=5.0), cohort / "sub-short", "edf")  # too short
     (cohort / "garbage.edf").write_bytes(b"xx")                                         # unreadable
@@ -207,7 +207,7 @@ def test_build_subjects_table_separates_valid_and_rejected(syn, cfg, tmp_path: P
     subjects, rejected = build_subjects_table(cohort, m, cfg, subjects_csv=tmp_path / "subjects.csv",
                                               rejected_csv=tmp_path / "rejected.csv")
     assert list(subjects["subject_id"]) == ["sub-000", "sub-001", "sub-002"]
-    assert list(subjects["group"]) == ["archetype_0", "archetype_1", "archetype_2"]
+    assert list(subjects["group"]) == ["dc_sc_ac_plus", "ac_minus", "nsa_pa_plus"]
     assert (subjects["status"] == "valid").all() and (subjects["sfreq_found"] == syn.fs_hz).all()
     reasons = dict(zip(rejected["path"], rejected["reason"]))
     assert "duplicate content of sub-000.edf" in reasons["sub-dup.edf"]

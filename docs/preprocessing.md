@@ -3,8 +3,22 @@
 Every step is a small function `step(raw, cfg, ...) -> (new_raw, StepLog)` in
 `src/qeeg_pipeline/preprocessing/`. Steps never mutate their input, take every parameter from
 `configs/preprocess.yaml` (plus a profile), and return a log record that ends up in the per-subject
-QC JSON. Values below are the **synthetic_dev** profile; real-data values are decided in Phase 2 of
-the Master Prompt and logged in `docs/decisions.md`.
+QC JSON. Values below are the **synthetic_dev** profile (the fast 19-channel development profile). The
+**protocol profile** (`configs/profiles/protocol_32ch.yaml`, used for real data and inherited by
+`synthetic_protocol32`) differs where the problem statement says so (D-016, D-017):
+
+| Setting | synthetic_dev | protocol_32ch | Note |
+|---|---|---|---|
+| montage | `std19_1020` | `std32_1010` | 32-channel layout ASSUMED until the cap is confirmed |
+| band-pass | 1–45 Hz | **0.5–45 Hz** | 45 Hz keeps the low-pass edge off the 50 Hz notch (D-017) |
+| notch | 50 Hz + harmonics | 50 Hz + harmonics | harmonics up to the input Nyquist (450 Hz at 1000 Hz input) |
+| epoch rejection | 250 µV peak-to-peak | 200 µV (±100 µV, AIIMS protocol) | |
+| minimum clean epochs | 10 | 40 (AIIMS protocol exclusion rule) | |
+| ICA fit samples | every 2nd sample | every 2nd sample, at most 40 000 (`max_fit_samples`) | long recordings: fit time no longer grows with length |
+| Welch window | 1 s (1 Hz resolution) | 2 s (0.5 Hz, AIIMS protocol) | |
+
+The sampling rate is always read from the file: 1000 Hz (problem statement) and 512 Hz (AIIMS PDF) are both
+benchmarked on 10-minute 32-channel recordings (`reports/benchmark/SYNTHETIC_long_recording.md`).
 
 ## 1. Filtering and resampling (`filtering.py`, WU-07)
 
@@ -71,6 +85,7 @@ of rank (the channels now sum to zero), which is why ICA below fits one componen
 | `fit_highpass_hz` | 1 Hz | ICA is fitted on a 1 Hz high-passed copy (slow drifts break the independence assumption) and **applied** to the kept band-passed data. |
 | `n_components` | `null` → rank = channels − interpolated − 1 | Interpolated channels are linear combinations; the average reference removes one more dimension. Fitting more components than the rank produces garbage components. |
 | `decim` | 2 | Fit on every second sample for speed (the solution is applied to all samples). |
+| `max_fit_samples` | `null` (protocol: 40 000) | Raises `decim` so the fit uses at most this many samples: ICA needs roughly 20–30 × components² samples (a common EEGLAB rule of thumb). On a 10-minute 32-channel recording this cut the ICA step from 205 s to 64 s with the same component removed. The effective decimation and the fit sample count are logged. |
 | `eog_corr_threshold` | 0.5 | |r| between a component's time course and the frontal EOG proxy (mean of `Fp*`) at or above this → **eye**. |
 | `icalabel_reject_labels` / `min_probability` | eye blink, muscle artifact, heart beat, channel noise, line noise / 0.8 | ICLabel second opinion (optional dependency; if missing, logged loudly and the rule falls back to the correlation criterion). |
 | `max_components_removed` | 3 | Cap. Flagged components beyond the cap are kept and logged as such. |

@@ -41,7 +41,9 @@ def test_index_static_config(ui) -> None:
     assert c.get("/static/app.js").status_code == 200 and c.get("/static/app.css").status_code == 200
     assert c.get("/static/../app.py").status_code in (404, 400)
     j = c.get("/api/config").json()
-    assert j["checkpoint_loaded"] and j["knowledge_base_status"] == "PLACEHOLDER" and j["kb_watermark"] is True
+    assert j["checkpoint_loaded"] and j["knowledge_base_status"] == "DRAFT" and j["kb_watermark"] is True
+    assert j["kb_watermark_text"] == "DRAFT KNOWLEDGE BASE - NOT CLINICALLY VERIFIED"
+    assert [b["id"] for b in j["biotypes"]] == ["dc_sc_ac_plus", "ac_minus", "nsa_pa_plus", "ca_plus", "ntcc_ca_minus", "no_dysfunction"]
     assert j["montage"] == ui["montage"].name and j["n_channels"] == ui["montage"].n_channels and j["auth_required"] is False
     assert "not clinical certainty" in j["confidence_note"]
 
@@ -57,7 +59,7 @@ def test_analyze_upload_full_pipeline_and_history(ui) -> None:
     assert run["prediction"]["predicted_subtype"] in run["prediction"]["class_names"]
     # synthetic + watermark come from the SERVER (header mark + placeholder KB), the client sent no flag
     assert run["prediction"]["synthetic"] is True and run["recommendation"]["synthetic"] is True
-    assert "PLACEHOLDER" in run["recommendation"]["watermark"] and "SYNTHETIC" in run["recommendation"]["watermark"]
+    assert "DRAFT KNOWLEDGE BASE" in run["recommendation"]["watermark"] and "SYNTHETIC" in run["recommendation"]["watermark"]
     assert run["report"]["watermarked"] is True
     assert run["recommendation"]["safety_disclaimer"].startswith("AI-generated")
     assert Path(run["report"]["html_path"]).name == f"ui-sub-1_{run['run_id']}_report.html"

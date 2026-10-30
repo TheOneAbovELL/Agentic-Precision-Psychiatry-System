@@ -23,7 +23,7 @@ from qeeg_pipeline.recommendation.knowledge_base import Biomarker, KnowledgeBase
 
 logger = logging.getLogger(__name__)
 
-REFERENCE_STATS_VERSION = 1
+REFERENCE_STATS_VERSION = 2   # v2: named reference group (D-020)
 
 
 class ReferenceError(ValueError):
@@ -68,15 +68,36 @@ def resolve_biomarker(bm: Biomarker, flat: Mapping[str, float], montage: Montage
 
 @dataclass
 class ReferenceStats:
-    """Per resolved-biomarker mean/sd/n from TRAINING subjects, stored at training time."""
+    """Per resolved-biomarker mean/sd/n from TRAINING subjects, stored at training time.
+
+    ``reference_group`` (D-020): when set, only the training subjects of that class form the reference, so a
+    z-score reads "deviation from that group" (the synthetic stand-in for the protocol's healthy-control norm);
+    when None, all training subjects form it. The group and its size are printed in every report."""
     stats: dict[str, dict[str, float]] = field(default_factory=dict)
     fitted_on_subjects: list[str] = field(default_factory=list)
     montage: str = ""
     kb_hash: str = ""
+    reference_group: str | None = None
     version: int = REFERENCE_STATS_VERSION
 
-    def fit(self, table: pd.DataFrame, train_subjects: Iterable[str], kb: KnowledgeBase, montage: Montage) -> ReferenceStats:
+    @property
+    def description(self) -> str:
+        n = len(self.fitted_on_subjects)
+        if not self.stats:
+            return "no reference statistics fitted"
+        if self.reference_group:
+            return f"training subjects of class '{self.reference_group}' (n = {n})"
+        return f"all training subjects (n = {n})"
+
+    def fit(self, table: pd.DataFrame, train_subjects: Iterable[str], kb: KnowledgeBase, montage: Montage,
+            labels: pd.Series | None = None, group: str | None = None) -> ReferenceStats:
         allowed = set(train_subjects)
+        if group is not None:
+            if labels is None:
+                raise ReferenceError("a reference group needs the training labels")
+            allowed = {s for s in allowed if str(labels.get(s)) == group}
+            if len(allowed) < 2:
+                raise ReferenceError(f"reference group '{group}' has {len(allowed)} training subject(s); at least 2 needed")
         rows = table.set_index("subject_id")
         missing = sorted(allowed - set(rows.index))
         if missing:
@@ -84,14 +105,18 @@ class ReferenceStats:
         values: dict[str, list[float]] = {}
         for sid in sorted(allowed):
             flat = rows.loc[sid].to_dict()
+            seen: dict[str, float] = {}       # one value per subject and feature, even if several profiles use it
             for p in kb.profiles:
                 for bm in p.characteristic_biomarkers:
                     name, v, _ = resolve_biomarker(bm, flat, montage)
                     if v is not None:
-                        values.setdefault(name, []).append(v)
+                        seen[name] = v
+            for name, v in seen.items():
+                values.setdefault(name, []).append(v)
         self.stats = {k: {"mean": float(np.mean(v)), "std": float(np.std(v, ddof=1)) if len(v) > 1 else 0.0, "n": len(v)}
                       for k, v in values.items()}
         self.fitted_on_subjects, self.montage, self.kb_hash = sorted(allowed), montage.name, kb.content_hash
+        self.reference_group = group
         return self
 
     def save(self, path: str | Path) -> Path:
@@ -125,6 +150,8 @@ class BiomarkerFinding:
     meets_threshold: bool | None = None
     reason: str = ""
     note: str = ""
+    basis: str = "assumption"          # literature | assumption (from the knowledge-base record)
+    source_note: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -135,7 +162,8 @@ def compare_biomarkers(flat: Mapping[str, float], profile: SubtypeProfile, monta
     out: list[BiomarkerFinding] = []
     for bm in profile.characteristic_biomarkers:
         name, value, reason = resolve_biomarker(bm, flat, montage)
-        f = BiomarkerFinding(bm.feature, bm.region_or_pair, bm.band, bm.direction, name, "not_evaluable", note=bm.note)
+        f = BiomarkerFinding(bm.feature, bm.region_or_pair, bm.band, bm.direction, name, "not_evaluable", note=bm.note,
+                             basis=bm.basis, source_note=bm.source_note)
         if value is None:
             f.reason = reason
         elif name not in stats.stats:
@@ -150,8 +178,12 @@ def compare_biomarkers(flat: Mapping[str, float], profile: SubtypeProfile, monta
                 f.z = None
             else:
                 f.z = float((value - ref["mean"]) / sd)
-                f.direction_match = (f.z > 0) if bm.direction == "increased" else (f.z < 0)
-                f.meets_threshold = (abs(f.z) >= bm.threshold_z) if bm.threshold_z is not None else None
+                if bm.direction == "within_norm":            # no substantial deviation from the reference
+                    limit = bm.threshold_z if bm.threshold_z is not None else 1.0
+                    f.direction_match = f.meets_threshold = abs(f.z) < limit
+                else:
+                    f.direction_match = (f.z > 0) if bm.direction == "increased" else (f.z < 0)
+                    f.meets_threshold = (abs(f.z) >= bm.threshold_z) if bm.threshold_z is not None else None
         out.append(f)
     return out
 

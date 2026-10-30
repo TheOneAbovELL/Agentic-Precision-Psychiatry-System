@@ -1,0 +1,32 @@
+GATE I - v1 Stage 1: protocol alignment - 2026-10-31 - PASS
+
+Protocol source: AIIMS Patna "normal protocol.pdf" (32-ch 10-20 cap, 512 Hz, 2 s epochs, +-100 uV, >= 40 clean
+epochs, average reference after ICA) and Tozzi et al. Nat Med 2024.
+
+Delivered:
+  - configs/profiles/protocol_32ch.yaml (real-data profile): std32_1010 montage, 250 Hz, band-pass 0.5-45 Hz +
+    50 Hz notch with harmonics (D-017: the protocol's 1-40 Hz processing band and 0.5 Hz FFT resolution are kept
+    as documented alternatives), ICA picard + EOG proxy + ICLabel, average reference after ICA, 2 s epochs,
+    peak-to-peak 200 uV (+-100 uV), >= 40 clean epochs, wPLI connectivity, log-loss early-stopping monitor,
+    label_provenance null until labels exist (D-001; training refuses without it)
+  - D-016 32-channel primary montage; 19 / 8 channels stay supported (montage YAML is the only channel count)
+  - D-022 graph nodes: electrode (default) | region (montage regions as cortical-node proxies; features v3
+    store graph_node / graph_adjacency; checkpoints record n_nodes and refuse a mismatch)
+  - long-recording benchmark scripts/benchmark_long_recording.py -> reports/benchmark/SYNTHETIC_long_recording.md
+      10 min, 32 ch, 1000 Hz: 229 s -> 77.5 s end to end ; 512 Hz: 125 s -> 54.3 s (300/300 epochs kept)
+      hotspots fixed: nonlinear features (vendored numba antropy kernels, batch + parallel, disk-cached JIT;
+      bit-identical to the reference implementation - tests/test_features_families.py), ICA fit capped at
+      max_fit_samples 40000 via an effective decimation (logged)
+  - antropy import cost 13.7 s removed from every process (kernels vendored, BSD-3 notice kept)
+
+Tests:
+  > python scripts/tasks.py test-all
+  385 tests: 383 passed, 2 failed -> both fixed and re-run (stale generated docs after new endpoints; a literal
+  32 used as batch size in tests/test_protocol32_e2e.py tripped the no-channel-count guard) ; coverage 86 %
+  tests/test_protocol32_e2e.py (slow): synthetic 32-ch protocol cohort -> preprocess -> features -> train ->
+  predict -> report with DRAFT + SYNTHETIC banners: PASS
+  tests/test_region_nodes.py (4), tests/test_hash_provenance.py (5): PASS
+  ruff: clean ; mypy src/qeeg_pipeline: no issues in 60 files ; ui-guard 0 unsafe DOM calls
+
+Not done here (stated, not hidden): no real 32-ch recordings; sLORETA source localisation and ERN from the
+protocol are out of scope for resting-state qEEG (docs/PROTOCOL_ALIGNMENT.md, Stage 7).

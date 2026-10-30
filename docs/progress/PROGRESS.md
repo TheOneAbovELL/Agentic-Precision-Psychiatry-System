@@ -860,3 +860,18 @@ generated workflow built error-file names from an unsanitised webhook-supplied s
 lost in Block G); ruff/mypy/hypothesis/pre-commit pinned in `requirements-dev.txt`; `scripts/tasks.py check`;
 `parallel-draft/` archived outside the repo.
 **Evidence**: `docs/progress/gates/H.txt` — 332 passed (full suite), coverage 88 %, ruff 138 → 0, mypy 100 → 0.
+
+## Stage 1 / Block I — protocol alignment — ✅ gate I passed
+**Done**: `protocol_32ch` real-data profile (D-016 32-channel primary, D-017 0.5–45 Hz + 50 Hz notch, protocol
+epoching and exclusion rules, wPLI, log-loss monitor); region graph nodes as an option (D-022, feature file v3);
+long-recording benchmark: a synthetic 10-minute 32-channel recording at 1000 Hz now takes 77.5 s end to end (was
+229 s), at 512 Hz 54.3 s (was 125 s) — nonlinear kernels vendored and batched (bit-identical), ICA fit capped.
+**Evidence**: `docs/progress/gates/I.txt`, `reports/benchmark/SYNTHETIC_long_recording.md`.
+
+## Stage 2 / Block J — the six biotypes — ✅ gate J passed
+**Done**: biotype registry as the single list of class ids (D-018); biotype-motivated generator and rebuilt
+cohorts; label provenance; protocol clustering provider; small-class policy (D-024); DRAFT knowledge base with
+Tozzi 2024 statements only (D-019); reference-group z-scores (D-020); report notes for task-dependent biotypes.
+Two real defects fixed on the way: drug names were not caught by the rationale validator; shared biomarkers were
+double-counted in the reference statistics.
+**Evidence**: `docs/progress/gates/J.txt`. Full suite 385 tests (383 + 2 fixed and re-run), coverage 86 %.

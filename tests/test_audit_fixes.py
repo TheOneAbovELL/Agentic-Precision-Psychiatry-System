@@ -17,14 +17,14 @@ from qeeg_pipeline.recommendation.biomarkers import ReferenceStats
 from qeeg_pipeline.recommendation.knowledge_base import KnowledgeBase, KnowledgeBaseError, load_knowledge_base
 from qeeg_pipeline.utils.names import UnsafeNameError, safe_name
 
-KB = "knowledge_base/subtype_profiles.placeholder.json"
+KB = "knowledge_base/subtype_profiles.json"
 SCHEMA = "knowledge_base/subtype_profiles.schema.json"
 
 
 # ---- H3: rationale validator cannot be dodged --------------------------------------------------------------
 def test_validator_catches_diagnosis_next_to_the_allowed_phrase() -> None:
     kb = load_knowledge_base(KB, SCHEMA)
-    prof = kb.get_profile("archetype_0")
+    prof = kb.get_profile("dc_sc_ac_plus")
     text = "x " * 30 + "this is definitely the right diagnosis of depression; model confidence is not a clinical certainty."
     problems = validate_rationale(text, prof)
     assert any("diagnos" in p for p in problems) and any("definitely" in p for p in problems)

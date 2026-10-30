@@ -34,13 +34,16 @@
 <table class="kv">
   <tr><td>Subject ID</td><td>{{ rec.subject_id }}</td></tr>
   <tr><td>Data source</td><td>{% if rec.synthetic %}SYNTHETIC (generated test data){% else %}recording{% endif %}</td></tr>
+  <tr><td>Training labels</td><td>{{ rec.provenance.label_source or "—" }}</td></tr>
+  {% if run_id %}<tr><td>Run</td><td class="mono">{{ run_id }}</td></tr>{% endif %}
   <tr><td>Model checkpoint</td><td class="mono">{{ rec.provenance.checkpoint_id or "—" }}</td></tr>
   <tr><td>Config / feature set / preprocessing</td><td class="mono">{{ rec.provenance.config_hash or "—" }} / {{ rec.provenance.feature_set_version or "—" }} / {{ rec.provenance.preprocess_config_hash or "—" }}</td></tr>
 </table>
 
 <h2 id="sec-prediction">2. Predicted subtype and model confidence</h2>
 <table class="kv">
-  <tr><td>Predicted subtype</td><td><b>{{ rec.predicted_subtype }}</b> — {{ rec.subtype_name }}</td></tr>
+  <tr><td>Predicted biotype</td><td><b>{{ rec.biotype_label or rec.predicted_subtype }}</b> — {{ rec.subtype_name }} <span class="muted">({{ rec.predicted_subtype }})</span></td></tr>
+  <tr><td>Resting-EEG recoverability</td><td>{{ rec.eeg_recoverability or "—" }}{% if rec.recoverability_note %}: {{ rec.recoverability_note }}{% endif %}</td></tr>
   <tr><td>Model confidence</td><td><b>{{ "%.2f"|format(rec.model_confidence) }}</b> (classifier probability for the predicted subtype)</td></tr>
   <tr><td>Class probabilities</td><td class="mono">{% for k, v in rec.class_probabilities.items() %}{{ k }}: {{ "%.2f"|format(v) }}{% if not loop.last %} · {% endif %}{% endfor %}</td></tr>
 </table>
@@ -48,13 +51,16 @@
 {% if rec.low_confidence_flag %}
 <div class="lowconf" id="lowconf">{{ rec.low_confidence_text }}</div>
 {% endif %}
+{% if rec.task_dependent %}
+<div class="lowconf" id="task-dependent">{{ rec.task_dependent_note }}</div>
+{% endif %}
 
 <h2 id="sec-findings">3. Supporting qEEG findings (subject vs. the subtype record's biomarkers)</h2>
 <table>
-  <tr><th>Biomarker</th><th>Where</th><th>Band</th><th>Expected</th><th>Subject value</th><th>Reference mean ± sd (n)</th><th>z</th><th>Direction</th><th>Status / note</th></tr>
+  <tr><th>qEEG expectation</th><th>Where</th><th>Band</th><th>Expected</th><th>Basis</th><th>Subject value</th><th>Reference mean ± sd (n)</th><th>z</th><th>Holds</th><th>Status / note</th></tr>
   {% for f in rec.supporting_findings %}
   <tr>
-    <td>{{ f.feature }}</td><td>{{ f.region_or_pair }}</td><td>{{ f.band or "—" }}</td><td>{{ f.expected_direction }}</td>
+    <td>{{ f.feature }}</td><td>{{ f.region_or_pair }}</td><td>{{ f.band or "—" }}</td><td>{{ "within norm" if f.expected_direction == "within_norm" else f.expected_direction }}</td><td>{{ f.basis }}</td>
     <td>{% if f.value is not none %}{{ "%.3f"|format(f.value) }}{% else %}—{% endif %}</td>
     <td>{% if f.reference_mean is not none %}{{ "%.3f"|format(f.reference_mean) }} ± {{ "%.3f"|format(f.reference_sd) }} ({{ f.reference_n }}){% else %}—{% endif %}</td>
     <td>{% if f.z is not none %}{{ "%+.2f"|format(f.z) }}{% else %}—{% endif %}</td>
@@ -63,7 +69,7 @@
   </tr>
   {% endfor %}
 </table>
-<p class="muted">Summary: {{ rec.findings_summary.n_direction_match }} of {{ rec.findings_summary.n_evaluated }} evaluable biomarkers point in the direction the record describes; {{ rec.findings_summary.n_not_evaluable }} not evaluable. z-scores are relative to the training cohort's mean and standard deviation.</p>
+<p class="muted">Summary: {{ rec.findings_summary.n_direction_match }} of {{ rec.findings_summary.n_evaluated }} evaluable expectations hold; {{ rec.findings_summary.n_not_evaluable }} not evaluable. z-scores are relative to {{ rec.provenance.reference_group or "the training cohort" }}. Every expectation marked "assumption" is a hypothesis of this project, not a published finding.</p>
 
 <h2 id="sec-charts">4. Subject qEEG charts</h2>
 <div class="charts">
@@ -78,6 +84,12 @@
   <tr><td>TMS target / modality</td><td>{{ rec.tms_target_modality }}</td></tr>
   <tr><td>Psychotherapy type</td><td>{{ rec.psychotherapy_type }}</td></tr>
 </table>
+{% if rec.evidence %}
+<table>
+  <tr><th>Field</th><th>Source statement</th><th>Source</th></tr>
+  {% for e in rec.evidence %}<tr><td>{{ e.field }}</td><td>{{ e.statement }}</td><td>{{ e.source }}, {{ e.page }}</td></tr>{% endfor %}
+</table>
+{% endif %}
 
 <h2 id="sec-rationale">6. Rationale</h2>
 <p>{{ rec.rationale }}</p>

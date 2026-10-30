@@ -8,7 +8,9 @@ QC record, and the disclaimer. ``REQUIRED_SECTIONS`` is checked by ``check_repor
 fails loudly.
 
 Watermark rule: the banner is shown unless BOTH the knowledge base is VERIFIED in clinical_review mode
-AND the data is not flagged synthetic. It is never removable by the template caller.
+AND the data is not flagged synthetic. It is never removable by the template caller. The knowledge-base part
+of the banner is the server's ``KnowledgeBase.watermark_text`` (PLACEHOLDER / DRAFT / development mode).
+A prediction of a task-dependent biotype carries the registry's note that resting EEG cannot recover it.
 """
 from __future__ import annotations
 
@@ -23,6 +25,7 @@ import numpy as np
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from qeeg_pipeline.recommendation.agent import Recommendation
+from qeeg_pipeline.recommendation.knowledge_base import WATERMARK_TEXT
 
 logger = logging.getLogger(__name__)
 
@@ -82,24 +85,25 @@ def connectivity_chart(matrix: np.ndarray, channels: list[str], label: str) -> s
 def render_report(rec: Recommendation, *, qc: dict[str, Any] | None, band_rel: dict[str, dict[str, float]] | None,
                   conn_matrix: np.ndarray | None, channels: list[str] | None, conn_label: str = "connectivity",
                   montage_name: str = "", data_source_real: bool = False, generated_at: str | None = None,
-                  kb_verified: bool | None = None) -> str:
+                  kb_verified: bool | None = None, kb_watermark: str | None = None, run_id: str | None = None) -> str:
     """Render the self-contained HTML. ``data_source_real`` must be True only for real (non-synthetic) data.
-    ``kb_verified`` is the SERVER's knowledge of the knowledge base (VERIFIED in clinical_review); when given it
-    overrides whatever the recommendation object claims, so a client cannot talk the watermark away."""
+    ``kb_verified`` / ``kb_watermark`` are the SERVER's knowledge of the knowledge base (VERIFIED in clinical_review;
+    its banner text); when given they override whatever the recommendation object claims, so a client cannot talk
+    the watermark away. Without them the status recorded in the recommendation's provenance decides."""
     env = Environment(loader=FileSystemLoader(str(TEMPLATE_DIR)), autoescape=select_autoescape(["html"]))
     template = env.get_template("clinician_report.html")
     verified = (rec.mode == "clinical_review" and rec.provenance.knowledge_base_status == "VERIFIED") \
         if kb_verified is None else bool(kb_verified)
     show_watermark = (not verified) or rec.synthetic or not data_source_real
-    banner = " / ".join(x for x in [
-        None if verified else "DEVELOPMENT - PLACEHOLDER KNOWLEDGE BASE",
-        "SYNTHETIC DATA" if rec.synthetic or not data_source_real else None] if x)
+    kb_text = None if verified else (kb_watermark or WATERMARK_TEXT.get(rec.provenance.knowledge_base_status or "",
+                                                                         WATERMARK_TEXT["PLACEHOLDER"]))
+    banner = " / ".join(x for x in [kb_text, "SYNTHETIC DATA" if rec.synthetic or not data_source_real else None] if x)
     html = template.render(
         rec=rec, qc=qc or {}, montage_name=montage_name, show_watermark=show_watermark, banner=banner,
         band_png=band_power_chart(band_rel) if band_rel else None,
         conn_png=connectivity_chart(conn_matrix, channels or [], conn_label) if conn_matrix is not None else None,
         generated_at=generated_at or datetime.now(UTC).isoformat(timespec="seconds"),
-        required_sections=REQUIRED_SECTIONS,
+        required_sections=REQUIRED_SECTIONS, run_id=run_id,
     )
     check_report(html, expect_watermark=show_watermark)
     return html

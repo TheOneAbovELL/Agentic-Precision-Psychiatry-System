@@ -1,0 +1,142 @@
+{
+  "schema_version": "1.1",
+  "status": "DRAFT",
+  "source_document": {
+    "title": "Tozzi L, Zhang X, Pines A, et al. Personalized brain circuit scores identify clinically distinct biotypes in depression and anxiety. Nat Med. 2024;30:2076-2087.",
+    "reference": "doi:10.1038/s41591-024-03057-9",
+    "verified_by": null,
+    "verified_on": null
+  },
+  "content_rules": "DRAFT v1 (decision D-019). Treatment fields contain only statements reported in the main text of Tozzi 2024; every other treatment field is the literal string [UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]. The source reports RELATIVE response compared with the other biotypes in exploratory comparisons; it does not establish efficacy for any biotype. Every qEEG expectation below is an ASSUMPTION of this project (basis: assumption), not a finding. Nothing here may be used clinically until a clinician verifies it.",
+  "profiles": [
+    {
+      "id": "dc_sc_ac_plus",
+      "name": "DC+SC+AC+ - Default-mode, salience and attention hyperconnectivity",
+      "status": "DRAFT",
+      "characteristic_biomarkers": [
+        {"feature": "conn_strength_wpli_alpha", "direction": "increased", "region_or_pair": "parietal", "band": "alpha", "threshold_z": 0.5,
+         "basis": "assumption", "source_note": "Project protocol draft (AIIMS Patna), 'EEG correlates of functional brain networks': default-mode abnormalities 'may correlate with altered alpha connectivity' (no primary citation given there). Direction chosen by this project to mirror the fMRI hyperconnectivity.",
+         "note": "sensor-level proxy for default-mode / attention connectivity"},
+        {"feature": "conn_strength_wpli_alpha", "direction": "increased", "region_or_pair": "frontal", "band": "alpha", "threshold_z": 0.5,
+         "basis": "assumption", "source_note": "As above; frontal-parietal alpha connectivity as a proxy for the attention circuit.",
+         "note": "sensor-level proxy"},
+        {"feature": "conn_global_wpli_beta", "direction": "increased", "region_or_pair": "global", "band": "beta", "threshold_z": 0.5,
+         "basis": "assumption", "source_note": "Project protocol draft: salience-network dysfunction 'may involve abnormal beta and gamma synchronization' (no primary citation given). Direction chosen by this project.",
+         "note": "sensor-level proxy for salience-circuit connectivity"}
+      ],
+      "interpretation": "Source definition (fMRI, Tozzi 2024 p. 2078): relative intrinsic hyperconnectivity within the default mode circuit and in the task-free salience and attention circuits. Defined from task-free connectivity, so a resting-state EEG proxy is plausible but unvalidated. The qEEG expectations listed for this profile are assumptions of this project.",
+      "pharmacotherapy_class": "[UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]",
+      "tms_target_modality": "[UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]",
+      "psychotherapy_type": "Behavioural problem-solving therapy integrated with behavioural activation (I-CARE). Tozzi 2024 reported a better response to I-CARE in this biotype than in the other biotypes (exploratory comparison, P = 0.037; responders 42 %, remitters 25 %).",
+      "evidence": [
+        {"field": "psychotherapy_type", "statement": "The biotype DC+SC+AC+ responded better to I-CARE compared with other biotypes (ES = -0.612, P = 0.037, responders = 42 %, remitters = 25 %).", "source": "Tozzi 2024", "page": "p. 2081"}
+      ],
+      "references": [{"citation": "Tozzi L, Zhang X, Pines A, et al. Nat Med. 2024;30:2076-2087. doi:10.1038/s41591-024-03057-9", "verified": false, "verified_by": null, "verified_on": null}],
+      "notes": "DRAFT. Relative response in an exploratory comparison is not evidence of efficacy."
+    },
+    {
+      "id": "ac_minus",
+      "name": "AC− - Attention hypoconnectivity",
+      "status": "DRAFT",
+      "characteristic_biomarkers": [
+        {"feature": "conn_strength_wpli_alpha", "direction": "decreased", "region_or_pair": "parietal", "band": "alpha", "threshold_z": 0.5,
+         "basis": "assumption", "source_note": "Direct sensor-level analogue of the fMRI definition (reduced fronto-parietal attention-circuit connectivity); no EEG literature reference has been supplied.",
+         "note": "sensor-level proxy for attention-circuit connectivity"},
+        {"feature": "conn_strength_wpli_alpha", "direction": "decreased", "region_or_pair": "frontal", "band": "alpha", "threshold_z": 0.5,
+         "basis": "assumption", "source_note": "As above.",
+         "note": "sensor-level proxy"}
+      ],
+      "interpretation": "Source definition (fMRI, Tozzi 2024 p. 2078): a relative reduction in intrinsic connectivity specific to the attention circuit. Defined from task-free connectivity, so a resting-state EEG proxy is plausible but unvalidated. The qEEG expectations listed for this profile are assumptions of this project.",
+      "pharmacotherapy_class": "[UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]",
+      "tms_target_modality": "[UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]",
+      "psychotherapy_type": "No psychotherapy type is supported for this biotype by the source. Caution: Tozzi 2024 reported a comparatively worse response to I-CARE (behavioural problem-solving therapy integrated with behavioural activation) in this biotype (exploratory comparison, P = 0.002; responders 26 %, remitters 22 %).",
+      "evidence": [
+        {"field": "psychotherapy_type", "statement": "The AC- biotype had comparatively worse response to I-CARE (ES = 0.593, P = 0.002, responders = 26 %, remitters = 22 %).", "source": "Tozzi 2024", "page": "p. 2081"}
+      ],
+      "references": [{"citation": "Tozzi L, Zhang X, Pines A, et al. Nat Med. 2024;30:2076-2087. doi:10.1038/s41591-024-03057-9", "verified": false, "verified_by": null, "verified_on": null}],
+      "notes": "DRAFT. The source finding is a caution against one therapy, not a recommendation of another."
+    },
+    {
+      "id": "nsa_pa_plus",
+      "name": "NSA+PA+ - Sad-elicited negative affect with positive affect hyperactivation",
+      "status": "DRAFT",
+      "characteristic_biomarkers": [
+        {"feature": "rel_gamma", "direction": "increased", "region_or_pair": "frontal", "band": "gamma", "threshold_z": 0.5,
+         "basis": "assumption", "source_note": "Project protocol draft: reward dysfunction 'may involve altered frontal alpha and gamma oscillations' (no primary citation; the protocol gives no direction - the direction is this project's choice).",
+         "note": "the definition is task-evoked; this resting-state proxy cannot recover it"},
+        {"feature": "asym_alpha", "direction": "increased", "region_or_pair": "F3_F4", "band": "alpha", "threshold_z": 0.5,
+         "basis": "assumption", "source_note": "Project protocol draft lists altered frontal alpha asymmetry among qEEG findings in depression (no primary citation; direction chosen by this project).",
+         "note": "log(right) - log(left) alpha power at F3/F4"}
+      ],
+      "interpretation": "Source definition (fMRI, Tozzi 2024 p. 2078): heightened activity during conscious emotion processing, within the negative affect circuit evoked by sad stimuli and the positive affect circuit evoked by happy stimuli. This definition is task-evoked (emotional faces) and cannot be recovered from resting-state EEG; the qEEG expectations listed for this profile are assumptions of this project.",
+      "pharmacotherapy_class": "[UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]",
+      "tms_target_modality": "[UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]",
+      "psychotherapy_type": "[UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]",
+      "evidence": [],
+      "references": [{"citation": "Tozzi L, Zhang X, Pines A, et al. Nat Med. 2024;30:2076-2087. doi:10.1038/s41591-024-03057-9", "verified": false, "verified_by": null, "verified_on": null}],
+      "notes": "DRAFT. The main text of the source reports no treatment-response difference for this biotype."
+    },
+    {
+      "id": "ca_plus",
+      "name": "CA+ - Cognitive control hyperactivation",
+      "status": "DRAFT",
+      "characteristic_biomarkers": [
+        {"feature": "rel_theta", "direction": "increased", "region_or_pair": "Fz", "band": "theta", "threshold_z": 0.5,
+         "basis": "assumption", "source_note": "Project protocol draft: cognitive control dysfunction 'may be reflected in frontal midline theta activity' (no primary citation; direction chosen by this project to mirror hyperactivation).",
+         "note": "frontal midline theta; the definition is task-evoked"},
+        {"feature": "rel_theta", "direction": "increased", "region_or_pair": "frontal", "band": "theta", "threshold_z": 0.5,
+         "basis": "assumption", "source_note": "As above.",
+         "note": "frontal region mean"}
+      ],
+      "interpretation": "Source definition (fMRI, Tozzi 2024 p. 2078): increased activity within the cognitive control circuit during the inhibition of NoGo stimuli. This definition is task-evoked (Go-NoGo) and cannot be recovered from resting-state EEG; the qEEG expectations listed for this profile are assumptions of this project.",
+      "pharmacotherapy_class": "Venlafaxine XR (serotonin-noradrenaline reuptake inhibitor). Tozzi 2024 reported a better response to venlafaxine in this biotype than in the other biotypes (exploratory comparison, P = 0.034; responders 64 %, remitters 40 %).",
+      "tms_target_modality": "[UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]",
+      "psychotherapy_type": "[UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]",
+      "evidence": [
+        {"field": "pharmacotherapy_class", "statement": "This biotype showed a better response to venlafaxine compared with the others (ES = -0.426, P = 0.034, responders = 64 %, remitters = 40 %).", "source": "Tozzi 2024", "page": "p. 2082"}
+      ],
+      "references": [{"citation": "Tozzi L, Zhang X, Pines A, et al. Nat Med. 2024;30:2076-2087. doi:10.1038/s41591-024-03057-9", "verified": false, "verified_by": null, "verified_on": null}],
+      "notes": "DRAFT. The drug-class label (serotonin-noradrenaline reuptake inhibitor) is the standard pharmacological class of venlafaxine, added by this project for the field name; the source names the drug."
+    },
+    {
+      "id": "ntcc_ca_minus",
+      "name": "NTCC−CA− - Cognitive control hypoactivation with conscious threat-elicited negative affect hypoconnectivity",
+      "status": "DRAFT",
+      "characteristic_biomarkers": [
+        {"feature": "rel_theta", "direction": "decreased", "region_or_pair": "Fz", "band": "theta", "threshold_z": 0.5,
+         "basis": "assumption", "source_note": "Project protocol draft: cognitive control dysfunction 'may be reflected in frontal midline theta activity' (no primary citation; direction chosen by this project to mirror hypoactivation).",
+         "note": "frontal midline theta; the definition is task-evoked"},
+        {"feature": "conn_strength_wpli_theta", "direction": "decreased", "region_or_pair": "frontal", "band": "theta", "threshold_z": 0.5,
+         "basis": "assumption", "source_note": "Sensor-level analogue chosen by this project for the loss of threat-elicited negative affect connectivity; no EEG literature reference has been supplied, and the circuit's subcortical part (amygdala) is not visible to scalp EEG.",
+         "note": "sensor-level proxy"}
+      ],
+      "interpretation": "Source definition (fMRI, Tozzi 2024 p. 2078): a relative loss of functional connectivity within the negative affect circuit during conscious processing of threat faces, and reduced activity within the cognitive control circuit during the inhibition of NoGo stimuli. This definition is task-evoked and cannot be recovered from resting-state EEG; the qEEG expectations listed for this profile are assumptions of this project. The source cluster was small (n = 15).",
+      "pharmacotherapy_class": "[UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]",
+      "tms_target_modality": "[UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]",
+      "psychotherapy_type": "[UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]",
+      "evidence": [],
+      "references": [{"citation": "Tozzi L, Zhang X, Pines A, et al. Nat Med. 2024;30:2076-2087. doi:10.1038/s41591-024-03057-9", "verified": false, "verified_by": null, "verified_on": null}],
+      "notes": "DRAFT. The main text of the source reports no treatment-response difference for this biotype."
+    },
+    {
+      "id": "no_dysfunction",
+      "name": "DXSXAXNXPXCX - Intact activation and connectivity",
+      "status": "DRAFT",
+      "characteristic_biomarkers": [
+        {"feature": "conn_global_wpli_alpha", "direction": "within_norm", "region_or_pair": "global", "band": "alpha", "threshold_z": 1.0,
+         "basis": "assumption", "source_note": "Direct analogue of the definition (no substantial deviation from the reference); 'within norm' means |z| below the threshold.",
+         "note": "global alpha connectivity within the reference range"},
+        {"feature": "rel_theta", "direction": "within_norm", "region_or_pair": "frontal", "band": "theta", "threshold_z": 1.0,
+         "basis": "assumption", "source_note": "As above.",
+         "note": "frontal theta within the reference range"}
+      ],
+      "interpretation": "Source definition (fMRI, Tozzi 2024 p. 2078): not differentiated by a substantial circuit dysfunction relative to the other biotypes or to the healthy norm. Resting-state EEG can only check the absence of task-free deviations; the task-evoked half of the definition cannot be checked. The qEEG expectations listed for this profile are assumptions of this project.",
+      "pharmacotherapy_class": "[UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]",
+      "tms_target_modality": "[UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]",
+      "psychotherapy_type": "[UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]",
+      "evidence": [],
+      "references": [{"citation": "Tozzi L, Zhang X, Pines A, et al. Nat Med. 2024;30:2076-2087. doi:10.1038/s41591-024-03057-9", "verified": false, "verified_by": null, "verified_on": null}],
+      "notes": "DRAFT. The main text of the source reports no treatment-response difference for this biotype."
+    }
+  ]
+}

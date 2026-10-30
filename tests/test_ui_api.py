@@ -43,7 +43,8 @@ def _make(tmp_path, key=None, monkeypatch=None, fail=False):
     (reports / "S1_report.html").write_text("<html>report</html>")
     (tmp_path / "evil.html").write_text("secret")
     state = types.SimpleNamespace(work_dir=tmp_path / "work", reports_dir=reports, checkpoint_meta={"x": 1},
-                                  kb=types.SimpleNamespace(status="PLACEHOLDER", mode="demo", watermark=True),
+                                  kb=types.SimpleNamespace(status="DRAFT", mode="demo", watermark=True,
+                                                           watermark_text="DRAFT KNOWLEDGE BASE - NOT CLINICALLY VERIFIED"),
                                   resolve_input=lambda p: Path(p))
     cfg = types.SimpleNamespace(api=types.SimpleNamespace(max_upload_mb=1, max_runs=3), agent=types.SimpleNamespace(disclaimer="D"))
     app = FastAPI()
@@ -54,7 +55,7 @@ def _make(tmp_path, key=None, monkeypatch=None, fail=False):
         return Pred({"subject_id": "S1", "predicted_subtype": "A", "model_confidence": 0.8, "synthetic": True,
                      "class_probabilities": {"A": 0.8, "B": 0.2}})
 
-    def report(p, r, n):
+    def report(p, r, n, run_id=None):
         return types.SimpleNamespace(model_dump=lambda: {"html_path": str(reports / "S1_report.html"), "watermarked": True})
 
     from qeeg_pipeline.montage import load_montage

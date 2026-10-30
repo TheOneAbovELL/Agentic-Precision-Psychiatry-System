@@ -1,14 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "qeeg-pipeline/subtype_profiles.schema.json",
-  "title": "Subtype profile knowledge base",
-  "description": "One record per predefined subtype. Content must come only from the project's authoritative source; placeholder records carry status PLACEHOLDER and are refused in clinical_review mode.",
+  "title": "Subtype (biotype) profile knowledge base",
+  "description": "One record per biotype in knowledge_base/biotypes.yaml. Content may come only from a cited source; anything unsourced is the literal string [UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]. PLACEHOLDER and DRAFT content is refused in clinical_review mode and every output is watermarked.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "status", "source_document", "profiles"],
   "properties": {
-    "schema_version": {"type": "string", "const": "1.0"},
+    "schema_version": {"type": "string", "enum": ["1.0", "1.1"]},
     "status": {"type": "string", "enum": ["PLACEHOLDER", "DRAFT", "VERIFIED"]},
+    "content_rules": {"type": "string", "description": "how the content was sourced (shown to reviewers)"},
     "source_document": {
       "type": "object",
       "additionalProperties": false,
@@ -32,13 +33,18 @@
       "additionalProperties": false,
       "required": ["feature", "direction", "region_or_pair", "band"],
       "properties": {
-        "feature": {"type": "string", "description": "feature name from docs/feature_dictionary.md with <band> filled in, e.g. rel_theta, asym_alpha, conn_global_wpli, sample_entropy"},
-        "direction": {"type": "string", "enum": ["increased", "decreased"]},
+        "feature": {"type": "string", "description": "feature name from docs/feature_dictionary.md with <band> filled in, e.g. rel_theta, asym_alpha, conn_global_wpli_alpha, conn_strength_wpli_alpha"},
+        "direction": {"type": "string", "enum": ["increased", "decreased", "within_norm"], "description": "within_norm = |z| below threshold_z (default 1.0)"},
         "region_or_pair": {"type": "string", "description": "montage region (frontal, ...), homologous pair as LEFT_RIGHT (F3_F4), a channel name, or global"},
         "band": {"type": ["string", "null"]},
-        "threshold_z": {"type": ["number", "null"], "description": "optional |z| at which the finding counts as present; null = direction only"},
+        "threshold_z": {"type": ["number", "null"], "description": "|z| at which the finding counts as present (within_norm: below which it counts as normal); null = direction only"},
+        "basis": {"type": "string", "enum": ["literature", "assumption"], "description": "literature requires a reference; assumption = this project's hypothesis"},
+        "source_note": {"type": "string", "description": "where the expectation comes from, in plain words"},
+        "reference": {"type": ["string", "null"]},
         "note": {"type": "string"}
-      }
+      },
+      "if": {"properties": {"basis": {"const": "literature"}}, "required": ["basis"]},
+      "then": {"required": ["reference"], "properties": {"reference": {"type": "string", "minLength": 10}}}
     },
     "reference": {
       "type": "object",
@@ -49,6 +55,17 @@
         "verified": {"type": "boolean"},
         "verified_by": {"type": ["string", "null"]},
         "verified_on": {"type": ["string", "null"], "format": "date"}
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "statement", "source", "page"],
+      "properties": {
+        "field": {"type": "string", "enum": ["pharmacotherapy_class", "tms_target_modality", "psychotherapy_type", "interpretation"]},
+        "statement": {"type": "string", "minLength": 10, "description": "the source's own statement"},
+        "source": {"type": "string"},
+        "page": {"type": "string"}
       }
     },
     "profile": {
@@ -65,6 +82,7 @@
         "pharmacotherapy_class": {"type": "string", "minLength": 1},
         "tms_target_modality": {"type": "string", "minLength": 1},
         "psychotherapy_type": {"type": "string", "minLength": 1},
+        "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}},
         "references": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/reference"}},
         "notes": {"type": "string"}
       }

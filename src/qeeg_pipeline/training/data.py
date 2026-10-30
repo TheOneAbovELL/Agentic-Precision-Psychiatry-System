@@ -27,8 +27,8 @@ logger = logging.getLogger(__name__)
 class SubjectArrays:
     subject_id: str
     epochs: np.ndarray      # (n, C, T) µV
-    node: np.ndarray        # (n, C, F)
-    adj: np.ndarray         # (n, bands, C, C)
+    node: np.ndarray        # (n, G, F) graph node features (G = channels, or regions with node_definition=region)
+    adj: np.ndarray         # (n, bands, G, G)
     features: SubjectFeatures
 
 
@@ -39,7 +39,8 @@ def load_subject_arrays(features_dir: str | Path, subject_ids: Iterable[str]) ->
         if not p.exists():
             raise FeatureArtifactError(f"no feature file for subject {sid} in {features_dir}")
         sf = load_subject_features(p)
-        out[sid] = SubjectArrays(sid, sf.load_epochs(), sf.node, sf.adjacency, sf)
+        assert sf.graph_node is not None and sf.graph_adjacency is not None
+        out[sid] = SubjectArrays(sid, sf.load_epochs(), sf.graph_node, sf.graph_adjacency, sf)
     return out
 
 
@@ -103,7 +104,7 @@ class EpochDataset(Dataset):
         self.y = torch.from_numpy(np.concatenate(ys))
         self.subjects = np.array(sids)
         self.n_channels, self.n_times = self.epochs.shape[1], self.epochs.shape[2]
-        self.n_node_features = self.node.shape[2]
+        self.n_nodes, self.n_node_features = self.node.shape[1], self.node.shape[2]
 
     def __len__(self) -> int:
         return len(self.y)
