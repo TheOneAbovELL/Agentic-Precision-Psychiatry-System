@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from qeeg_pipeline.config import load_config
-from qeeg_pipeline.data.synthetic import generate_subject, subject_seed, to_raw
+from qeeg_pipeline.data.synthetic import generate_subject, reference_archetype, subject_seed, to_raw
 from qeeg_pipeline.montage import load_montage
 from qeeg_pipeline.preprocessing.base import PreprocessingError
 from qeeg_pipeline.preprocessing.epoching import epochs_to_array_uv, expected_epoch_count, make_epochs, rereference
@@ -24,7 +24,7 @@ def raw_with(cfg, mname: str, dur: float, blink_rate: float, seed: int = 0):
     syn = cfg.synthetic.model_copy(update={"artifacts": cfg.synthetic.artifacts.model_copy(update={
         "blink_rate_per_min": blink_rate, "muscle_rate_per_min": 0.0, "bad_channel_prob": 0.0, "line_noise_uv": 0.0})})
     m = load_montage(mname)
-    data, inj = generate_subject(syn, m, syn.archetypes[0], subject_seed(31, 0, seed), duration_s=dur)
+    data, inj = generate_subject(syn, m, reference_archetype(syn), subject_seed(31, 0, seed), duration_s=dur)
     raw, _ = filter_and_resample(to_raw(data, m, syn.fs_hz, syn.meas_date), cfg.preprocess)
     return raw, m, inj
 

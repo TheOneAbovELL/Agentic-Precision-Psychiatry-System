@@ -47,7 +47,7 @@ def test_end_to_end_from_scratch(tmp_path: Path) -> None:
     run_dir = tmp_path / "run"
     run_cross_validation(cfg, m, d / "proc" / "features", labels, spec, class_names, branches=["cnn", "gcn", "transformer"],
                          run_dir=run_dir, tag="e2e", seed=0)
-    kb = load_knowledge_base("knowledge_base/subtype_profiles.placeholder.json", "knowledge_base/subtype_profiles.schema.json")
+    kb = load_knowledge_base("knowledge_base/subtype_profiles.json", "knowledge_base/subtype_profiles.schema.json")
     table = pd.read_csv(d / "proc" / "features" / "subject_table.csv")
     stats_path = ReferenceStats().fit(table, spec.dev, kb, m).save(run_dir / "reference_stats.json")
 
@@ -62,7 +62,7 @@ def test_end_to_end_from_scratch(tmp_path: Path) -> None:
     body = r.json()
     assert body["prediction"]["predicted_subtype"] in class_names and body["prediction"]["n_epochs"] == 16
     assert body["recommendation"]["safety_disclaimer"].startswith("AI-generated")
-    assert body["recommendation"]["watermark"] and "PLACEHOLDER" in body["recommendation"]["watermark"]
+    assert body["recommendation"]["watermark"] and "DRAFT KNOWLEDGE BASE" in body["recommendation"]["watermark"]
     report = Path(body["report"]["html_path"])
     html = report.read_text(encoding="utf-8")
     assert report.exists() and 'id="watermark"' in html and "not clinical certainty" in html and "new_subject" in html

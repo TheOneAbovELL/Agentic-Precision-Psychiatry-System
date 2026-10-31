@@ -1,0 +1,13 @@
+GATE M - v1 Stage 5: orchestration - 2026-10-31 - PASS (fallback path; n8n NOT executed)
+
+n8n route (D-025): Docker absent (no admin); npm install with native builds failed (2026-10-12);
+  npm install --ignore-scripts n8n@2.42.7 + npm rebuild sqlite3 succeeded, `n8n --version` = 2.42.7, but
+  `n8n import:workflow` refuses Node 22.19.0 (requires >= 24) -> docs/orchestration_evidence/n8n_attempt_2026-10-31.txt.
+  Not worked around by patching n8n's version check; a Node 24 download needs the user's go-ahead.
+Tested fallback: scripts/watch_folder.py (tests/test_watch_folder.py: success, rejected recording without retry,
+  API down, no model, existing files ignored + new file processed, Python/JavaScript sanitisation parity in Node)
+One-command demo: python start.py --watch DIR - live run: "Patient 25.edf" -> Patient_25 summary + watermarked
+  report in 11.5 s; broken.edf -> errors/broken_<ms>_error.json (stage analyze, HTTP 422)
+  -> docs/orchestration_evidence/
+Also: the workflow export is regenerated and checked by scripts/gen_docs.py --check and validated by
+  scripts/validate_n8n_workflow.py (tasks.py workflow: pass).

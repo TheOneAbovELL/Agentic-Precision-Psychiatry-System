@@ -14,7 +14,7 @@ import json
 import shutil
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -50,7 +50,9 @@ def run(file: Path, base_url: str, out_dir: Path, errors_dir: Path, subject_id: 
     t_all = time.perf_counter()
     with httpx.Client(base_url=base_url, timeout=timeout) as client:
         try:
-            t = time.perf_counter(); call(client, "health", "/health"); timing["health"] = time.perf_counter() - t
+            t = time.perf_counter()
+            call(client, "health", "/health")
+            timing["health"] = time.perf_counter() - t
             t = time.perf_counter()
             v = call(client, "validate", "/validate", {"path": str(file), "subject_id": sid})
             timing["validate"] = time.perf_counter() - t
@@ -74,7 +76,7 @@ def run(file: Path, base_url: str, out_dir: Path, errors_dir: Path, subject_id: 
         except StageFailure as exc:
             errors_dir.mkdir(parents=True, exist_ok=True)
             record = {"stage": exc.stage, "file": str(file), "subject_id": sid, "status": exc.status, "detail": exc.detail,
-                      "at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "timing_s": {k: round(v, 3) for k, v in timing.items()}}
+                      "at": datetime.now(UTC).isoformat(timespec="seconds"), "timing_s": {k: round(v, 3) for k, v in timing.items()}}
             p = errors_dir / f"{sid}_{exc.stage}.json"
             p.write_text(json.dumps(record, indent=1), encoding="utf-8")
             return {"ok": False, "error_file": str(p), **record}

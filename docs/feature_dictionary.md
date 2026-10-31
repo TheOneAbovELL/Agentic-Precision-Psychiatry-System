@@ -1,6 +1,6 @@
 # Feature dictionary
 
-Generated from `src/qeeg_pipeline/features/registry.py` (feature set version **0.1.0**). Do not edit by hand; run `python scripts/make_feature_dictionary.py`.
+Generated from `src/qeeg_pipeline/features/registry.py` (feature set version **0.1.0**). Do not edit by hand; run `python scripts/gen_docs.py`.
 
 Units: the pipeline works in microvolts (MNE's volts x 1e6). Absolute power depends on amplifier gain, reference and montage, so cross-dataset comparisons should prefer relative power and ratios. Band edges and all parameters come from `configs/features.yaml`. Nothing here is a clinical statement.
 
@@ -12,7 +12,9 @@ Units: the pipeline works in microvolts (MNE's volts x 1e6). Absolute power depe
 | `ratio_<bandA>_<bandB>` | spectral | ratio | `(channels,)` | Absolute power of bandA divided by absolute power of bandB (e.g. theta/beta). | Commonly reported ratio; interpretation is left to the clinician. | 0.1.0 |
 | `asym_<band>_<left>_<right>` | spectral | log ratio | `(pairs,)` | log(abs power right) - log(abs power left) for a homologous pair from the montage; positive = more right power. | Pairs come from configs/montages/<name>.yaml; skipped with a warning if absent. | 0.1.0 |
 | `region_<region>_abs_<band>` | spectral | µV² | `(regions,)` | Mean absolute band power over the montage region's channels. | Regions come from the montage file. | 0.1.0 |
-| `conn_<measure>_<band>` | connectivity | 0-1 | `(channels, channels)` | Pairwise connectivity per band, symmetric, diagonal set to config value (0). wpli = weighted phase-lag index |E[Im S_xy]| / E[|Im S_xy|]; coh = magnitude-squared coherence; plv = phase-locking value. | Vinck et al. 2011 (wPLI); computed per epoch with mne_connectivity.spectral_connectivity_time. | 0.1.0 |
+| `conn_<measure>_<band>` | connectivity | 0-1 | `(channels, channels)` | Pairwise connectivity per band, symmetric, diagonal set to config value (0). wpli = weighted phase-lag index |E[Im S_xy]| / E[|Im S_xy|]; coh = magnitude-squared coherence; plv = phase-locking value. | Vinck et al. 2011 (wPLI); per epoch via the 'mne' backend (multitaper, spectral_connectivity_time) or the 'fft' backend (Welch segments, dev default; D-012). | 0.1.0 |
+| `conn_strength_<measure>_<band>` | connectivity | 0-1 | `(channels,)` | Per-channel mean connectivity to all other channels in the band (row mean excluding the diagonal); joins the GCN node features when node_connectivity_strength is true. | Derived from conn_<measure>_<band>. | 0.1.0 |
+| `conn_global_<measure>_<band>` | connectivity | 0-1 | `(1,)` | Mean of the off-diagonal connectivity matrix in the band (one number per epoch). | Derived from conn_<measure>_<band>; used in the flat table and as a global biomarker. | 0.1.0 |
 | `hjorth_activity` | nonlinear | µV² | `(channels,)` | Variance of the signal. | Hjorth 1970. | 0.1.0 |
 | `hjorth_mobility` | nonlinear | dimensionless (rad/sample) | `(channels,)` | sqrt(var(dx/dt) / var(x)); 0 for a constant signal. | Hjorth 1970. | 0.1.0 |
 | `hjorth_complexity` | nonlinear | dimensionless | `(channels,)` | mobility(dx/dt) / mobility(x); ~1 for a pure sine, larger for broadband noise; 0 for a constant signal. | Hjorth 1970. | 0.1.0 |

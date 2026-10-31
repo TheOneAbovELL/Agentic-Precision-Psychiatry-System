@@ -1,0 +1,25 @@
+GATE L - v1 Stage 4: automated vs manual benchmark - 2026-10-31 - PASS
+
+Automated side (scripts/benchmark_automated.py, SYNTHETIC, bundle-synthetic_protocol32-20261031-051151-c74d0a):
+  > python scripts/benchmark_automated.py --bundle experiments/bundle-synthetic_protocol32-20261031-051151-c74d0a
+  12 held-out recordings (32 ch, 100 s, 250 Hz), each run through the library call, the API twice and the
+  watch-folder chain against a real local server -> reports/benchmark/automated_benchmark.{json,md}
+    end-to-end per recording: median 9.4 s (7.5-14.1 s); model part 8.9 s of it
+    agentic part: recommendation 5 ms, report 440 ms (median)
+    repeat consistency: 100 % identical class, largest probability difference 0
+    library vs API vs watch folder: 100 % identical class; watch-folder chain median 9.7 s
+
+Manual side (scripts/manual_rating_template.py):
+  > python scripts/manual_rating_template.py export --bundle experiments/bundle-synthetic_protocol32-20261031-051151-c74d0a
+    -> benchmark/rating_packet_<bundle>/: 12 blinded items (qEEG summary only, no model output), rating_form.html,
+       rating_sheet.csv, key.csv (kept away from raters), README
+  > python scripts/manual_rating_template.py simulate --packet benchmark/rating_packet_<bundle> --raters 3 --accuracy 0.6
+    SIMULATED RATERS - NOT CLINICAL DATA: Fleiss' kappa 0.26 (fair), agreement with the automated output 50 / 67 / 50 %,
+    median time per item about 4.5 min. These numbers only prove the harness; the simulated accuracy (0.6) and
+    timing (4 min) are parameters I chose, not measurements.
+  ingest refuses sheets with SIM- rater ids; real sheets produce results.json without a watermark
+  (tests/test_manual_rating.py). The UI Benchmark screen shows both sides with the watermark.
+
+What the user must supply for a real comparison: psychiatrists' or technicians' rating sheets for the packet
+(and ideally real recordings), recorded with start/finish times. Fixed in passing: the comparison table printed
+"9.311499999999999 s" and "1.0 identical outputs".

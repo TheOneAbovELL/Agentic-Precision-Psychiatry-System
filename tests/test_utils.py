@@ -109,3 +109,19 @@ def test_disk_guard_warns_and_fails(tmp_path: Path, caplog: pytest.LogCaptureFix
     assert "above" in caplog.text
     with pytest.raises(DiskBudgetExceeded):
         check_disk_budget(tmp_path, warn_mb=1.0, fail_mb=2.0)
+
+
+def test_git_dirty_means_uncommitted_tracked_changes(tmp_path: Path) -> None:
+    import subprocess
+    def git(*a: str) -> None:
+        subprocess.run(["git", "-c", "user.email=t@example.invalid", "-c", "user.name=t", *a], cwd=tmp_path, check=True,
+                       capture_output=True)
+    git("init", "-q")
+    (tmp_path / "a.txt").write_text("1")
+    git("add", "a.txt")
+    git("commit", "-q", "-m", "init")
+    (tmp_path / "experiments").mkdir()
+    (tmp_path / "experiments" / "new_run.json").write_text("{}")      # a new run folder is not a code change
+    assert git_info(tmp_path)["dirty"] is False
+    (tmp_path / "a.txt").write_text("2")
+    assert git_info(tmp_path)["dirty"] is True

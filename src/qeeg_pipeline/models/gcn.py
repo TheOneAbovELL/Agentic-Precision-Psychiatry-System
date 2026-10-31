@@ -13,8 +13,13 @@ Normalisation: A_hat = A + I (self-loops), D = row sums of A_hat, propagation = 
 """
 from __future__ import annotations
 
+import logging
+
 import torch
 from torch import nn
+
+logger = logging.getLogger(__name__)
+IMPLEMENTATIONS = ("dense", "pyg")
 
 
 def normalise_adjacency(adj: torch.Tensor, add_self_loops: bool = True) -> torch.Tensor:
@@ -40,16 +45,23 @@ class DenseGCNLayer(nn.Module):
 class GCNBranch(nn.Module):
     def __init__(self, n_channels: int, n_node_features: int, *, hidden: int = 32, n_layers: int = 2,  # not-a-channel-count
                  embedding_dim: int = 32, dropout: float = 0.2, pooling: str = "attention", band_mode: str = "mean",  # not-a-channel-count
-                 n_classes: int | None = None) -> None:
+                 n_classes: int | None = None, implementation: str = "dense") -> None:
         super().__init__()
         if pooling not in ("mean", "attention"):
             raise ValueError(f"unknown pooling '{pooling}' (mean | attention)")
         if band_mode not in ("mean", "first"):
             raise ValueError(f"unknown band_mode '{band_mode}' (mean | first)")
+        if implementation not in IMPLEMENTATIONS:
+            raise ValueError(f"unknown GCN implementation '{implementation}' ({' | '.join(IMPLEMENTATIONS)})")
+        if implementation == "pyg" and not pyg_available():
+            logger.warning("model.branches.gcn.implementation=pyg but torch_geometric is not importable: "
+                           "using the dense layer (identical maths, D-013)")
+            implementation = "dense"
         self.n_channels, self.n_node_features, self.embedding_dim = n_channels, n_node_features, embedding_dim
-        self.pooling, self.band_mode = pooling, band_mode
+        self.pooling, self.band_mode, self.implementation = pooling, band_mode, implementation
         dims = [n_node_features] + [hidden] * n_layers
-        self.layers = nn.ModuleList(DenseGCNLayer(dims[i], dims[i + 1]) for i in range(n_layers))
+        layer_cls = PyGGCNLayer if implementation == "pyg" else DenseGCNLayer
+        self.layers = nn.ModuleList(layer_cls(dims[i], dims[i + 1]) for i in range(n_layers))
         self.norms = nn.ModuleList(nn.LayerNorm(hidden) for _ in range(n_layers))
         self.dropout = nn.Dropout(dropout)
         self.att = nn.Linear(hidden, 1) if pooling == "attention" else None
@@ -67,7 +79,9 @@ class GCNBranch(nn.Module):
     def embed(self, x: torch.Tensor, adj: torch.Tensor, return_importance: bool = False):
         if x.ndim != 3 or x.shape[1] != self.n_channels or x.shape[2] != self.n_node_features:
             raise ValueError(f"expected node features (batch, {self.n_channels}, {self.n_node_features}), got {tuple(x.shape)}")
-        a = normalise_adjacency(self.combine_bands(adj))
+        combined = self.combine_bands(adj)
+        # the dense layer takes the normalised adjacency; GCNConv adds self-loops and normalises itself
+        a = normalise_adjacency(combined) if self.implementation == "dense" else combined
         h = x
         for layer, norm in zip(self.layers, self.norms):
             h = self.dropout(torch.relu(norm(layer(h, a))))

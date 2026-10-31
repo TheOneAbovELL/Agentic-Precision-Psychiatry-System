@@ -9,13 +9,26 @@ import pandas as pd
 import pytest
 
 from qeeg_pipeline.training.labels import (
-    ClusterLabels, FileLabels, LabelError, Rule, RuleLabels, class_distribution, encode,
+    ClusterLabels,
+    FileLabels,
+    LabelError,
+    Rule,
+    RuleLabels,
+    class_distribution,
+    encode,
 )
 from qeeg_pipeline.training.splits import (
-    LeakageError, SplitError, SplitSpec, check_no_leakage, load_splits, make_splits, save_splits, shuffle_labels,
+    LeakageError,
+    SplitError,
+    SplitSpec,
+    check_no_leakage,
+    load_splits,
+    make_splits,
+    save_splits,
+    shuffle_labels,
 )
 
-CLASSES = [f"archetype_{i}" for i in range(6)]
+CLASSES = ["dc_sc_ac_plus", "ac_minus", "nsa_pa_plus", "ca_plus", "ntcc_ca_minus", "no_dysfunction"]   # registry order
 
 
 def toy_labels(n_per: int = 10, n_classes: int = 6) -> pd.Series:
@@ -25,11 +38,11 @@ def toy_labels(n_per: int = 10, n_classes: int = 6) -> pd.Series:
 
 # ---- labels ------------------------------------------------------------------------------------------
 def test_file_labels_and_errors() -> None:
-    table = pd.DataFrame({"subject_id": ["a", "b", "c"], "group": ["archetype_0", "archetype_1", "archetype_0"]})
+    table = pd.DataFrame({"subject_id": ["a", "b", "c"], "group": ["dc_sc_ac_plus", "ac_minus", "dc_sc_ac_plus"]})
     fl = FileLabels(table, CLASSES)
-    assert fl.labels(["c", "a"]).tolist() == ["archetype_0", "archetype_0"]
+    assert fl.labels(["c", "a"]).tolist() == ["dc_sc_ac_plus", "dc_sc_ac_plus"]
     assert encode(fl.labels(["a", "b"]), CLASSES).tolist() == [0, 1]
-    assert class_distribution(fl.labels(["a", "b", "c"]), CLASSES)["archetype_0"] == 2
+    assert class_distribution(fl.labels(["a", "b", "c"]), CLASSES)["dc_sc_ac_plus"] == 2
     with pytest.raises(LabelError, match="no label row"):
         fl.labels(["zzz"])
     with pytest.raises(LabelError, match="not in class_names"):
@@ -40,19 +53,19 @@ def test_file_labels_and_errors() -> None:
 
 def test_rule_labels_toy(tmp_path: Path) -> None:
     feats = pd.DataFrame({"subject_id": ["a", "b", "c"], "theta": [3.0, 0.5, 0.5], "alpha": [1.0, 1.0, 0.1]}).set_index("subject_id")
-    rules = [Rule("archetype_1", [{"feature": "theta", "op": ">", "value": 2.0}]),
-             Rule("archetype_2", [{"feature": "alpha", "op": "<", "value": 0.5}])]
-    rl = RuleLabels(rules, CLASSES, default="archetype_0", features=feats)
-    assert rl.labels(["a", "b", "c"]).tolist() == ["archetype_1", "archetype_0", "archetype_2"]
+    rules = [Rule("ac_minus", [{"feature": "theta", "op": ">", "value": 2.0}]),
+             Rule("nsa_pa_plus", [{"feature": "alpha", "op": "<", "value": 0.5}])]
+    rl = RuleLabels(rules, CLASSES, default="dc_sc_ac_plus", features=feats)
+    assert rl.labels(["a", "b", "c"]).tolist() == ["ac_minus", "dc_sc_ac_plus", "nsa_pa_plus"]
     assert rl.match_counts(["a", "b", "c"]) == {"a": 1, "b": 0, "c": 1}
     with pytest.raises(LabelError, match="matches no rule"):
         RuleLabels(rules, CLASSES, default=None, features=feats).labels(["b"])
     with pytest.raises(LabelError, match="no rules"):
         RuleLabels([], CLASSES, features=feats).labels(["a"])
-    spec = {"status": "PLACEHOLDER", "default": "archetype_0", "rules": [{"name": "archetype_1", "conditions": rules[0].conditions}]}
+    spec = {"status": "PLACEHOLDER", "default": "dc_sc_ac_plus", "rules": [{"name": "ac_minus", "conditions": rules[0].conditions}]}
     (tmp_path / "rules.json").write_text(json.dumps(spec), encoding="utf-8")
     from_file = RuleLabels.from_file(tmp_path / "rules.json", CLASSES, feats)
-    assert from_file.labels(["a", "b"]).tolist() == ["archetype_1", "archetype_0"]
+    assert from_file.labels(["a", "b"]).tolist() == ["ac_minus", "dc_sc_ac_plus"]
 
 
 def test_cluster_labels_fit_on_training_only() -> None:
@@ -74,7 +87,7 @@ def test_cluster_labels_fit_on_training_only() -> None:
 def test_splits_are_subject_level_stratified_and_reproducible(tmp_path: Path) -> None:
     labels = toy_labels()
     spec = make_splits(labels, CLASSES, test_fraction=0.25, n_folds=3, seed=7)
-    assert spec.stratified and len(spec.test) == 6 * round(0.25 * 10) and spec.class_balance["test"]["archetype_3"] >= 2
+    assert spec.stratified and len(spec.test) == 6 * round(0.25 * 10) and spec.class_balance["test"]["ca_plus"] >= 2
     for f in spec.folds:
         assert set(f.train).isdisjoint(f.val) and set(f.train) | set(f.val) == set(spec.dev)
         assert all(spec.class_balance[f"fold{f.index}_val"][c] >= 2 for c in CLASSES)
@@ -124,3 +137,27 @@ def test_shuffle_control_keeps_multiset() -> None:
     sh = shuffle_labels(labels, seed=3)
     assert sorted(sh) == sorted(labels) and (sh != labels).sum() > 10
     assert shuffle_labels(labels, seed=3).equals(sh)
+
+
+def test_small_class_policy_refuse_drop_merge() -> None:
+    """D-024: a class below min_subjects is refused, dropped or merged - and the action is reported."""
+    from qeeg_pipeline.training.splits import SplitError, apply_small_class_policy
+    ids = [f"s{i:02d}" for i in range(23)]
+    groups = ["ca_plus"] * 10 + ["dc_sc_ac_plus"] * 10 + ["ntcc_ca_minus"] * 3       # NTCC-CA- is the small source class
+    labels = pd.Series(groups, index=ids)
+    names = ["dc_sc_ac_plus", "ca_plus", "ntcc_ca_minus"]
+    with pytest.raises(SplitError, match="small_class_policy"):
+        apply_small_class_policy(labels, names, min_subjects=5, policy="refuse")
+    dropped = apply_small_class_policy(labels, names, min_subjects=5, policy="drop")
+    assert dropped.class_names == ["dc_sc_ac_plus", "ca_plus"] and len(dropped.labels) == 20
+    assert dropped.actions == [{"action": "dropped", "class": "ntcc_ca_minus", "n_subjects": 3, "reason": "fewer than 5 subjects"}]
+    merged = apply_small_class_policy(labels, names, min_subjects=5, policy="merge:ca_plus")
+    assert merged.class_names == ["dc_sc_ac_plus", "ca_plus"] and (merged.labels == "ca_plus").sum() == 13
+    assert merged.actions[0]["into"] == "ca_plus"
+    with pytest.raises(SplitError, match="merge target"):
+        apply_small_class_policy(labels, names, min_subjects=5, policy="merge:no_dysfunction")
+    unchanged = apply_small_class_policy(labels, names, min_subjects=2, policy="refuse")
+    assert unchanged.actions == [] and unchanged.class_names == names
+    from qeeg_pipeline.config import load_config
+    with pytest.raises(Exception, match="small_class_policy"):
+        load_config(profile="synthetic_dev", overrides={"train.split.small_class_policy": "merge:"})

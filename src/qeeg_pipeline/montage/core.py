@@ -6,14 +6,16 @@ Nothing else in the project may assume a channel count. Every shape is derived f
 from __future__ import annotations
 
 import hashlib
+import json
 import re
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable, Mapping, Sequence
 
 import yaml
 
 from qeeg_pipeline.paths import MONTAGE_DIR  # noqa: E402
+
 VALID_STATUS = {"CONFIRMED", "ASSUMED", "TEST"}
 
 _PREFIX_RE = re.compile(r"^EEG[\s_\-]*", re.IGNORECASE)
@@ -61,6 +63,24 @@ class Montage:
         """Short hash of the ordered channel list, stored in every artifact and checkpoint."""
         return hashlib.sha256("|".join(self.channels).encode()).hexdigest()[:16]
 
+    @property
+    def signal_hash(self) -> str:
+        """Hash of everything in the montage that shapes the PROCESSED SIGNAL: the ordered channels, the alias
+        table (which file channel becomes which canonical channel) and the electrode positions used for
+        interpolation (template + position names). Part of ``ProjectConfig.preprocess_hash_for``."""
+        blob = json.dumps({"channels": list(self.channels), "aliases": dict(sorted(self.aliases.items())),
+                           "position_names": dict(sorted(self.position_names.items())),
+                           "position_template": self.position_template}, sort_keys=True)
+        return hashlib.sha256(blob.encode()).hexdigest()[:16]
+
+    @property
+    def layout_hash(self) -> str:
+        """Hash of the regions and homologous pairs, which shape regional and asymmetry FEATURES (not the
+        processed signal). Part of ``ProjectConfig.features_hash_for``."""
+        blob = json.dumps({"regions": {k: list(v) for k, v in sorted(self.regions.items())},
+                           "homologous_pairs": [list(x) for x in self.homologous_pairs]}, sort_keys=True)
+        return hashlib.sha256(blob.encode()).hexdigest()[:16]
+
     def index(self, channel: str) -> int:
         return self.channels.index(channel)
 
@@ -75,7 +95,7 @@ class Montage:
         return self.lookup().get(normalise_name(raw))
 
     def pairs_present(self) -> list[tuple[str, str]]:
-        return [tuple(p) for p in self.homologous_pairs if p[0] in self.channels and p[1] in self.channels]
+        return [(p[0], p[1]) for p in self.homologous_pairs if p[0] in self.channels and p[1] in self.channels]
 
     def position_name(self, channel: str) -> str:
         return self.position_names.get(channel, channel)
@@ -102,7 +122,7 @@ class Montage:
                 raise MontageError(f"montage '{self.name}': region '{region}' has unknown channels {unknown}")
 
     # ---- derived montages -------------------------------------------------------------------
-    def subset(self, names: Sequence[str], new_name: str | None = None) -> "Montage":
+    def subset(self, names: Sequence[str], new_name: str | None = None) -> Montage:
         """A montage restricted to ``names`` (canonical), keeping the order given."""
         unknown = [n for n in names if n not in self.channels]
         if unknown:
@@ -178,7 +198,7 @@ class ChannelMapping:
             parts.append(f"unmapped extra channel(s): {self.extra}")
         return "; ".join(parts) or "all channels mapped"
 
-    def require(self, max_missing: int = 0) -> "ChannelMapping":
+    def require(self, max_missing: int = 0) -> ChannelMapping:
         """Raise unless the mapping is usable (missing channels allowed up to ``max_missing``)."""
         if self.duplicates or len(self.missing) > max_missing:
             raise ChannelMappingError(f"montage '{self.montage.name}': {self.describe()}")

@@ -81,11 +81,13 @@ def checkpoint_metadata(cfg: ProjectConfig, montage: Montage, ds: EpochDataset, 
         "checkpoint_format": CHECKPOINT_FORMAT, "montage_name": montage.name, "channels": list(montage.channels),
         "channel_hash": montage.channel_hash, "sampling_rate_hz": sf.sfreq, "epoch_length_s": sf.epoch_length_s,
         "n_times": ds.n_times, "n_channels": ds.n_channels, "n_node_features": ds.n_node_features,
+        "n_nodes": ds.n_nodes, "node_definition": sf.node_definition, "graph_node_names": list(sf.graph_node_names),
         "n_bands": int(ds.adj.shape[1]), "node_names": sf.node_names, "band_names": sf.band_names,
         "feature_set_version": FEATURE_SET_VERSION, "preprocess_config_hash": sf.preprocess_config_hash,
         "features_config_hash": sf.features_config_hash, "config_hash": cfg.hash, "class_names": list(class_names),
         "branches": list(branches), "standardiser": standardiser.to_dict(), "seed": seed, "git": git_info(),
-        "synthetic": bool(sf.synthetic), "model_config": cfg.model.model_dump(mode="json"), **(extra or {}),
+        "synthetic": bool(sf.synthetic), "model_config": cfg.model.model_dump(mode="json"),
+        "label_source": cfg.train.label_source, "label_provenance": cfg.train.label_provenance, **(extra or {}),
     }
 
 
@@ -117,13 +119,14 @@ def load_checkpoint(path: str | Path, cfg: ProjectConfig, montage: Montage, *, s
     if strict_features:
         if meta["feature_set_version"] != FEATURE_SET_VERSION:
             raise CheckpointError(f"{p.name}: feature set version {meta['feature_set_version']} != {FEATURE_SET_VERSION}")
-        if meta["features_config_hash"] != cfg.section_hash("features"):
+        if meta["features_config_hash"] != cfg.features_hash_for(montage):
             raise CheckpointError(f"{p.name}: features config hash {meta['features_config_hash']} != current "
-                                  f"{cfg.section_hash('features')} (features must be re-extracted or the config restored)")
+                                  f"{cfg.features_hash_for(montage)} (features must be re-extracted or the config restored)")
     from qeeg_pipeline.config.schema import ModelConfig
     model_cfg = ModelConfig.model_validate(meta["model_config"])
     model = build_model(model_cfg, n_channels=meta["n_channels"], n_times=meta["n_times"],
-                        n_node_features=meta["n_node_features"], branches=meta["branches"])
+                        n_node_features=meta["n_node_features"], branches=meta["branches"],
+                        n_nodes=meta.get("n_nodes", meta["n_channels"]))
     model.load_state_dict(state["model_state"])
     model.eval()
     return model, meta, state
@@ -143,6 +146,7 @@ class Trainer:
         tc = cfg.train
         lr = tc.optimizer.lr or 1e-3
         wd = tc.optimizer.weight_decay or 0.0
+        self.optimizer: torch.optim.Optimizer
         if tc.optimizer.name.lower() == "adamw":
             self.optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=wd)
         elif tc.optimizer.name.lower() == "adam":
@@ -285,12 +289,18 @@ def run_cross_validation(cfg: ProjectConfig, montage: Montage, features_dir: str
     seed = cfg.train.random_seed if seed is None else seed
     labels_int = dict(zip(labels.index, encode(labels, class_names)))
     run_dir = Path(run_dir)
-    fold_results, fold_metrics, temps = [], [], []
+    fold_results: list[dict[str, Any]] = []
+    fold_metrics: list[dict[str, Any]] = []
+    temps: list[float] = []
+    pooled_logits: list[np.ndarray] = []
+    pooled_y: list[np.ndarray] = []
+    oof: dict[str, list[float]] = {}          # every development subject predicted once, by the fold that held it out
     for f in spec.folds:
         train_ds, val_ds, std, any_sub = prepare_fold(features_dir, f.train, f.val, labels_int)
         set_seed(seed + f.index)
         model = build_model(cfg.model, n_channels=train_ds.n_channels, n_times=train_ds.n_times,
-                            n_node_features=train_ds.n_node_features, branches=branches)
+                            n_node_features=train_ds.n_node_features, branches=branches,
+                            n_nodes=train_ds.n_nodes)
         meta = checkpoint_metadata(cfg, montage, train_ds, any_sub, std, branches, class_names, seed + f.index,
                                    extra={"fold": f.index, "tag": tag, "train_subjects": f.train, "val_subjects": f.val})
         trainer = Trainer(cfg, model, n_classes=len(class_names), class_counts=train_ds.class_counts(len(class_names)),
@@ -298,6 +308,10 @@ def run_cross_validation(cfg: ProjectConfig, montage: Montage, features_dir: str
         res = trainer.fit(train_ds, val_ds, class_names, metadata=meta)
         ts = TemperatureScaler().fit(res.val_logits_epoch, res.val_y_epoch) if len(res.val_y_epoch) else None
         temps.append(ts.temperature if ts else 1.0)
+        if len(res.val_y_epoch):
+            pooled_logits.append(res.val_logits_epoch)
+            pooled_y.append(res.val_y_epoch)
+        oof.update({s: res.val_probs[i].round(6).tolist() for i, s in enumerate(res.val_subjects)})
         fold_metrics.append(res.metrics)
         fold_results.append({"fold": f.index, "best_epoch": res.best_epoch, "best_metric": res.best_metric,
                              "seconds": res.seconds, "stopped_early": res.stopped_early, "n_epochs_run": len(res.history),
@@ -305,32 +319,42 @@ def run_cross_validation(cfg: ProjectConfig, montage: Montage, features_dir: str
                              "metrics": {k: res.metrics[k] for k in ("accuracy", "macro_f1", "log_loss", "ece", "brier")}})
         logger.info("%s fold %d: best epoch %d, val macro-F1 %.3f (%.0f s)", tag, f.index, res.best_epoch,
                     res.metrics.get("macro_f1", float("nan")), res.seconds)
+    # I-014: one temperature fitted on the pooled out-of-fold validation logits (more data than any single fold);
+    # the per-fold median is kept for comparison. The rule is fixed in config before the test set is touched.
+    t_pooled = (TemperatureScaler().fit(np.concatenate(pooled_logits), np.concatenate(pooled_y)).temperature
+                if pooled_logits else 1.0)
+    t_median = float(np.median(temps)) if temps else 1.0
+    t_used = t_pooled if cfg.train.temperature_rule == "pooled" else t_median
     out: dict[str, Any] = {"tag": tag, "branches": branches, "folds": fold_results, "cv": fold_summary(fold_metrics),
-                           "fold_metrics": fold_metrics, "n_parameters": model.n_parameters()}
+                           "fold_metrics": fold_metrics, "n_parameters": model.n_parameters(),
+                           "oof_probabilities": oof,
+                           "temperature": {"rule": cfg.train.temperature_rule, "used": t_used, "pooled": t_pooled,
+                                           "median_fold": t_median, "per_fold": temps}}
     if evaluate_test and spec.test:
-        best_epochs = [r["best_epoch"] for r in fold_results]
+        best_epochs = [int(r["best_epoch"]) for r in fold_results]
         n_epochs = (int(np.median(best_epochs)) + 1) if cfg.train.test_epochs == "median_best" else (cfg.train.max_epochs or 10)
         dev = spec.dev
         train_ds, test_ds, std, any_sub = prepare_fold(features_dir, dev, spec.test, labels_int)
         set_seed(seed)
         model = build_model(cfg.model, n_channels=train_ds.n_channels, n_times=train_ds.n_times,
-                            n_node_features=train_ds.n_node_features, branches=branches)
+                            n_node_features=train_ds.n_node_features, branches=branches,
+                            n_nodes=train_ds.n_nodes)
         meta = checkpoint_metadata(cfg, montage, train_ds, any_sub, std, branches, class_names, seed,
                                    extra={"fold": "final", "tag": tag, "train_subjects": dev, "fixed_epochs": n_epochs,
-                                          "temperature": float(np.median(temps))})
+                                          "temperature": t_used, "temperature_rule": cfg.train.temperature_rule})
         trainer = Trainer(cfg, model, n_classes=len(class_names), class_counts=train_ds.class_counts(len(class_names)),
                           run_dir=run_dir, tag=f"{tag}_final", seed=seed)
         trainer.fit(train_ds, None, class_names, metadata=meta, epochs=n_epochs)   # no validation: test is untouched
         m, probs, ids, logits = trainer.evaluate(test_ds, class_names)
         y = np.array([labels_int[s] for s in ids])
-        t_med = float(np.median(temps))
-        probs_cal = aggregate_epochs(softmax(logits / t_med), test_ds.subjects, cfg.model.subject_aggregation)[1]
+        probs_cal = aggregate_epochs(softmax(logits / t_used), test_ds.subjects, cfg.model.subject_aggregation)[1]
         out["test"] = m
         out["test_calibrated"] = subject_metrics(y, probs_cal, class_names)
         out["test_macro_f1_ci"] = bootstrap_ci(y, probs, macro_f1_metric, n_boot=500, seed=seed)
         out["test_probabilities"] = {s: probs[i].round(4).tolist() for i, s in enumerate(ids)}
-        out["final"] = {"epochs": n_epochs, "temperature": t_med, "checkpoint": str(run_dir / f"{tag}_final_best.pt")}
-        logger.info("%s test: macro-F1 %.3f (acc %.3f, ECE %.3f -> %.3f after temperature %.2f)", tag, m["macro_f1"],
-                    m["accuracy"], m["ece"], out["test_calibrated"]["ece"], t_med)
+        out["test_probabilities_calibrated"] = {s: probs_cal[i].round(4).tolist() for i, s in enumerate(ids)}
+        out["final"] = {"epochs": n_epochs, "temperature": t_used, "checkpoint": str(run_dir / f"{tag}_final_best.pt")}
+        logger.info("%s test: macro-F1 %.3f (acc %.3f, ECE %.3f -> %.3f after temperature %.2f, %s)", tag, m["macro_f1"],
+                    m["accuracy"], m["ece"], out["test_calibrated"]["ece"], t_used, cfg.train.temperature_rule)
     (run_dir / f"{tag}_results.json").write_text(json.dumps(out, indent=1, default=str), encoding="utf-8")
     return out

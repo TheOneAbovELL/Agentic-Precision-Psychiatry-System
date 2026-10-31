@@ -9,13 +9,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-from qeeg_pipeline.paths import REPO_ROOT, CONFIG_DIR  # noqa: E402
+from qeeg_pipeline.paths import CONFIG_DIR, REPO_ROOT  # noqa: E402
 
 STAGES = ("data", "preprocess", "features", "model", "train", "agent", "api", "synthetic")
 OPTIONAL_STAGES = {"synthetic"}
@@ -81,6 +82,7 @@ class IcaConfig(_Base):
     n_components: int | float | None = None             # None -> data rank minus 1 (average reference)
     fit_highpass_hz: float = Field(1.0, ge=0)           # ICA is fitted on a high-passed copy
     decim: int | None = Field(None, ge=1)               # fit on every k-th sample for speed
+    max_fit_samples: int | None = Field(None, ge=1000)  # raise decim so ICA fits on at most this many samples (long recordings)
     max_iter: int = Field(500, ge=1)
     max_components_removed: int | None = Field(None, ge=0)
     eog_corr_threshold: float | None = Field(None, gt=0, le=1)   # |corr| with the frontal EOG proxy
@@ -96,7 +98,7 @@ class EpochConfig(_Base):
     flat_uv: float | None = Field(None, ge=0)
 
     @model_validator(mode="after")
-    def _overlap_lt_length(self) -> "EpochConfig":
+    def _overlap_lt_length(self) -> EpochConfig:
         if self.overlap_s >= self.length_s:
             raise ValueError("epoch.overlap_s must be smaller than epoch.length_s")
         return self
@@ -176,7 +178,15 @@ class FeaturesConfig(_Base):
     nonlinear: NonlinearConfig = NonlinearConfig()
     graph: GraphConfig = GraphConfig()
     node_connectivity_strength: bool = True             # add per-channel mean connectivity per band to node features
+    node_definition: str = "electrode"                  # GCN graph nodes: electrode | region (montage regions, D-022)
     families_enabled: list[str] = ["spectral", "connectivity", "nonlinear"]
+
+    @field_validator("node_definition")
+    @classmethod
+    def _node_definition(cls, v: str) -> str:
+        if v not in ("electrode", "region"):
+            raise ValueError("features.node_definition must be electrode or region")
+        return v
 
     @field_validator("families_enabled")
     @classmethod
@@ -232,13 +242,14 @@ class FusionConfig(_Base):
 
 class ModelConfig(_Base):
     n_classes: int = Field(ge=2)                        # from configs/model.yaml; no default in code
-    class_names: list[str] | None = None                # ordered class names; null -> read from the subtype profile file
+    class_names: list[str] | None = None                # ordered class ids (a subset for a restricted run); null -> the biotype registry
+    class_registry: str = "knowledge_base/biotypes.yaml"  # the only list of class ids (D-018)
     branches: dict[str, BranchConfig]
     fusion: FusionConfig = FusionConfig()
     subject_aggregation: str = "mean_probability"       # mean_probability | majority_vote
 
     @model_validator(mode="after")
-    def _names_match(self) -> "ModelConfig":
+    def _names_match(self) -> ModelConfig:
         if self.class_names is not None and len(self.class_names) != self.n_classes:
             raise ValueError(f"class_names has {len(self.class_names)} entries but n_classes={self.n_classes}")
         return self
@@ -249,7 +260,15 @@ class SplitConfig(_Base):
     n_cv_folds: int | None = Field(None, ge=2)
     group_key: str = "subject_id"
     min_subjects_per_class: int = Field(2, ge=1)        # below this a class cannot be stratified (rule in splits.py)
+    small_class_policy: str = "refuse"                  # refuse | drop | merge:<class id> (D-024); every action is logged
     shuffle_control_seed: int = 1234                    # seed for the label-shuffle leakage control
+
+    @field_validator("small_class_policy")
+    @classmethod
+    def _small_class_policy(cls, v: str) -> str:
+        if v not in ("refuse", "drop") and not (v.startswith("merge:") and len(v) > len("merge:")):
+            raise ValueError("train.split.small_class_policy must be refuse, drop or merge:<class id>")
+        return v
 
 
 class OptimizerConfig(_Base):
@@ -258,10 +277,14 @@ class OptimizerConfig(_Base):
     weight_decay: float | None = Field(None, ge=0)
 
 
+LABEL_PROVENANCE = ("consensus", "circuit_score", "cluster_derived", "synthetic_generator")
+
+
 class TrainConfig(_Base):
     random_seed: int = 42
     split: SplitConfig = SplitConfig()
     label_source: str | None = None                     # file | rule | cluster (docs/decisions.md D-001)
+    label_provenance: str | None = None                 # who made the labels (LABEL_PROVENANCE); printed in every report
     label_column: str = "group"                         # column of subjects.csv / metadata used by FileLabels
     label_rules_path: str | None = None                 # RuleLabels: JSON/YAML with the authoritative thresholds
     cluster_k: int | None = Field(None, ge=2)           # ClusterLabels: number of clusters (fitted on training subjects only)
@@ -275,8 +298,24 @@ class TrainConfig(_Base):
     grad_clip: float | None = Field(1.0, gt=0)
     num_workers: int = Field(0, ge=0)
     test_epochs: str = "median_best"                    # epochs for the final dev->test fit: median_best | max_epochs
+    temperature_rule: str = "pooled"                    # pooled out-of-fold validation logits (I-014) | median_fold
     device: str = "cpu"
     experiments_dir: str = "experiments"
+
+    @model_validator(mode="after")
+    def _label_provenance(self) -> TrainConfig:
+        if self.label_provenance is not None and self.label_provenance not in LABEL_PROVENANCE:
+            raise ValueError(f"train.label_provenance must be one of {LABEL_PROVENANCE}")
+        return self
+
+    def require_label_provenance(self) -> str:
+        """Training entry points call this: a model may not be trained without saying who made its labels
+        (the answer is printed in every report). Kept out of config validation so a profile whose label source
+        is still undecided (D-001) can be loaded for preprocessing and feature extraction."""
+        if self.label_provenance is None:
+            raise ValueError("train.label_provenance is not set: say who made the labels "
+                             f"({' | '.join(LABEL_PROVENANCE)}) before training (docs/decisions.md D-001)")
+        return self.label_provenance
 
 
 class LlmConfig(_Base):
@@ -298,6 +337,12 @@ class AgentConfig(_Base):
     low_confidence_text: str = "low confidence - clinician review required"
     log_dir: str = "reports/agent_logs"
     reference_stats_path: str | None = None            # ReferenceStats JSON written at training time
+    reference_group: str | None = None                 # z-scores against this class's TRAINING subjects (D-020); null = all
+
+    @property
+    def mode_literal(self) -> Literal["development", "clinical_review"]:
+        """``mode`` narrowed to the two values the validator allows (for typed callers)."""
+        return "clinical_review" if self.mode == "clinical_review" else "development"
 
     @field_validator("mode")
     @classmethod
@@ -324,7 +369,11 @@ class ApiConfig(_Base):
     reference_stats_path: str | None = None             # ReferenceStats JSON for the agent's biomarker z-scores
     work_dir: str = "data/interim/api"                  # uploads and per-request processed files
     max_upload_mb: float = Field(50.0, gt=0)
+    max_runs: int = Field(500, ge=1)                    # UI run records kept under <work_dir>/runs (oldest pruned)
     allowed_input_roots: list[str] = ["data"]           # server-side paths accepted by the JSON endpoints (repo-relative)
+    max_concurrent_runs: int = Field(1, ge=1)           # analysis runs at a time (CPU-bound); others wait in a queue
+    keep_uploads: bool = False                          # privacy (D-028): uploaded files are deleted after their run
+    results_dir: str | None = None                      # experiment bundle shown in the UI; null = the served checkpoint's run
 
 
 # ---- synthetic cohort (development data only) -----------------------------------------------------
@@ -337,12 +386,15 @@ class CouplingConfig(_Base):
 
 
 class ArchetypeConfig(_Base):
-    """One placeholder archetype. NOT a clinical subtype: it only has to be separable for testing."""
+    """One synthetic class, named after a registry biotype (D-018). Its construction encodes this project's
+    ASSUMED sensor-level proxies for the biotype's circuits; it is not biotype data."""
     name: str
     band_gain: dict[str, float] = {}                    # global multiplier per band
     region_band_gain: dict[str, dict[str, float]] = {}  # region -> band -> multiplier
+    channel_band_gain: dict[str, dict[str, float]] = {}  # channel -> band -> multiplier (ignored if absent)
     lateralisation: dict[str, float] = {}               # band -> log(right/left) amplitude ratio
-    coupling: list[CouplingConfig] = []                 # shared oscillation between regions
+    coupling: list[CouplingConfig] = []                 # shared oscillation between regions (replaces a baseline entry
+                                                        # with the same regions and band)
 
 
 class ArtifactConfig(_Base):
@@ -373,11 +425,14 @@ class SyntheticConfig(_Base):
     region_profile: dict[str, dict[str, float]] = {}    # band -> region -> default multiplier
     common_fraction: float = Field(0.3, ge=0, le=1)     # share of background and band power common to all channels
     subject_variability: float = Field(0.15, ge=0)      # sd of log-normal per-subject gain
+    effect_jitter: float = Field(0.0, ge=0)             # sd of a per-subject multiplier on the archetype's effects (class overlap)
+    baseline_coupling: list[CouplingConfig] = []        # couplings present in every class unless an archetype overrides them
+    subjects_per_class: dict[str, int] = {}             # per-archetype subject counts (imbalanced cohorts); default subjects_per_archetype
     artifacts: ArtifactConfig = ArtifactConfig()
     archetypes: list[ArchetypeConfig]
 
     @model_validator(mode="after")
-    def _bands_consistent(self) -> "SyntheticConfig":
+    def _bands_consistent(self) -> SyntheticConfig:
         bands = set(self.band_centers_hz)
         if set(self.band_width_hz) != bands or set(self.band_amp_uv) != bands:
             raise ValueError("band_centers_hz, band_width_hz and band_amp_uv must define the same bands")
@@ -385,9 +440,17 @@ class SyntheticConfig(_Base):
         if len(set(names)) != len(names):
             raise ValueError("archetype names must be unique")
         for a in self.archetypes:
-            for b in list(a.band_gain) + list(a.lateralisation) + [c.band for c in a.coupling]:
+            used = list(a.band_gain) + list(a.lateralisation) + [c.band for c in a.coupling]
+            used += [b for g in a.region_band_gain.values() for b in g] + [b for g in a.channel_band_gain.values() for b in g]
+            for b in used:
                 if b not in bands:
                     raise ValueError(f"archetype '{a.name}' refers to unknown band '{b}'")
+        for c in self.baseline_coupling:
+            if c.band not in bands:
+                raise ValueError(f"baseline coupling refers to unknown band '{c.band}'")
+        unknown = set(self.subjects_per_class) - set(names)
+        if unknown:
+            raise ValueError(f"subjects_per_class names unknown archetypes {sorted(unknown)}")
         return self
 
 
@@ -407,11 +470,24 @@ class ProjectConfig(_Base):
     def hash(self) -> str:
         return config_hash(self)
 
+    def preprocess_hash_for(self, montage: Any) -> str:
+        """Hash of everything that shapes the processed signal for ``montage`` (the montage actually used,
+        which a script may pass instead of ``data.montage``): the montage's name and signal content
+        (channels, aliases, positions - D-021) and the preprocess section. Validation policy
+        (data.validation) and paths are deliberately excluded."""
+        return config_hash({"montage": montage.name, "montage_signal": montage.signal_hash,
+                            "preprocess": self.preprocess.model_dump(mode="json")})
+
     @property
     def preprocess_hash(self) -> str:
-        """Hash of everything that shapes the processed signal: the montage and the preprocess section.
-        Validation policy (data.validation) and paths are deliberately excluded."""
-        return config_hash({"montage": self.data.montage, "preprocess": self.preprocess.model_dump(mode="json")})
+        """``preprocess_hash_for`` the configured montage (``data.montage``)."""
+        from qeeg_pipeline.montage.core import load_montage
+        return self.preprocess_hash_for(load_montage(self.data.montage))
+
+    def features_hash_for(self, montage: Any) -> str:
+        """Hash of the features section plus the montage regions and homologous pairs, which shape the
+        regional and asymmetry features (D-021). Stored in every feature artifact and checkpoint."""
+        return config_hash({"features": self.features.model_dump(mode="json"), "montage_layout": montage.layout_hash})
 
     def section_hash(self, *sections: str) -> str:
         """Hash of selected stages only (e.g. data+preprocess), so an API port change does not

@@ -10,7 +10,10 @@ The rule (all thresholds from ``preprocess.ica``):
 
 1. ICA is **fitted** on a copy high-passed at ``fit_highpass_hz`` (~1 Hz; slow drifts ruin ICA) with
    ``n_components`` = data rank (rank = channels − interpolated channels − 1 for an average reference),
-   and **applied** to the data we actually keep.
+   and **applied** to the data we actually keep. For long recordings the fit uses every k-th sample, with k
+   chosen so that at most ``max_fit_samples`` samples are used (``decim`` is the minimum k). ICA needs
+   roughly 20-30 x components² samples (a common EEGLAB rule of thumb); 40 000 samples cover 32 channels
+   with a margin, and the fit time no longer grows with recording length (WU-41 benchmark).
 2. A component is flagged **eye** if |corr| between its time course and a frontal EOG proxy (mean of
    the ``Fp*`` channels, or ``eog_proxy_channels``) is ≥ ``eog_corr_threshold``.
 3. If ``mne-icalabel`` is importable and ``icalabel_reject_labels`` is set, ICLabel gives a second
@@ -101,6 +104,34 @@ def _iclabel(raw_fit: mne.io.BaseRaw, ica: mne.preprocessing.ICA) -> tuple[list[
     return list(res["labels"]), np.asarray(res["y_pred_proba"])
 
 
+def effective_decim(n_times: int, cfg: IcaConfig) -> int:
+    """``decim``, raised if needed so the fit uses at most ``max_fit_samples`` samples."""
+    k = int(cfg.decim or 1)
+    if cfg.max_fit_samples:
+        k = max(k, -(-n_times // int(cfg.max_fit_samples)))    # ceil division
+    return k
+
+
+def explained_variance_per_component(ica: mne.preprocessing.ICA, raw_fit: mne.io.BaseRaw, decim: int) -> list[float]:
+    """Explained-variance ratio of each component, estimated on the fit samples (every ``decim``-th sample)
+    instead of one full-length MNE call per component; same definition as MNE's
+    ``get_explained_variance_ratio``."""
+    if decim <= 1:
+        sub = raw_fit
+    else:
+        data = raw_fit.get_data()[:, ::decim]
+        info = mne.create_info(raw_fit.ch_names, raw_fit.info["sfreq"] / decim, ch_types="eeg")
+        sub = mne.io.RawArray(data, info, verbose="ERROR")
+    out = []
+    for i in range(int(ica.n_components_)):
+        try:
+            out.append(float(ica.get_explained_variance_ratio(sub, components=[i], ch_type="eeg")["eeg"]))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("explained variance for component %d unavailable (%s)", i, exc)
+            out.append(float("nan"))
+    return out
+
+
 def run_ica(raw: mne.io.BaseRaw, cfg: IcaConfig, *, seed: int, n_interpolated: int = 0,
             average_reference: bool = True) -> tuple[mne.io.BaseRaw, StepLog, IcaDecisionLog | None]:
     """Fit ICA on a high-passed copy, decide per component with the logged rule, apply to ``raw``."""
@@ -123,8 +154,9 @@ def run_ica(raw: mne.io.BaseRaw, cfg: IcaConfig, *, seed: int, n_interpolated: i
         {"ortho": False, "extended": True} if cfg.method == "picard" else None)
     ica = mne.preprocessing.ICA(n_components=n_comp, method=cfg.method, random_state=seed,
                                 max_iter=cfg.max_iter, fit_params=fit_params, verbose="ERROR")
+    decim = effective_decim(raw_fit.n_times, cfg)
     try:
-        ica.fit(raw_fit, decim=cfg.decim, verbose="ERROR")
+        ica.fit(raw_fit, decim=decim if decim > 1 else None, verbose="ERROR")
     except Exception as exc:  # noqa: BLE001
         raise PreprocessingError(f"ICA fit failed ({type(exc).__name__}: {exc})") from exc
     n_fitted = int(ica.n_components_)
@@ -149,29 +181,24 @@ def run_ica(raw: mne.io.BaseRaw, cfg: IcaConfig, *, seed: int, n_interpolated: i
     if icl is not None:
         labels, probs = list(icl[0]), [float(p) for p in icl[1]]
 
-    # explained variance per component (for the log)
+    # explained variance per component (for the log), estimated on the fit samples
     var = ica.get_explained_variance_ratio(raw_fit, components=list(range(n_fitted)), ch_type="eeg") \
         if n_fitted else {}
-    per_comp = []
-    for i in range(n_fitted):
-        try:
-            per_comp.append(float(ica.get_explained_variance_ratio(raw_fit, components=[i], ch_type="eeg")["eeg"]))
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("explained variance for component %d unavailable (%s)", i, exc)
-            per_comp.append(float("nan"))
+    per_comp = explained_variance_per_component(ica, raw_fit, decim)
 
     # the rule
     candidates: list[tuple[float, int, list[str]]] = []
     for i in range(n_fitted):
         flags: list[str] = []
         score = 0.0
-        if eog_rule_active and eog_corr[i] >= cfg.eog_corr_threshold:
+        if eog_rule_active and cfg.eog_corr_threshold is not None and eog_corr[i] >= cfg.eog_corr_threshold:
             flags.append(f"eog_corr={eog_corr[i]:.2f}>={cfg.eog_corr_threshold}")
             score = max(score, eog_corr[i])
+        p_i = probs[i]
         if (icl is not None and labels[i] in (cfg.icalabel_reject_labels or [])
-                and probs[i] is not None and probs[i] >= (cfg.icalabel_min_probability or 0.0)):
-            flags.append(f"iclabel={labels[i]}({probs[i]:.2f}>={cfg.icalabel_min_probability})")
-            score = max(score, float(probs[i]))
+                and p_i is not None and p_i >= (cfg.icalabel_min_probability or 0.0)):
+            flags.append(f"iclabel={labels[i]}({p_i:.2f}>={cfg.icalabel_min_probability})")
+            score = max(score, float(p_i))
         if flags:
             candidates.append((score, i, flags))
     candidates.sort(key=lambda t: (-t[0], t[1]))
@@ -198,11 +225,13 @@ def run_ica(raw: mne.io.BaseRaw, cfg: IcaConfig, *, seed: int, n_interpolated: i
     log = StepLog(
         step="ica",
         params={"enabled": True, "method": cfg.method, "n_components_cfg": cfg.n_components,
-                "fit_highpass_hz": cfg.fit_highpass_hz, "decim": cfg.decim, "max_iter": cfg.max_iter,
+                "fit_highpass_hz": cfg.fit_highpass_hz, "decim": cfg.decim, "max_fit_samples": cfg.max_fit_samples,
+                "max_iter": cfg.max_iter,
                 "eog_corr_threshold": cfg.eog_corr_threshold, "icalabel_reject_labels": cfg.icalabel_reject_labels,
                 "icalabel_min_probability": cfg.icalabel_min_probability,
                 "max_components_removed": cfg.max_components_removed, "seed": seed},
         details={"n_components_fitted": n_fitted, "rank_estimate": rank, "n_interpolated": n_interpolated,
+                 "decim_effective": decim, "fit_samples": -(-raw_fit.n_times // decim), "n_iter": getattr(ica, "n_iter_", None),
                  "average_reference": average_reference, "removed": sorted(remove),
                  "n_removed": len(remove), "n_flagged": len(candidates), "iclabel_available": icl is not None,
                  "eog_proxy": proxy_names, "total_explained_var": float(var.get("eeg", float("nan"))) if var else None},

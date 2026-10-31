@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import status as status_mod  # noqa: E402
 
 VALID_STATUSES = set(status_mod.STATUS_ICON)
+VALID_GATE_RESULTS = set(status_mod.GATE_RESULTS)
 
 
 @pytest.fixture()
@@ -20,16 +21,26 @@ def status_data() -> dict:
     return json.loads((ROOT / "docs" / "progress" / "status.json").read_text(encoding="utf-8"))
 
 
-def test_status_json_has_33_units_and_6_gates(status_data: dict) -> None:
+def test_work_unit_ids_are_contiguous_and_unique(status_data: dict) -> None:
+    """Units are numbered WU-01..WU-N without gaps or repeats (the sprint's 33 plus later blocks)."""
     ids = [u["id"] for u in status_data["work_units"]]
-    assert ids == [f"WU-{i:02d}" for i in range(1, 34)]
-    assert [g["id"] for g in status_data["gates"]] == list("ABCDEF")
+    assert ids == [f"WU-{i:02d}" for i in range(1, len(ids) + 1)]
+    assert len(ids) >= 33                      # the original sprint's units are never dropped
 
 
-def test_every_unit_has_valid_status(status_data: dict) -> None:
+def test_blocks_gates_and_statuses_are_consistent(status_data: dict) -> None:
+    blocks = status_data["blocks"]
+    assert set("ABCDEF") <= set(blocks)        # the six passed sprint gates stay on record
     for u in status_data["work_units"]:
         assert u["status"] in VALID_STATUSES, u
-        assert u["block"] in "ABCDEF"
+        assert u["block"] in blocks, u
+    gate_ids = [g["id"] for g in status_data["gates"]]
+    assert len(gate_ids) == len(set(gate_ids)) and set(gate_ids) <= set(blocks)
+    for g in status_data["gates"]:
+        assert g["result"] in VALID_GATE_RESULTS, g
+        if g["result"] == "pass":
+            assert g.get("evidence"), f"gate {g['id']} passed without evidence"
+    assert {g["id"]: g["result"] for g in status_data["gates"] if g["id"] in "ABCDEF"} == dict.fromkeys("ABCDEF", "pass")
 
 
 def test_dashboard_renders_all_units(status_data: dict) -> None:

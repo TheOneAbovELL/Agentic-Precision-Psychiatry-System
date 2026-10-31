@@ -1,6 +1,6 @@
 """Feature registry: every feature the pipeline can produce has a definition here.
 
-``docs/feature_dictionary.md`` is generated from this file (``scripts/make_feature_dictionary.py``), so
+``docs/feature_dictionary.md`` is generated from this file (``scripts/gen_docs.py``), so
 the dictionary can never drift from the code. Bump ``FEATURE_SET_VERSION`` when a definition changes;
 the version is stored with every feature artifact and checked before training or inference.
 """
@@ -71,7 +71,8 @@ register(FeatureDef("hjorth_complexity", "nonlinear", "dimensionless", "(channel
                     "mobility(dx/dt) / mobility(x); ~1 for a pure sine, larger for broadband noise; 0 for a constant signal.",
                     "Hjorth 1970."))
 register(FeatureDef("sample_entropy", "nonlinear", "nats", "(channels,)",
-                    "Sample entropy, order m (config), tolerance r = 0.2 * std; non-finite values (constant signal) are set to 0 and counted.",
+                    "Sample entropy, order m (config), tolerance r = 0.2 * std; non-finite values (constant signal) "
+                    "are set to 0 and counted.",
                     "Richman & Moorman 2000; antropy implementation."))
 register(FeatureDef("higuchi_fd", "nonlinear", "dimensionless (1-2)", "(channels,)",
                     "Higuchi fractal dimension with kmax from config; 1 for a constant/straight signal.",
@@ -83,7 +84,7 @@ def feature_dictionary_markdown() -> str:
         "# Feature dictionary",
         "",
         f"Generated from `src/qeeg_pipeline/features/registry.py` (feature set version **{FEATURE_SET_VERSION}**). "
-        "Do not edit by hand; run `python scripts/make_feature_dictionary.py`.",
+        "Do not edit by hand; run `python scripts/gen_docs.py`.",
         "",
         "Units: the pipeline works in microvolts (MNE's volts x 1e6). Absolute power depends on amplifier gain, "
         "reference and montage, so cross-dataset comparisons should prefer relative power and ratios. Band edges "

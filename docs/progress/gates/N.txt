@@ -1,0 +1,46 @@
+GATE N - v1 Stage 6: front end - 2026-10-31 - PASS
+
+Delivered (D-026 vanilla ES modules, D-027 asynchronous runs, D-028 privacy):
+  Screens (src/qeeg_pipeline/api/static/: index.html, app.css, app.js, dom.js, fmt.js, charts.js)
+    Run         drag-and-drop upload OR a file already on the server; pseudonymous subject and operator;
+                live stage progress (load model, preprocess, features, classify, recommendation, report) with
+                seconds; cancel (queued: at once; running: at the next stage boundary)
+    Result      server-driven banners (SYNTHETIC DATA, DRAFT KNOWLEDGE BASE - NOT CLINICALLY VERIFIED, QC FAILED,
+                LOW CONFIDENCE, TASK-DEPENDENT, RUN FAILED/CANCELLED); biotype, confidence with the "not clinical
+                certainty" note, probability chart, findings vs reference group, the record's text with source
+                statements, QC, provenance (input SHA-256, checkpoint SHA-256, config/preprocess/feature hashes,
+                KB status and hash, timings); report in a sandboxed iframe, open-to-print and download
+    Results     run history with flags; Pipeline: every stage with the LOADED configuration's parameters;
+    Experiments the results bundle (primary endpoint with CI, CV comparison chart with sd whiskers, held-out
+                test chart with CIs, confusion matrix, shuffle controls, paired tests, ablations, feasibility,
+                bundle figures), SYNTHETIC caption; Benchmark: automated + rater packets (SIMULATED watermark);
+    Audit       who / what / which input checksum / which model, config and KB; About: what it is and is not,
+                limitations, verified vs not verified, Future plans (kappa study with AIIMS Patna psychiatrists,
+                explanation agent, RAG, feedback/outcome agent, real-data study - all marked not built)
+  Report: print-ready A4 template (@page A4 with running footer: subject, run id, version, page x of y), header,
+    banners, summary strip, subject/provenance, prediction, findings, charts, record + evidence, rationale,
+    references, QC, new Limitations section (required section), disclaimer, footer with run id and version
+  API: /api/pipeline, /api/about, /api/audit, /api/experiments (+ figures; no server paths, no per-subject
+    probabilities), /api/benchmark, /api/runs/{id}/cancel, async mode; start.py serves the newest results bundle
+    with its own profile and wires the Experiments screen; --watch starts the watch-folder automation.
+
+Defects found and fixed by the new tests / browser checks:
+  - Windows: os.replace of a run record failed while the UI polled it, and the failure handler failed the same
+    way -> the run stayed "running" forever (per-write temp file + retry, active runs answered from memory)
+  - the run layer retried predict on ANY TypeError (a real bug inside predict would have been re-run silently)
+  - the progress panel was rebuilt every second (Cancel button replaced, keyboard focus lost)
+  - button CSS overrode the hidden attribute; duplicated SYNTHETIC / KB banners; repeated biotype label;
+    ablation rows crashed the Experiments screen; p-values rounded differently in RESULTS.md and the UI
+    (both now 4 decimals); a cancelled run lost its requested subject id
+
+Browser verification (built-in browser pane, real server, synthetic_protocol32 bundle checkpoint):
+  run e149fb7bb051 (server path sub-001, operator reviewer-01): stages shown live, completed in 13.0 s,
+  result page and sandboxed report (watermark present) rendered; run bb79e650771b cancelled during
+  preprocessing -> stopped at the next boundary, CANCELLED banner; all eight screens load without console
+  errors; 375 px width: no horizontal page overflow; light and dark schemes; ui-guard 0 unsafe DOM calls.
+  Not done: a file picked through the OS file dialog (the pane cannot drive it; uploads are covered by the
+  API tests), screen-reader testing with real assistive technology.
+
+Tests: tests/test_ui_runs.py (12), tests/test_start.py (2), tests/js/fmt.test.mjs (10 node tests);
+  scripts/tasks.py check: lint, typecheck, workflow, ui-guard, js-test pass; fast suite 391 passed;
+  docs-check passes after registering the retired placeholder KB path.

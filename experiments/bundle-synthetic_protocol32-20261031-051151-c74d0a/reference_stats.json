@@ -1,0 +1,61 @@
+{
+ "stats": {
+  "parietal:conn_strength_wpli_alpha": {
+   "mean": 0.4474544541703329,
+   "std": 0.005655998261231268,
+   "n": 6
+  },
+  "frontal:conn_strength_wpli_alpha": {
+   "mean": 0.43448606062503087,
+   "std": 0.003838789542441451,
+   "n": 6
+  },
+  "conn_global_wpli_beta": {
+   "mean": 0.23160473008950544,
+   "std": 0.0028633160241054137,
+   "n": 6
+  },
+  "frontal:rel_gamma": {
+   "mean": 0.02925830755737561,
+   "std": 0.005995938367266997,
+   "n": 6
+  },
+  "asym_alpha_F3_F4": {
+   "mean": -0.0017955179015795367,
+   "std": 0.14460329214713258,
+   "n": 6
+  },
+  "Fz:rel_theta": {
+   "mean": 0.2139393016695976,
+   "std": 0.009726439749298422,
+   "n": 6
+  },
+  "frontal:rel_theta": {
+   "mean": 0.21597438802321753,
+   "std": 0.005267221803212502,
+   "n": 6
+  },
+  "frontal:conn_strength_wpli_theta": {
+   "mean": 0.4206083126011349,
+   "std": 0.004657789582514369,
+   "n": 6
+  },
+  "conn_global_wpli_alpha": {
+   "mean": 0.43404408792654675,
+   "std": 0.0023305577171341594,
+   "n": 6
+  }
+ },
+ "fitted_on_subjects": [
+  "sub-041",
+  "sub-042",
+  "sub-043",
+  "sub-044",
+  "sub-047",
+  "sub-048"
+ ],
+ "montage": "std32_1010",
+ "kb_hash": "c25140c21d13",
+ "reference_group": "no_dysfunction",
+ "version": 2
+}

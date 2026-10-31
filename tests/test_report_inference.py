@@ -3,25 +3,20 @@ WU-29: predict_subject runs twice identically, refuses a different channel count
 reduction only when allowed (and logs it)."""
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from qeeg_pipeline.config import load_config
 from qeeg_pipeline.data.synthetic import generate_subject, subject_seed, to_raw, write_recording
 from qeeg_pipeline.inference import InferenceError, predict_subject
 from qeeg_pipeline.montage import load_montage
 from qeeg_pipeline.recommendation.agent import AgentInput, RecommendationAgent
 from qeeg_pipeline.recommendation.biomarkers import ReferenceStats
-from qeeg_pipeline.recommendation.knowledge_base import load_knowledge_base
-from qeeg_pipeline.recommendation.report import ReportError, check_report, render_report, write_report
-from qeeg_pipeline.training.splits import make_splits
-from qeeg_pipeline.training.trainer import run_cross_validation
+from qeeg_pipeline.recommendation.report import REQUIRED_SECTIONS, ReportError, check_report, render_report, write_report
 
-KB = "knowledge_base/subtype_profiles.placeholder.json"
+KB = "knowledge_base/subtype_profiles.json"
 SCHEMA = "knowledge_base/subtype_profiles.schema.json"
 
 
@@ -50,7 +45,7 @@ def test_predict_subject_twice_identical_and_report_renders(trained, tmp_path: P
     html = render_report(rec, qc=a.qc, band_rel=a.band_power_by_region, conn_matrix=np.array(a.connectivity_mean),
                          channels=a.channels, conn_label=a.connectivity_label, montage_name=m.name, data_source_real=False)
     out = write_report(html, tmp_path / "report.html")
-    assert Path(out["html"]).exists() and "SYNTHETIC DATA" in html and "PLACEHOLDER KNOWLEDGE BASE" in html
+    assert Path(out["html"]).exists() and "SYNTHETIC DATA" in html and "DRAFT KNOWLEDGE BASE" in html
     assert 'id="watermark"' in html and "not clinical certainty" in html and "data:image/png;base64," in html
 
 
@@ -83,8 +78,7 @@ def test_report_for_every_archetype_and_watermark_rules(trained, tmp_path: Path)
 def test_missing_section_fails_the_build() -> None:
     with pytest.raises(ReportError, match="missing required section"):
         check_report("<html><div id='sec-subject'></div></html>")
-    html = "".join(f'<div id="{s}"></div>' for s in ("sec-subject", "sec-prediction", "sec-findings", "sec-charts",
-                                                     "sec-recommendation", "sec-rationale", "sec-references", "sec-quality", "sec-disclaimer"))
+    html = "".join(f'<div id="{s}"></div>' for s in REQUIRED_SECTIONS)
     with pytest.raises(ReportError, match="disclaimer"):
         check_report(html)
 

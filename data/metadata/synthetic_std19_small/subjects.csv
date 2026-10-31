@@ -1,0 +1,25 @@
+path,format,n_channels_found,channels_found,sfreq_found,duration_s,subject_id,session,group,montage,synthetic,n_channels_mapped,reduced,flat_channels,notes,content_hash,status
+sub-001.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-001,,dc_sc_ac_plus,std19_1020,True,19,False,,,390f57d0b353d6f6,valid
+sub-002.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-002,,dc_sc_ac_plus,std19_1020,True,19,False,,,189d283cce432978,valid
+sub-003.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-003,,dc_sc_ac_plus,std19_1020,True,19,False,,,c1d48c9d957e1889,valid
+sub-004.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-004,,dc_sc_ac_plus,std19_1020,True,19,False,,,601a06a1f91d4634,valid
+sub-005.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-005,,ac_minus,std19_1020,True,19,False,,,748d857c06d2e847,valid
+sub-006.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-006,,ac_minus,std19_1020,True,19,False,,,738a1e982954a790,valid
+sub-007.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-007,,ac_minus,std19_1020,True,19,False,O2,flat channels ['O2'],19779b15018fa113,valid
+sub-008.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-008,,ac_minus,std19_1020,True,19,False,T3,flat channels ['T3'],fa22b8cf39dea726,valid
+sub-009.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-009,,nsa_pa_plus,std19_1020,True,19,False,,,134e516492aed014,valid
+sub-010.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-010,,nsa_pa_plus,std19_1020,True,19,False,,,1363d678cc247732,valid
+sub-011.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-011,,nsa_pa_plus,std19_1020,True,19,False,,,6c4bfa469840e8bf,valid
+sub-012.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-012,,nsa_pa_plus,std19_1020,True,19,False,,,64e1f868bd2229cc,valid
+sub-013.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-013,,ca_plus,std19_1020,True,19,False,,,19184292f577cd91,valid
+sub-014.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-014,,ca_plus,std19_1020,True,19,False,,,387596754f0c2a4b,valid
+sub-015.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-015,,ca_plus,std19_1020,True,19,False,,,9d05751e392cf871,valid
+sub-016.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-016,,ca_plus,std19_1020,True,19,False,,,53c1a8ad5b2ca79b,valid
+sub-017.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-017,,ntcc_ca_minus,std19_1020,True,19,False,,,eecdb046725e6612,valid
+sub-018.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-018,,ntcc_ca_minus,std19_1020,True,19,False,,,76fafd2521736ad0,valid
+sub-019.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-019,,ntcc_ca_minus,std19_1020,True,19,False,,,5f799f2ef8a767cb,valid
+sub-020.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-020,,ntcc_ca_minus,std19_1020,True,19,False,,,f6fcb62ceae35ce2,valid
+sub-021.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-021,,no_dysfunction,std19_1020,True,19,False,,,9f4ebfd3d92ad96f,valid
+sub-022.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-022,,no_dysfunction,std19_1020,True,19,False,,,ceacd3c9ab0e2e95,valid
+sub-023.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-023,,no_dysfunction,std19_1020,True,19,False,,,981b57744066490b,valid
+sub-024.edf,edf,19,Fp1|Fp2|F7|F3|Fz|F4|F8|T3|C3|Cz|C4|T4|T5|P3|Pz|P4|T6|O1|O2,250.0,60.0,sub-024,,no_dysfunction,std19_1020,True,19,False,,,7c27f3659dbad25b,valid

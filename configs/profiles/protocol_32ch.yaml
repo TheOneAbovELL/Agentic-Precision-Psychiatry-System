@@ -1,0 +1,79 @@
+# Protocol profile (D-016, D-017): the acquisition and preprocessing settings of the corrected problem
+# statement, for REAL recordings once they arrive. Use it with `--profile protocol_32ch`. The synthetic
+# demonstration cohort uses `synthetic_protocol32.yaml`, which inherits everything here.
+#
+# Source of truth: the corrected problem statement (32-ch, ~1000 Hz, ~10 min, eyes closed; 0.5 Hz high-pass,
+# 50 Hz notch, 250 Hz, average reference, ICA + ICLabel, 2 s epochs). Where the AIIMS Patna protocol PDF says
+# otherwise (512 Hz, 1-40 Hz Butterworth, 8 min, >= 40 clean epochs, +-100 uV) the choice is logged in
+# docs/decisions.md D-017; sampling rate and duration are always READ from the file, never assumed.
+data:
+  montage: std32_1010            # ASSUMED layout until the EEG department confirms the cap (A-005, Q-01)
+  sampling_rate_hz: null         # read from every file (1000 Hz per the problem statement, 512 Hz per the AIIMS PDF)
+  min_duration_s: 90.0           # >= 40 clean 2 s epochs need at least 80 s of usable signal
+  conditions: [eyes_closed]
+preprocess:
+  target_fs: 250.0
+  bandpass_hz: [0.5, 45.0]       # D-017: 45 Hz instead of 50 Hz so the band edge does not sit on the 50 Hz notch
+  notch_hz: 50.0
+  notch_harmonics: true
+  bad_channels:
+    method: robust_stats
+    max_interpolate: 4           # 4 of 32 (12.5 %); recordings needing more are rejected, not repaired
+    flat_std_uv: 0.1
+    noisy_z: 5.0
+    hf_noise_z: 5.0
+    min_neighbour_corr: 0.1
+  ica:
+    enabled: true
+    method: picard               # extended-infomax mode (ICLabel was trained on extended infomax)
+    n_components: null           # data rank minus 1
+    fit_highpass_hz: 1.0         # ICA is fitted on a 1 Hz high-passed COPY and applied to the 0.5-45 Hz data
+    decim: 2
+    max_fit_samples: 40000       # long recordings: fit on <= 40k samples (~40 x 31^2), fit time no longer grows with length
+    max_components_removed: 4
+    eog_corr_threshold: 0.5
+    icalabel_reject_labels: [eye blink, muscle artifact, heart beat, channel noise, line noise]
+    icalabel_min_probability: 0.8
+  reference: average             # applied before ICA (D-010); the AIIMS PDF re-references after ICA - same average
+  epoch:
+    length_s: 2.0
+    overlap_s: 0.0
+    reject_peak_to_peak_uv: 200.0   # +-100 uV as in the AIIMS protocol
+    flat_uv: 0.1
+  min_clean_epochs_per_subject: 40  # AIIMS protocol exclusion rule (< 40 artefact-free epochs)
+features:
+  psd:
+    window_s: 2.0                # 0.5 Hz resolution as in the AIIMS protocol (one Hann window per 2 s epoch)
+    overlap: 0.5
+  connectivity:
+    measure: wpli                # volume-conduction robust (docs/feature_dictionary.md, connectivity.py header)
+    backend: fft                 # D-012; set to mne for the multitaper reference implementation
+    segment_s: 1.0
+  graph:
+    sparsify: topk
+    top_k: 6
+  node_definition: electrode     # D-022: electrode | region (montage regions as cortical-node proxies)
+train:
+  split:
+    test_fraction: 0.25
+    n_cv_folds: 3
+    min_subjects_per_class: 3
+  label_source: file
+  label_provenance: null       # REQUIRED before training real data: consensus | circuit_score | cluster_derived (D-001)
+  label_column: group
+  class_imbalance: class_weights
+  optimizer: {name: adamw, lr: 0.001, weight_decay: 0.0001}
+  batch_size: 32
+  max_epochs: 30
+  early_stopping_patience: 6
+  monitor: log_loss              # I-015: continuous subject-level monitor (macro-F1 is step-wise and noisy)
+model:
+  branches:
+    cnn: {enabled: true, embedding_dim: 32}
+    gcn: {enabled: true, embedding_dim: 32, edge_sparsification: topk}
+    transformer: {enabled: true, embedding_dim: 32, token_type: patch, depth: 2, heads: 2}
+  fusion: {rule: concat_mlp, branch_dropout: 0.1}
+agent:
+  mode: development              # becomes clinical_review only after clinician sign-off of a VERIFIED knowledge base
+  low_confidence_threshold: 0.5
+  reference_group: null          # real data: all training subjects until the healthy-control norm exists (AIIMS protocol section 8)

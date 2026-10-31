@@ -139,7 +139,7 @@ def preprocess_recording(path: str | Path, cfg: ProjectConfig, montage: Montage,
     pre = cfg.preprocess
     seed = pre.random_seed if seed is None else seed
     qc = QCRecord(subject_id=sid, path=str(p), montage=montage.name, channel_hash=montage.channel_hash,
-                  config_hash=cfg.hash, preprocess_config_hash=cfg.preprocess_hash,
+                  config_hash=cfg.hash, preprocess_config_hash=cfg.preprocess_hash_for(montage),
                   synthetic=synthetic, session=session)
     out = Path(out_dir)
     stem = f"{sid}_{session}" if session else sid
@@ -293,7 +293,7 @@ def preprocess_cohort(subjects_csv: str | Path, raw_dir: str | Path, cfg: Projec
         "iclabel_available": bool(ok["ica_iclabel_available"].all()) if len(ok) else None,
         "total_time_s": round(time.perf_counter() - t_start, 1), "montage": montage.name,
         "channel_hash": montage.channel_hash, "config_hash": cfg.hash,
-        "preprocess_config_hash": cfg.preprocess_hash,
+        "preprocess_config_hash": cfg.preprocess_hash_for(montage),
         "synthetic": bool(summary["synthetic"].all()) if len(summary) else None,
     }
     (out / "qc_summary.json").write_text(json.dumps(totals, indent=2), encoding="utf-8")

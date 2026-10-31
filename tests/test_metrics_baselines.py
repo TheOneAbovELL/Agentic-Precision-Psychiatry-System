@@ -10,8 +10,16 @@ import pytest
 from sklearn.datasets import make_blobs
 
 from qeeg_pipeline.evaluation.metrics import (
-    TemperatureScaler, aggregate_epochs, bootstrap_ci, chance_macro_f1, expected_calibration_error, fold_summary,
-    macro_f1_metric, reliability_curve, softmax, subject_metrics,
+    TemperatureScaler,
+    aggregate_epochs,
+    bootstrap_ci,
+    chance_macro_f1,
+    expected_calibration_error,
+    fold_summary,
+    macro_f1_metric,
+    reliability_curve,
+    softmax,
+    subject_metrics,
 )
 from qeeg_pipeline.training.baselines import run_baselines
 from qeeg_pipeline.training.splits import make_splits, shuffle_labels

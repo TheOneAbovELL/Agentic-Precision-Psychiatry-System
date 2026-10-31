@@ -1,0 +1,90 @@
+# The six biotypes - the ONLY list of class ids in the project (decision D-018).
+#
+# Config, label providers, the synthetic generator, the knowledge base, the clinician report and the UI all
+# read class ids and names from this file; tests/test_biotype_registry.py fails if any of them disagrees.
+#
+# Every description below is taken from the source paper (page given). Nothing here is a qEEG finding: the
+# biotypes were derived from fMRI, and "eeg_recoverability" states how much of each definition a resting-state,
+# scalp-level EEG adaptation could possibly see. That judgement is the project's (an ASSUMPTION), not the
+# paper's, and it is shown wherever a prediction of the class is shown.
+schema_version: "1.0"
+source:
+  citation: "Tozzi L, Zhang X, Pines A, et al. Personalized brain circuit scores identify clinically distinct biotypes in depression and anxiety. Nat Med. 2024;30:2076-2087."
+  doi: "10.1038/s41591-024-03057-9"
+  modality: "fMRI, task-free and task-evoked (n = 801 patients with depression and anxiety; 137 healthy controls)"
+  local_copy: "owner's project files (EEG project/s41591-024-03057-9.pdf); not redistributed in this repository"
+  key_limitation: >-
+    In the source study, clustering on task-free circuit scores alone did not outperform the null hypothesis of
+    no clusters; task-evoked scores were needed (p. 2082). A resting-state EEG adaptation can only approximate
+    the task-free half of the definitions, and only at sensor level.
+eeg_adaptation:
+  nodes: "scalp electrodes or montage regions (features.node_definition); a sensor-level proxy for cortical circuits, no source localisation"
+  subcortical: "excluded - amygdala, striatum and other subcortical regions in the source circuits cannot be resolved by scalp EEG"
+recoverability_levels:
+  resting_plausible: "defined by task-free connectivity; a resting-state EEG proxy is plausible but unvalidated"
+  partially_plausible: "only part of the definition (its task-free part) can be approximated from resting-state EEG"
+  task_dependent: "defined by task-evoked activity or connectivity; resting-state EEG cannot recover it"
+biotypes:
+  - id: dc_sc_ac_plus
+    label: "DC+SC+AC+"
+    display_name: "Default-mode, salience and attention hyperconnectivity"
+    description: "Relative intrinsic hyperconnectivity within the default mode circuit, as well as in the task-free salience and attention circuits."
+    circuits: [default_mode, salience, attention]
+    defining_measure: connectivity
+    definition_condition: task_free
+    eeg_recoverability: resting_plausible
+    n_in_source: 169
+    source_ref: "Tozzi 2024, p. 2078 and Fig. 3a"
+  - id: ac_minus
+    label: "AC−"
+    display_name: "Attention hypoconnectivity"
+    description: "A relative reduction in intrinsic connectivity specific to the attention circuit."
+    circuits: [attention]
+    defining_measure: connectivity
+    definition_condition: task_free
+    eeg_recoverability: resting_plausible
+    n_in_source: 161
+    source_ref: "Tozzi 2024, p. 2078 and Fig. 3b"
+  - id: nsa_pa_plus
+    label: "NSA+PA+"
+    display_name: "Sad-elicited negative affect with positive affect hyperactivation"
+    description: "Heightened activity during conscious emotion processing, within the negative affect circuit evoked by sad stimuli and within the positive affect circuit evoked by happy stimuli."
+    circuits: [negative_affect, positive_affect]
+    defining_measure: activity
+    definition_condition: task_evoked
+    task: "facial expressions task (sad and happy faces)"
+    eeg_recoverability: task_dependent
+    n_in_source: 154
+    source_ref: "Tozzi 2024, p. 2078 and Fig. 3c"
+  - id: ca_plus
+    label: "CA+"
+    display_name: "Cognitive control hyperactivation"
+    description: "Increased activity within the cognitive control circuit during the inhibition of NoGo stimuli."
+    circuits: [cognitive_control]
+    defining_measure: activity
+    definition_condition: task_evoked
+    task: "Go-NoGo task"
+    eeg_recoverability: task_dependent
+    n_in_source: 258
+    source_ref: "Tozzi 2024, p. 2078 and Fig. 3d"
+  - id: ntcc_ca_minus
+    label: "NTCC−CA−"
+    display_name: "Cognitive control hypoactivation with conscious threat-elicited negative affect hypoconnectivity"
+    description: "A relative loss of functional connectivity within the negative affect circuit during the conscious processing of threat faces, and reduced activity within the cognitive control circuit during the inhibition of NoGo stimuli."
+    circuits: [negative_affect, cognitive_control]
+    defining_measure: connectivity_and_activity
+    definition_condition: task_evoked
+    task: "conscious threat faces; Go-NoGo task"
+    eeg_recoverability: task_dependent
+    n_in_source: 15
+    source_ref: "Tozzi 2024, p. 2078 and Fig. 3e"
+  - id: no_dysfunction
+    label: "DXSXAXNXPXCX"
+    display_name: "Intact activation and connectivity"
+    description: "Not differentiated by a substantial circuit dysfunction relative to the other biotypes or to the healthy norm."
+    circuits: []
+    defining_measure: none
+    definition_condition: task_free_and_task_evoked
+    eeg_recoverability: partially_plausible
+    n_in_source: 44
+    source_ref: "Tozzi 2024, p. 2078 and Fig. 3f"

@@ -1,0 +1,62 @@
+# Changelog
+
+All notable changes to this project. Versions follow semantic versioning; the project is a research prototype,
+and every number below comes from synthetic recordings.
+
+## [1.0.0] - 2026-10-31 - minor-project-v1.0
+
+The completed minor project: protocol-aligned, six-biotype, evaluated, operable and documented.
+
+### Added
+- **Protocol alignment** (Stage 1): `protocol_32ch` real-data profile (32 channels, 0.5-45 Hz + 50 Hz notch,
+  AIIMS epoching and exclusion rules, wPLI, log-loss early stopping); region graph nodes as an option;
+  long-recording benchmark (10-minute 32-channel recordings: 77.5 s at 1000 Hz, 54.3 s at 512 Hz).
+- **Six Tozzi 2024 biotypes** (Stage 2): biotype registry as the single list of class ids; biotype-motivated
+  synthetic generator and cohorts; label provenance; hierarchical-clustering label provider with the protocol's
+  validation checks; small-class policy; DRAFT knowledge base with source statements and page numbers;
+  biomarker z-scores against a named reference group; task-dependence note in reports.
+- **Results bundle** (Stage 3): baselines, every branch subset, pre-registered held-out test, bootstrap CIs,
+  raw and calibrated ECE, multi-seed shuffle controls, paired McNemar and bootstrap tests, feature-family and
+  connectivity ablations, 19-channel robustness row, feasibility endpoints, SHA-256 manifest.
+- **Benchmark** (Stage 4): automated timing / repeat-consistency / entry-point agreement benchmark; blinded
+  rating packet export, ingest and simulated raters (watermarked); Cohen's and Fleiss' kappa.
+- **Orchestration** (Stage 5): watch-folder runner equivalent to the n8n workflow; `start.py --watch`.
+- **Front end** (Stage 6): eight screens (run with live stage progress and cancel, result, history, pipeline,
+  experiments, benchmark, audit trail, about / limitations / future plans); print-ready A4 report;
+  asynchronous runs; privacy retention.
+- **Documentation** (Stage 7): protocol alignment, panel demo script with architecture diagram, limitations and
+  future work, results summary, real-data readiness with a tested anonymised-format fixture.
+- Development tooling: ruff, mypy, hypothesis, local pre-commit hooks, `scripts/tasks.py check`, JS unit tests.
+
+### Changed
+- The 19-channel development profile is no longer the default; `start.py` serves the newest results bundle
+  with the profile it was trained with.
+- p-values are printed to four decimals everywhere so documents and UI agree.
+- The served fusion checkpoint of the current results bundle is committed (all other checkpoints stay git-ignored)
+  so `python start.py` works from a fresh clone.
+- Run provenance: `dirty` now means uncommitted changes to tracked files (the run's own new folder made every run
+  "dirty" before).
+
+### Fixed
+- Reference statistics counted a biomarker shared by two records twice.
+- The rationale validator did not reject drug or therapy names (for example "venlafaxine").
+- The generated n8n workflow wrote error files under an unsanitised, webhook-supplied subject id.
+- Preprocessing and feature hashes followed the configured montage instead of the one actually used.
+- A run record could stay "running" forever on Windows when the UI polled it during a write.
+- A genuine `TypeError` inside prediction was silently retried by the run layer.
+
+### Removed
+- The placeholder knowledge base, the hand-written stage-wise n8n workflow, three single-purpose doc
+  generators (now `scripts/gen_docs.py`) and `docs/real_data_checklist.md` (now `docs/REAL_DATA_READINESS.md`).
+
+### Known limitations
+- No real recordings, labels, normative controls or clinician review yet.
+- n8n 2.42.7 needs Node.js 24; the workflow has not run in n8n on the development machine.
+- The manual-rating comparison has run only with simulated raters.
+
+## [0.1.0] - 2026-10-12
+
+Synthetic build sprint (blocks A-G): configuration, montages, synthetic generator, loader and validator,
+preprocessing with logged ICA decisions, spectral / connectivity / nonlinear features, CNN + GCN + Transformer
+fusion model with subject-level training and evaluation, recommendation agent with a placeholder knowledge
+base, clinician report, FastAPI service, first web UI and run API, n8n workflow export.

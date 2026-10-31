@@ -91,7 +91,7 @@ class RuleLabels:
     _OPS = {">": np.greater, ">=": np.greater_equal, "<": np.less, "<=": np.less_equal, "==": np.equal}
 
     @classmethod
-    def from_file(cls, path: str | Path, class_names: list[str], features: pd.DataFrame) -> "RuleLabels":
+    def from_file(cls, path: str | Path, class_names: list[str], features: pd.DataFrame) -> RuleLabels:
         p = Path(path)
         spec = yaml.safe_load(p.read_text(encoding="utf-8")) if p.suffix in (".yaml", ".yml") else json.loads(p.read_text(encoding="utf-8"))
         if spec.get("status", "PLACEHOLDER") != "VERIFIED":
@@ -148,7 +148,7 @@ class ClusterLabels:
     fitted_on: list[str] = field(default_factory=list)
     feature_columns: list[str] = field(default_factory=list)
 
-    def fit(self, features: pd.DataFrame, train_subjects: list[str], feature_columns: list[str] | None = None) -> "ClusterLabels":
+    def fit(self, features: pd.DataFrame, train_subjects: list[str], feature_columns: list[str] | None = None) -> ClusterLabels:
         from sklearn.cluster import KMeans
         cols = feature_columns or [c for c in features.columns if c != "subject_id"]
         x = features.set_index("subject_id").loc[train_subjects, cols].to_numpy(dtype=np.float64)

@@ -14,8 +14,15 @@ from qeeg_pipeline.config.schema import GraphConfig
 from qeeg_pipeline.data.loader import build_subjects_table
 from qeeg_pipeline.data.synthetic import generate_cohort
 from qeeg_pipeline.features.assembly import (
-    FeatureArtifactError, FeatureScaler, build_adjacency, check_compatible, extract_cohort_features,
-    extract_subject_features, load_subject_features, save_subject_features, subject_table,
+    FeatureArtifactError,
+    FeatureScaler,
+    build_adjacency,
+    check_compatible,
+    extract_cohort_features,
+    extract_subject_features,
+    load_subject_features,
+    save_subject_features,
+    subject_table,
 )
 from qeeg_pipeline.features.registry import FEATURE_SET_VERSION
 from qeeg_pipeline.montage import load_montage
@@ -62,14 +69,14 @@ def test_shapes_hashes_and_round_trip(cfg, processed, mname: str, tmp_path: Path
     assert sf.flat.shape[1] == m.n_channels * sf.node.shape[-1] + sf.pairs.shape[1] + sf.regional.shape[1] + n_bands
     assert np.isfinite(sf.flat).all() and np.isfinite(sf.adjacency).all() and np.isfinite(sf.node).all()
     assert sf.channel_hash == m.channel_hash and sf.feature_set_version == FEATURE_SET_VERSION and sf.synthetic
-    assert sf.preprocess_config_hash == cfg.preprocess_hash
+    assert sf.preprocess_config_hash == cfg.preprocess_hash_for(m)   # the montage actually used (D-021)
     assert sf.load_epochs().shape == (sf.n_epochs, m.n_channels, int(2.0 * sf.sfreq))
     fp = save_subject_features(sf, tmp_path / "x.npz")
     back = load_subject_features(fp)
     assert back.node_names == sf.node_names and np.array_equal(back.flat, sf.flat) and back.info["timing_s"]
     assert np.allclose(back.conn, sf.conn, atol=1e-3) and np.allclose(back.adjacency, sf.adjacency, atol=1e-3)  # float16 on disk
     assert back.adjacency.shape == sf.adjacency.shape and (back.adjacency[..., np.arange(m.n_channels), np.arange(m.n_channels)] == 0).all()
-    check_compatible(back, m, cfg.preprocess_hash, features_config_hash=cfg.section_hash("features"))
+    check_compatible(back, m, cfg.preprocess_hash_for(m), features_config_hash=cfg.features_hash_for(m))
 
 
 def test_mismatched_montage_is_refused(cfg, processed) -> None:
@@ -144,4 +151,4 @@ def test_disabled_family_changes_shapes(cfg, processed) -> None:
     sf = extract_subject_features(p, only_spec, m)
     assert sf.conn.shape[1] == 0 and sf.connectivity_measure is None and sf.families == ["spectral"]
     assert sf.node.shape[-1] == 2 * len(cfg.features.bands_hz) + 2
-    assert sf.features_config_hash != cfg.section_hash("features")
+    assert sf.features_config_hash != cfg.features_hash_for(m)

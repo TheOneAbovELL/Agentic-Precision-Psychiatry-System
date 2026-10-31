@@ -20,9 +20,10 @@ from __future__ import annotations
 import json
 import logging
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -37,7 +38,7 @@ from qeeg_pipeline.preprocessing.pipeline import load_processed
 
 logger = logging.getLogger(__name__)
 
-FEATURE_FILE_VERSION = 2   # v2: conn stored as float16, adjacency rebuilt on load
+FEATURE_FILE_VERSION = 3   # v2: conn stored as float16, adjacency rebuilt on load; v3: graph node definition (D-022)
 
 
 class FeatureArtifactError(RuntimeError):
@@ -70,6 +71,10 @@ class SubjectFeatures:
     flat_names: list[str]
     families: list[str]
     info: dict[str, Any] = field(default_factory=dict)
+    node_definition: str = "electrode"    # graph nodes: electrode | region (D-022)
+    graph_node_names: list[str] = field(default_factory=list)
+    graph_node: np.ndarray | None = None          # (epochs, G, F): the GCN's node features (G = channels or regions)
+    graph_adjacency: np.ndarray | None = None     # (epochs, bands, G, G), sparsified
 
     @property
     def n_epochs(self) -> int:
@@ -106,6 +111,59 @@ def build_adjacency(conn: np.ndarray, cfg: GraphConfig) -> np.ndarray:
     return adj
 
 
+def _aggregate(node: np.ndarray, conn: np.ndarray, members: list[list[int]]) -> tuple[np.ndarray, np.ndarray]:
+    g_node = np.stack([node[:, idx].mean(axis=1) for idx in members], axis=1).astype(np.float32)
+    g_conn = np.zeros(conn.shape[:2] + (len(members), len(members)), np.float32)
+    for i, a in enumerate(members):
+        for j, b in enumerate(members):
+            if i != j:
+                g_conn[:, :, i, j] = conn[:, :, a][:, :, :, b].mean(axis=(-1, -2))
+    return g_node, g_conn
+
+
+def region_members(montage: Montage) -> dict[str, list[int]]:
+    """Region -> electrode indices, for the regions that have at least one channel in this montage."""
+    out = {}
+    for region, chans in montage.regions.items():
+        idx = [montage.index(c) for c in chans if c in montage.channels]
+        if idx:
+            out[region] = idx
+    return out
+
+
+def region_graph(node: np.ndarray, conn: np.ndarray, montage: Montage) -> tuple[list[str], np.ndarray, np.ndarray]:
+    """Electrode graph -> montage-region graph (D-022, a sensor-level proxy for cortical nodes).
+
+    ``node`` (epochs, channels, F) -> (epochs, regions, F): mean over the region's electrodes.
+    ``conn`` (epochs, bands, channels, channels) -> (epochs, bands, regions, regions): mean connectivity between the
+    electrodes of two regions; the diagonal is 0 (the GCN layer adds its own self-loops). Channels in no region are
+    ignored (logged); regions with no channel in this montage are skipped.
+    """
+    members = region_members(montage)
+    if not members:
+        raise FeatureArtifactError(f"montage '{montage.name}' defines no regions; node_definition=region is impossible")
+    covered = {i for m in members.values() for i in m}
+    if len(covered) < montage.n_channels:
+        logger.warning("region graph: channels %s are in no region of montage '%s' and are ignored",
+                       [c for i, c in enumerate(montage.channels) if i not in covered], montage.name)
+    g_node, g_conn = _aggregate(node, conn, list(members.values()))
+    return list(members), g_node, g_conn
+
+
+def graph_inputs(node: np.ndarray, conn: np.ndarray, graph: GraphConfig, definition: str, channels: list[str],
+                 members: dict[str, list[int]] | None) -> tuple[list[str], np.ndarray, np.ndarray]:
+    """Graph node names, node features and sparsified adjacency for the configured node definition."""
+    if definition == "electrode":
+        names, g_node, g_conn = list(channels), node, conn
+    else:
+        if not members:
+            raise FeatureArtifactError("node_definition=region needs the region membership")
+        names = list(members)
+        g_node, g_conn = _aggregate(node, conn, list(members.values()))
+    adj = build_adjacency(g_conn, graph) if g_conn.shape[1] else g_conn.copy()
+    return names, np.asarray(g_node, np.float32), adj
+
+
 # ---- extraction --------------------------------------------------------------------------------------
 def extract_subject_features(processed_path: str | Path, cfg: ProjectConfig, montage: Montage) -> SubjectFeatures:
     epochs, meta = load_processed(processed_path)
@@ -119,14 +177,17 @@ def extract_subject_features(processed_path: str | Path, cfg: ProjectConfig, mon
     sfreq = meta["sfreq"]
     n_ep, n_ch, _ = epochs.shape
     info: dict[str, Any] = {"timing_s": {}}
-    node_blocks, node_names = [], []
-    flat_blocks, flat_names = [], []
+    node_blocks: list[np.ndarray] = []
+    node_names: list[str] = []
+    flat_blocks: list[np.ndarray] = []
+    flat_names: list[str] = []
 
     t0 = time.perf_counter()
     sp = compute_spectral(epochs, sfreq, montage, fcfg) if "spectral" in fams else None
     info["timing_s"]["spectral"] = round(time.perf_counter() - t0, 3)
     if sp is not None:
-        node_blocks.append(sp.per_channel), node_names.extend(sp.per_channel_names)
+        node_blocks.append(sp.per_channel)
+        node_names.extend(sp.per_channel_names)
         info["spectral_notes"] = sp.notes
         pairs, pair_names, regional, regional_names = sp.pairs, sp.pair_names, sp.regional, sp.regional_names
     else:
@@ -136,7 +197,8 @@ def extract_subject_features(processed_path: str | Path, cfg: ProjectConfig, mon
     t0 = time.perf_counter()
     if "nonlinear" in fams:
         nl, nl_names, nl_info = compute_nonlinear(epochs, fcfg.nonlinear)
-        node_blocks.append(nl), node_names.extend(nl_names)
+        node_blocks.append(nl)
+        node_names.extend(nl_names)
         info["nonlinear"] = nl_info
     info["timing_s"]["nonlinear"] = round(time.perf_counter() - t0, 3)
 
@@ -152,7 +214,8 @@ def extract_subject_features(processed_path: str | Path, cfg: ProjectConfig, mon
             node_blocks.append(np.transpose(offdiag, (0, 2, 1)).astype(np.float32))
             node_names.extend(f"conn_strength_{measure}_{b}" for b in band_names)
         global_mean = np.array([conn[:, b][:, ~np.eye(n_ch, dtype=bool)].mean(axis=-1) for b in range(len(band_names))]).T
-        flat_blocks.append(global_mean.astype(np.float32)), flat_names.extend(f"conn_global_{measure}_{b}" for b in band_names)
+        flat_blocks.append(global_mean.astype(np.float32))
+        flat_names.extend(f"conn_global_{measure}_{b}" for b in band_names)
     else:
         conn, band_names = np.zeros((n_ep, 0, n_ch, n_ch), np.float32), []
     adjacency = build_adjacency(conn, fcfg.graph) if conn.shape[1] else conn.copy()
@@ -166,15 +229,22 @@ def extract_subject_features(processed_path: str | Path, cfg: ProjectConfig, mon
     flat_names = [f"{ch}__{f}" for ch in montage.channels for f in node_names] + pair_names + regional_names + flat_names
     if not np.isfinite(flat).all() or not np.isfinite(adjacency).all():
         raise FeatureArtifactError(f"{Path(processed_path).name}: non-finite feature values")
+    node = node.astype(np.float32)
+    members = region_members(montage) if fcfg.node_definition == "region" else None
+    if fcfg.node_definition == "region" and not members:
+        raise FeatureArtifactError(f"montage '{montage.name}' defines no regions; node_definition=region is impossible")
+    g_names, g_node, g_adj = graph_inputs(node, conn, fcfg.graph, fcfg.node_definition, list(montage.channels), members)
+    info["graph_nodes"] = {"definition": fcfg.node_definition, "members": members}
 
     return SubjectFeatures(
         subject_id=meta["subject_id"], montage=montage.name, channel_hash=montage.channel_hash,
-        preprocess_config_hash=meta["preprocess_config_hash"], features_config_hash=cfg.section_hash("features"),
+        preprocess_config_hash=meta["preprocess_config_hash"], features_config_hash=cfg.features_hash_for(montage),
         feature_set_version=FEATURE_SET_VERSION, synthetic=bool(meta["synthetic"]), sfreq=sfreq,
         epoch_length_s=meta["epoch_length_s"], processed_path=str(processed_path),
-        node=node.astype(np.float32), node_names=node_names, pairs=pairs, pair_names=pair_names,
+        node=node, node_names=node_names, pairs=pairs, pair_names=pair_names,
         regional=regional, regional_names=regional_names, conn=conn, band_names=band_names,
-        connectivity_measure=measure, adjacency=adjacency, flat=flat, flat_names=flat_names, families=fams, info=info)
+        connectivity_measure=measure, adjacency=adjacency, flat=flat, flat_names=flat_names, families=fams, info=info,
+        node_definition=fcfg.node_definition, graph_node_names=g_names, graph_node=g_node, graph_adjacency=g_adj)
 
 
 # ---- persistence -------------------------------------------------------------------------------------
@@ -185,7 +255,7 @@ def save_subject_features(sf: SubjectFeatures, path: str | Path) -> Path:
                                            "features_config_hash", "feature_set_version", "synthetic", "sfreq",
                                            "epoch_length_s", "processed_path", "node_names", "pair_names",
                                            "regional_names", "band_names", "connectivity_measure", "flat_names",
-                                           "families", "info")}
+                                           "families", "info", "node_definition", "graph_node_names")}
     header["file_version"] = FEATURE_FILE_VERSION
     # connectivity is in [0, 1]: float16 (precision ~1e-3) halves the file; adjacency is rebuilt on load
     # from the stored graph config, so it is not written at all.
@@ -204,7 +274,11 @@ def load_subject_features(path: str | Path) -> SubjectFeatures:
     h.pop("file_version", None)
     graph = GraphConfig.model_validate(h["info"]["graph"])
     adjacency = build_adjacency(conn, graph) if conn.shape[1] else conn.copy()
-    return SubjectFeatures(**h, **arrays, conn=conn, adjacency=adjacency)
+    if h["node_definition"] == "electrode":
+        g_node, g_adj = arrays["node"], adjacency
+    else:
+        _, g_node, g_adj = graph_inputs(arrays["node"], conn, graph, "region", [], h["info"]["graph_nodes"]["members"])
+    return SubjectFeatures(**h, **arrays, conn=conn, adjacency=adjacency, graph_node=g_node, graph_adjacency=g_adj)
 
 
 def check_compatible(sf: SubjectFeatures, montage: Montage, preprocess_config_hash: str | None = None,
@@ -247,7 +321,7 @@ class FeatureScaler:
     fitted_on_subjects: list[str] = field(default_factory=list)
     n_features: int = 0
 
-    def fit(self, x: np.ndarray, subject_ids: list[str], train_subjects: Iterable[str]) -> "FeatureScaler":
+    def fit(self, x: np.ndarray, subject_ids: list[str], train_subjects: Iterable[str]) -> FeatureScaler:
         allowed = set(train_subjects)
         offenders = sorted(set(subject_ids) - allowed)
         if offenders:
@@ -274,7 +348,7 @@ class FeatureScaler:
                 "fitted_on_subjects": self.fitted_on_subjects, "n_features": self.n_features}
 
     @classmethod
-    def from_dict(cls, d: dict[str, Any]) -> "FeatureScaler":
+    def from_dict(cls, d: dict[str, Any]) -> FeatureScaler:
         return cls(mean=None if d["mean"] is None else np.asarray(d["mean"], np.float32),
                    std=None if d["std"] is None else np.asarray(d["std"], np.float32),
                    fitted_on_subjects=list(d["fitted_on_subjects"]), n_features=int(d["n_features"]))
@@ -286,7 +360,8 @@ def extract_cohort_features(processed_dir: str | Path, cfg: ProjectConfig, monta
     """Extract every ``*.npz`` in ``processed_dir``; write ``features/<sid>_features.npz`` and an index."""
     pdir, out = Path(processed_dir), Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    rows, t_start = [], time.perf_counter()
+    rows: list[dict[str, Any]] = []
+    t_start = time.perf_counter()
     feats: list[SubjectFeatures] = []
     for p in sorted(pdir.glob("*.npz")):
         t0 = time.perf_counter()
@@ -308,7 +383,7 @@ def extract_cohort_features(processed_dir: str | Path, cfg: ProjectConfig, monta
     summary = {"n_subjects": int(len(index)), "n_ok": int(len(ok)), "n_failed": int((index["status"] != "ok").sum()),
                "families": list(cfg.features.families_enabled), "connectivity_measure": cfg.features.connectivity.measure,
                "graph": cfg.features.graph.model_dump(), "feature_set_version": FEATURE_SET_VERSION,
-               "features_config_hash": cfg.section_hash("features"), "montage": montage.name,
+               "features_config_hash": cfg.features_hash_for(montage), "montage": montage.name,
                "channel_hash": montage.channel_hash,
                "node_names": feats[0].node_names if feats else [], "n_flat": int(ok["n_flat"].iloc[0]) if len(ok) else 0,
                "seconds_per_subject_mean": float(ok["seconds"].mean()) if len(ok) else 0.0,

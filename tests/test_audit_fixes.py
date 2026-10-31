@@ -11,22 +11,20 @@ from fastapi.testclient import TestClient
 
 from qeeg_pipeline.api.app import create_app
 from qeeg_pipeline.config import ConfigError, load_config
-from qeeg_pipeline.data.synthetic import generate_subject, subject_seed, to_raw, write_recording
-from qeeg_pipeline.montage import load_montage
 from qeeg_pipeline.preprocessing.pipeline import preprocess_recording
-from qeeg_pipeline.recommendation.agent import AgentError, AgentInput, RecommendationAgent, validate_rationale
+from qeeg_pipeline.recommendation.agent import AgentError, RecommendationAgent, validate_rationale
 from qeeg_pipeline.recommendation.biomarkers import ReferenceStats
 from qeeg_pipeline.recommendation.knowledge_base import KnowledgeBase, KnowledgeBaseError, load_knowledge_base
 from qeeg_pipeline.utils.names import UnsafeNameError, safe_name
 
-KB = "knowledge_base/subtype_profiles.placeholder.json"
+KB = "knowledge_base/subtype_profiles.json"
 SCHEMA = "knowledge_base/subtype_profiles.schema.json"
 
 
 # ---- H3: rationale validator cannot be dodged --------------------------------------------------------------
 def test_validator_catches_diagnosis_next_to_the_allowed_phrase() -> None:
     kb = load_knowledge_base(KB, SCHEMA)
-    prof = kb.get_profile("archetype_0")
+    prof = kb.get_profile("dc_sc_ac_plus")
     text = "x " * 30 + "this is definitely the right diagnosis of depression; model confidence is not a clinical certainty."
     problems = validate_rationale(text, prof)
     assert any("diagnos" in p for p in problems) and any("definitely" in p for p in problems)
@@ -112,9 +110,15 @@ def test_minimised_monitor_selects_the_lowest_loss_epoch(trained_model, tmp_path
 
 # ---- M5: n8n error filename -------------------------------------------------------------------------------------
 def test_n8n_error_filename_is_sanitised() -> None:
-    wf = json.loads(Path("orchestration/n8n/qeeg_pipeline_workflow.json").read_text(encoding="utf-8"))
-    code = next(n for n in wf["nodes"] if n["name"] == "Record error")["parameters"]["jsCode"]
-    assert "toLowerCase()" in code and "replace(/[^a-z0-9]+/g" in code
+    """The error file is named from the sanitised id of the Normalize step (the generated workflow replaced the
+    hand-written one in v1, D-029; Node-evaluated cases live in tests/test_n8n_workflow.py)."""
+    wf = json.loads(Path("orchestration/n8n/qeeg_pipeline_automation.json").read_text(encoding="utf-8"))
+    save = next(n for n in wf["nodes"] if n["name"] == "Save failure")["parameters"]["fileName"]
+    assert "$('Format failure').item.json.subject_id" in save
+    fail = next(n for n in wf["nodes"] if n["name"] == "Format failure")["parameters"]["assignments"]["assignments"]
+    assert next(a for a in fail if a["name"] == "subject_id")["value"] == "={{ $('Normalize request').item.json.subject_id }}"
+    norm = next(n for n in wf["nodes"] if n["name"] == "Normalize request")["parameters"]["assignments"]["assignments"]
+    assert "replace(/[^A-Za-z0-9_.-]+/g" in next(a for a in norm if a["name"] == "subject_id")["value"]
 
 
 # ---- H1: the API does not trust client-posted provenance / treatment text --------------------------------------

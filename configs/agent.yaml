@@ -1,5 +1,5 @@
 # Recommendation Agent config (Phases 8-9 / WU-25..27). See docs/knowledge_base_howto.md.
-knowledge_base_path: knowledge_base/subtype_profiles.placeholder.json   # PLACEHOLDER until the authoritative source is supplied (D-003)
+knowledge_base_path: knowledge_base/subtype_profiles.json   # v1 DRAFT from Tozzi 2024 only; not clinically verified (D-019)
 knowledge_base_schema: knowledge_base/subtype_profiles.schema.json
 mode: development              # development (placeholders allowed, outputs watermarked) | clinical_review (VERIFIED content only)
 llm:
@@ -14,3 +14,4 @@ disclaimer: "AI-generated clinical decision support for qualified clinician revi
 low_confidence_text: "low confidence - clinician review required"
 log_dir: reports/agent_logs
 reference_stats_path: null     # ReferenceStats JSON written by the training run (biomarker z-scores)
+reference_group: null          # z-scores against all training subjects; a class id restricts the reference to that class (D-020)

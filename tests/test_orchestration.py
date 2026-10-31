@@ -1,5 +1,6 @@
-"""WU-31: the n8n workflow JSON parses with consistent connections and error wiring; run_pipeline.py turns
-one file into a report through a live server; the error branch is exercised with a corrupt file."""
+"""WU-31: run_pipeline.py turns one file into a report through a live server; the error branch is exercised with
+a corrupt file. (The n8n workflow itself is validated in tests/test_n8n_workflow.py; the hand-written stage-wise
+workflow this file used to check was retired in v1, D-029.)"""
 from __future__ import annotations
 
 import json
@@ -13,33 +14,6 @@ import pytest
 
 from qeeg_pipeline.api.app import create_app
 from qeeg_pipeline.paths import REPO_ROOT
-
-WORKFLOW = REPO_ROOT / "orchestration" / "n8n" / "qeeg_pipeline_workflow.json"
-API_PATHS = {"/validate", "/preprocess", "/features", "/predict", "/recommend", "/report"}
-
-
-def test_workflow_json_structure() -> None:
-    wf = json.loads(WORKFLOW.read_text(encoding="utf-8"))
-    names = [n["name"] for n in wf["nodes"]]
-    assert len(names) == len(set(names)), "node names must be unique"
-    for src, outs in wf["connections"].items():
-        assert src in names, f"connection from unknown node {src}"
-        for branch in outs["main"]:
-            for c in branch:
-                assert c["node"] in names, f"{src} -> unknown node {c['node']}"
-    http_nodes = [n for n in wf["nodes"] if n["type"] == "n8n-nodes-base.httpRequest"]
-    assert len(http_nodes) == 6
-    for n in http_nodes:
-        assert n.get("onError") == "continueErrorOutput", n["name"]
-        outs = wf["connections"][n["name"]]["main"]
-        assert len(outs) == 2 and outs[1][0]["node"] == "Record error", f"{n['name']} error output not wired"
-        path = "/" + n["parameters"]["url"].rsplit("/", 1)[-1].rstrip(" }")
-        assert path in API_PATHS, n["parameters"]["url"]
-    trigger = [n for n in wf["nodes"] if n["type"].endswith("localFileTrigger")]
-    assert len(trigger) == 1 and "add" in trigger[0]["parameters"]["events"]
-    assert wf["connections"]["Valid?"]["main"][1][0]["node"] == "Record error"
-    assert wf["connections"]["Record error"]["main"][0][0]["node"] == "Error to file"
-    assert wf["connections"]["Error to file"]["main"][0][0]["node"] == "Save error"
 
 
 @pytest.fixture(scope="module")

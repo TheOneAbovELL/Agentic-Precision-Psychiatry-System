@@ -1,19 +1,20 @@
-"""WU-25: the subtype knowledge base - schema-validated, typed, and mode-aware.
+"""WU-25 / WU-46: the biotype knowledge base - schema-validated, typed, and mode-aware.
 
 * ``development`` mode accepts PLACEHOLDER / DRAFT content, logs loudly, and marks every output for
-  watermarking.
+  watermarking with the status-specific text in ``KnowledgeBase.watermark_text``.
 * ``clinical_review`` mode refuses the file unless the root, every profile and every reference are
-  VERIFIED. There is no override flag: unverified content cannot enter that mode.
+  VERIFIED and no field still carries the PLACEHOLDER or UNVERIFIED marker. There is no override flag:
+  unverified content cannot enter that mode.
 
-Content rule (Master Prompt §3): nothing in a profile may be invented. The shipped file is a placeholder
-whose "biomarkers" describe the ARTIFICIAL synthetic archetypes so the plumbing can be exercised;
-``docs/knowledge_base_howto.md`` explains how the owner fills it from the authoritative source.
+Content rule: nothing in a profile may be invented. The shipped file (v1, status DRAFT, decision D-019) holds
+only statements from Tozzi et al. (Nat Med 2024) and marks every unsourced treatment field with the literal
+``[UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]``; every qEEG expectation states its ``basis`` (all are
+``assumption`` today). ``docs/knowledge_base_howto.md`` explains the sign-off workflow.
 """
 from __future__ import annotations
 
 import json
 import logging
-import re
 from pathlib import Path
 from typing import Any, Literal
 
@@ -26,7 +27,16 @@ logger = logging.getLogger(__name__)
 
 Mode = Literal["development", "clinical_review"]
 PLACEHOLDER_MARK = "[PLACEHOLDER"
+UNVERIFIED_MARK = "[UNVERIFIED"
+UNVERIFIED_TEXT = "[UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]"
 REFERENCE_PENDING = "[REFERENCE PENDING]"
+UNVERIFIED_MARKS = (PLACEHOLDER_MARK, UNVERIFIED_MARK)
+CONTENT_FIELDS = ("interpretation", "pharmacotherapy_class", "tms_target_modality", "psychotherapy_type", "name")
+WATERMARK_TEXT = {
+    "PLACEHOLDER": "DEVELOPMENT - PLACEHOLDER KNOWLEDGE BASE",
+    "DRAFT": "DRAFT KNOWLEDGE BASE - NOT CLINICALLY VERIFIED",
+    "VERIFIED": "DEVELOPMENT MODE - CLINICAL REVIEW NOT ENABLED",
+}
 
 
 class KnowledgeBaseError(RuntimeError):
@@ -37,11 +47,29 @@ class KnowledgeBaseError(RuntimeError):
 class Biomarker(BaseModel):
     model_config = ConfigDict(extra="forbid")
     feature: str
-    direction: Literal["increased", "decreased"]
+    direction: Literal["increased", "decreased", "within_norm"]
     region_or_pair: str
     band: str | None = None
     threshold_z: float | None = None
+    basis: Literal["literature", "assumption"] = "assumption"
+    source_note: str = ""
+    reference: str | None = None
     note: str = ""
+
+    @model_validator(mode="after")
+    def _literature_needs_reference(self) -> Biomarker:
+        if self.basis == "literature" and not (self.reference and len(self.reference) >= 10):
+            raise KnowledgeBaseError(f"biomarker {self.feature}@{self.region_or_pair}: basis 'literature' needs a reference")
+        return self
+
+
+class Evidence(BaseModel):
+    """A source statement that supports one field of a profile (shown in the report's evidence section)."""
+    model_config = ConfigDict(extra="forbid")
+    field: Literal["pharmacotherapy_class", "tms_target_modality", "psychotherapy_type", "interpretation"]
+    statement: str
+    source: str
+    page: str
 
 
 class Reference(BaseModel):
@@ -63,6 +91,7 @@ class SubtypeProfile(BaseModel):
     tms_target_modality: str
     psychotherapy_type: str
     references: list[Reference] = Field(min_length=1)
+    evidence: list[Evidence] = []
     notes: str = ""
 
     @property
@@ -71,8 +100,14 @@ class SubtypeProfile(BaseModel):
         return [self.pharmacotherapy_class, self.tms_target_modality, self.psychotherapy_type]
 
     @property
+    def unverified_fields(self) -> list[str]:
+        """Content fields that still carry the PLACEHOLDER or UNVERIFIED marker."""
+        return [f for f in CONTENT_FIELDS if any(m in getattr(self, f) for m in UNVERIFIED_MARKS)]
+
+    @property
     def is_placeholder(self) -> bool:
-        return self.status != "VERIFIED" or any(PLACEHOLDER_MARK in t for t in self.treatment_terms + [self.interpretation])
+        """True unless the profile is VERIFIED and no field carries a placeholder/unverified marker."""
+        return self.status != "VERIFIED" or bool(self.unverified_fields)
 
 
 class SourceDocument(BaseModel):
@@ -89,12 +124,13 @@ class KnowledgeBase(BaseModel):
     status: Literal["PLACEHOLDER", "DRAFT", "VERIFIED"]
     source_document: SourceDocument
     profiles: list[SubtypeProfile]
+    content_rules: str = ""
     mode: Mode = "development"
     path: str = ""
     content_hash: str = ""
 
     @model_validator(mode="after")
-    def _mode_rule(self) -> "KnowledgeBase":
+    def _mode_rule(self) -> KnowledgeBase:
         if self.mode == "clinical_review":
             unverified = self.unverified_items()
             if unverified:
@@ -111,8 +147,13 @@ class KnowledgeBase(BaseModel):
 
     @property
     def watermark(self) -> bool:
-        """True whenever outputs must carry the placeholder watermark."""
+        """True whenever outputs must carry a knowledge-base watermark."""
         return self.mode != "clinical_review" or self.status != "VERIFIED"
+
+    @property
+    def watermark_text(self) -> str | None:
+        """The banner text for this knowledge base, decided here (server side) and nowhere else."""
+        return WATERMARK_TEXT[self.status] if self.watermark else None
 
     def get_profile(self, subtype_id: str) -> SubtypeProfile:
         for p in self.profiles:
@@ -129,17 +170,18 @@ class KnowledgeBase(BaseModel):
         for p in self.profiles:
             if p.status != "VERIFIED":
                 items.append(f"profile {p.id}: status {p.status}")
-            for field_name in ("interpretation", "pharmacotherapy_class", "tms_target_modality", "psychotherapy_type", "name"):
-                if PLACEHOLDER_MARK in getattr(p, field_name):
-                    items.append(f"profile {p.id}: {field_name} is a placeholder")
+            for field_name in p.unverified_fields:
+                items.append(f"profile {p.id}: {field_name} is unverified")
             for i, r in enumerate(p.references):
                 if not r.verified or REFERENCE_PENDING in r.citation or not r.verified_by:
                     items.append(f"profile {p.id}: reference {i} not verified")
         return items
 
 
-def load_knowledge_base(path: str | Path, schema_path: str | Path, mode: Mode = "development") -> KnowledgeBase:
-    """Validate against the JSON schema, parse, and enforce the mode rule."""
+def load_knowledge_base(path: str | Path, schema_path: str | Path, mode: Mode = "development",
+                        registry: Any = None) -> KnowledgeBase:
+    """Validate against the JSON schema, parse, enforce the mode rule and, when a biotype registry is given,
+    require exactly one profile per registry biotype (D-018)."""
     import hashlib
 
     p = Path(path) if Path(path).is_absolute() else REPO_ROOT / path
@@ -164,10 +206,12 @@ def load_knowledge_base(path: str | Path, schema_path: str | Path, mode: Mode = 
     ids = kb.class_names
     if len(set(ids)) != len(ids):
         raise KnowledgeBaseError(f"{p.name}: duplicate profile ids")
+    if registry is not None and sorted(ids) != sorted(registry.ids):
+        raise KnowledgeBaseError(f"{p.name}: profiles {sorted(ids)} do not match the biotype registry {sorted(registry.ids)}")
     unverified = kb.unverified_items()
     if mode == "development" and unverified:
         logger.warning("KNOWLEDGE BASE IS NOT VERIFIED (%d items, e.g. %s): development mode, every output will be "
-                       "watermarked PLACEHOLDER", len(unverified), unverified[0])
+                       "watermarked '%s'", len(unverified), unverified[0], kb.watermark_text)
     return kb
 
 

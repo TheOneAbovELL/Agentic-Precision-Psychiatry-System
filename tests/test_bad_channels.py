@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from qeeg_pipeline.config import load_config
-from qeeg_pipeline.data.synthetic import generate_subject, subject_seed, to_raw
+from qeeg_pipeline.data.synthetic import generate_subject, reference_archetype, subject_seed, to_raw
 from qeeg_pipeline.montage import load_montage
 from qeeg_pipeline.preprocessing.bad_channels import detect_bad_channels, interpolate_bad_channels, nearest_neighbours
 from qeeg_pipeline.preprocessing.base import PreprocessingError
@@ -24,7 +24,7 @@ def clean_raw(cfg, mname: str, seed: int = 0, dur: float = 20.0):
     syn = cfg.synthetic.model_copy(update={"artifacts": cfg.synthetic.artifacts.model_copy(update={
         "blink_rate_per_min": 0.0, "muscle_rate_per_min": 0.0, "bad_channel_prob": 0.0, "line_noise_uv": 0.0})})
     m = load_montage(mname)
-    data, _ = generate_subject(syn, m, syn.archetypes[0], subject_seed(11, 0, seed), duration_s=dur)
+    data, _ = generate_subject(syn, m, reference_archetype(syn), subject_seed(11, 0, seed), duration_s=dur)
     raw, _ = filter_and_resample(to_raw(data, m, syn.fs_hz, syn.meas_date), cfg.preprocess)
     return raw, m
 

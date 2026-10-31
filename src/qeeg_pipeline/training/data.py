@@ -9,9 +9,10 @@ anything else and records which subjects it saw.
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 import numpy as np
 import torch
@@ -26,8 +27,8 @@ logger = logging.getLogger(__name__)
 class SubjectArrays:
     subject_id: str
     epochs: np.ndarray      # (n, C, T) µV
-    node: np.ndarray        # (n, C, F)
-    adj: np.ndarray         # (n, bands, C, C)
+    node: np.ndarray        # (n, G, F) graph node features (G = channels, or regions with node_definition=region)
+    adj: np.ndarray         # (n, bands, G, G)
     features: SubjectFeatures
 
 
@@ -38,7 +39,8 @@ def load_subject_arrays(features_dir: str | Path, subject_ids: Iterable[str]) ->
         if not p.exists():
             raise FeatureArtifactError(f"no feature file for subject {sid} in {features_dir}")
         sf = load_subject_features(p)
-        out[sid] = SubjectArrays(sid, sf.load_epochs(), sf.node, sf.adjacency, sf)
+        assert sf.graph_node is not None and sf.graph_adjacency is not None
+        out[sid] = SubjectArrays(sid, sf.load_epochs(), sf.graph_node, sf.graph_adjacency, sf)
     return out
 
 
@@ -50,7 +52,7 @@ class Standardiser:
     node_std: np.ndarray | None = None
     fitted_on_subjects: list[str] = field(default_factory=list)
 
-    def fit(self, arrays: dict[str, SubjectArrays], train_subjects: Iterable[str]) -> "Standardiser":
+    def fit(self, arrays: dict[str, SubjectArrays], train_subjects: Iterable[str]) -> Standardiser:
         allowed = set(train_subjects)
         offenders = sorted(set(arrays) - allowed)
         if offenders:
@@ -65,7 +67,7 @@ class Standardiser:
         return self
 
     def transform(self, a: SubjectArrays) -> tuple[np.ndarray, np.ndarray]:
-        if self.epoch_mean is None:
+        if self.epoch_mean is None or self.epoch_std is None or self.node_mean is None or self.node_std is None:
             raise FeatureArtifactError("standardiser is not fitted")
         ep = (a.epochs - self.epoch_mean[None, :, None]) / self.epoch_std[None, :, None]
         nd = (a.node - self.node_mean) / self.node_std
@@ -77,7 +79,7 @@ class Standardiser:
                  ("node_std", self.node_std))} | {"fitted_on_subjects": self.fitted_on_subjects}
 
     @classmethod
-    def from_dict(cls, d: dict[str, Any]) -> "Standardiser":
+    def from_dict(cls, d: dict[str, Any]) -> Standardiser:
         return cls(**{k: (None if d[k] is None else np.asarray(d[k], np.float32)) for k in
                       ("epoch_mean", "epoch_std", "node_mean", "node_std")}, fitted_on_subjects=list(d["fitted_on_subjects"]))
 
@@ -91,15 +93,18 @@ class EpochDataset(Dataset):
         for sid in subject_order or sorted(arrays):
             a = arrays[sid]
             ep, nd = standardiser.transform(a)
-            eps.append(ep), nodes.append(nd), adjs.append(a.adj.astype(np.float32))
-            ys.append(np.full(len(ep), labels[sid], dtype=np.int64)), sids.extend([sid] * len(ep))
+            eps.append(ep)
+            nodes.append(nd)
+            adjs.append(a.adj.astype(np.float32))
+            ys.append(np.full(len(ep), labels[sid], dtype=np.int64))
+            sids.extend([sid] * len(ep))
         self.epochs = torch.from_numpy(np.concatenate(eps))
         self.node = torch.from_numpy(np.concatenate(nodes))
         self.adj = torch.from_numpy(np.concatenate(adjs))
         self.y = torch.from_numpy(np.concatenate(ys))
         self.subjects = np.array(sids)
         self.n_channels, self.n_times = self.epochs.shape[1], self.epochs.shape[2]
-        self.n_node_features = self.node.shape[2]
+        self.n_nodes, self.n_node_features = self.node.shape[1], self.node.shape[2]
 
     def __len__(self) -> int:
         return len(self.y)

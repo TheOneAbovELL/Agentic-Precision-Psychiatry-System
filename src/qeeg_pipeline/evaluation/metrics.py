@@ -14,12 +14,18 @@ changing which class wins.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
-from typing import Any, Callable
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 from sklearn.metrics import (
-    accuracy_score, brier_score_loss, confusion_matrix, f1_score, log_loss, precision_score, recall_score,
+    accuracy_score,
+    confusion_matrix,
+    f1_score,
+    log_loss,
+    precision_score,
+    recall_score,
     roc_auc_score,
 )
 
@@ -84,7 +90,7 @@ class TemperatureScaler:
     temperature: float = 1.0
     fitted_on_n: int = 0
 
-    def fit(self, logits: np.ndarray, y_true: np.ndarray, grid: np.ndarray | None = None) -> "TemperatureScaler":
+    def fit(self, logits: np.ndarray, y_true: np.ndarray, grid: np.ndarray | None = None) -> TemperatureScaler:
         grid = np.exp(np.linspace(np.log(0.05), np.log(20.0), 400)) if grid is None else grid
         best_t, best_nll = 1.0, np.inf
         for t in grid:
@@ -96,6 +102,12 @@ class TemperatureScaler:
 
     def transform(self, logits: np.ndarray) -> np.ndarray:
         return softmax(logits / self.temperature)
+
+
+def _renormalised(p: np.ndarray) -> np.ndarray:
+    """Clip away exact zeros (log loss of 0 is infinite) and restore rows that sum to one."""
+    q = np.clip(np.asarray(p, dtype=np.float64), 1e-12, 1.0)
+    return q / q.sum(axis=1, keepdims=True)
 
 
 def softmax(z: np.ndarray) -> np.ndarray:
@@ -117,7 +129,7 @@ def subject_metrics(y_true: np.ndarray, y_prob: np.ndarray, class_names: list[st
         "macro_f1": float(f1_score(y_true, y_pred, labels=labels, average="macro", zero_division=0)),
         "macro_precision": float(precision_score(y_true, y_pred, labels=labels, average="macro", zero_division=0)),
         "macro_recall": float(recall_score(y_true, y_pred, labels=labels, average="macro", zero_division=0)),
-        "log_loss": float(log_loss(y_true, np.clip(y_prob, 1e-12, 1), labels=labels)),
+        "log_loss": float(log_loss(y_true, _renormalised(y_prob), labels=labels)),
         "brier": multiclass_brier(y_true, y_prob),
         "ece": expected_calibration_error(y_true, y_prob, n_bins),
         "mean_model_confidence": float(y_prob.max(axis=1).mean()),

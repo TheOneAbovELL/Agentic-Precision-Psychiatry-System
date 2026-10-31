@@ -19,7 +19,7 @@ import logging
 import os
 import re
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -28,19 +28,25 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from qeeg_pipeline.config.schema import AgentConfig
 from qeeg_pipeline.montage import Montage
 from qeeg_pipeline.paths import REPO_ROOT
-from qeeg_pipeline.recommendation.biomarkers import BiomarkerFinding, ReferenceStats, compare_biomarkers, findings_summary
+from qeeg_pipeline.recommendation.biomarkers import ReferenceStats, compare_biomarkers, findings_summary
 from qeeg_pipeline.recommendation.knowledge_base import KnowledgeBase, KnowledgeBaseError, SubtypeProfile
 from qeeg_pipeline.utils.names import safe_name
 
 logger = logging.getLogger(__name__)
 
 DISCLAIMER = "AI-generated clinical decision support for qualified clinician review."
-WATERMARK = "DEVELOPMENT - PLACEHOLDER KNOWLEDGE BASE"
 SYNTHETIC_MARK = "SYNTHETIC DATA"
+TASK_DEPENDENT_NOTE = ("EEG-adapted biotype: this class is defined by task-evoked activity in the source fMRI study, which "
+                       "resting-state EEG cannot recover. Treat the prediction as a sensor-level proxy only.")
 # Words that would signal the LLM is naming a treatment of its own; the rationale may not contain a
-# treatment-class noun that is not part of the record. Kept deliberately broad.
+# treatment-class noun that is not part of the record. Kept deliberately broad. v1 (D-019) added the drug and
+# therapy names of the source study and of the common antidepressant classes: once the knowledge base names a
+# real drug, the validator must also recognise every OTHER drug an LLM might add.
 TREATMENT_WORDS = re.compile(
     r"\b(ssri|snri|tca|maoi|antidepressant|medication|bupropion|mirtazapine|ketamine|esketamine|lithium|"
+    r"escitalopram|citalopram|sertraline|fluoxetine|paroxetine|fluvoxamine|venlafaxine|desvenlafaxine|duloxetine|"
+    r"vortioxetine|vilazodone|agomelatine|trazodone|amitriptyline|nortriptyline|clomipramine|imipramine|"
+    r"serotonin|noradrenaline|norepinephrine|reuptake|i-care|u-care|problem-solving|"
     r"lamotrigine|valproate|antipsychotic|benzodiazepine|stimulant|methylphenidate|ect|electroconvulsive|"
     r"tms|rtms|itbs|ctbs|tdcs|theta burst|dlpfc|dorsolateral|prefrontal|stimulation|neurofeedback|deep brain|"
     r"vagus|cbt|dbt|act therapy|psychodynamic|interpersonal therapy|emdr|exposure therapy|behaviou?ral activation|"
@@ -61,9 +67,11 @@ class Provenance(BaseModel):
     preprocess_config_hash: str | None = None
     knowledge_base_hash: str | None = None
     knowledge_base_status: str | None = None
+    label_source: str | None = None                  # who made the training labels (train.label_provenance)
+    reference_group: str | None = None               # what the biomarker z-scores are relative to (D-020)
     llm_provider: str | None = None
     llm_model: str | None = None
-    agent_version: str = "0.1.0"
+    agent_version: str = "1.0.0"                      # v1: DRAFT knowledge base, evidence, reference group
 
 
 class AgentInput(BaseModel):
@@ -85,6 +93,11 @@ class Recommendation(BaseModel):
     subject_id: str
     predicted_subtype: str
     subtype_name: str
+    biotype_label: str = ""                          # the source's formal name, e.g. "DC+SC+AC+" (registry)
+    eeg_recoverability: str = ""                     # resting_plausible | partially_plausible | task_dependent
+    recoverability_note: str = ""
+    task_dependent: bool = False
+    task_dependent_note: str | None = None
     model_confidence: float = Field(ge=0.0, le=1.0)
     model_confidence_note: str = "Model confidence is the classifier's probability for the predicted subtype. It is not clinical certainty."
     class_probabilities: dict[str, float]
@@ -95,6 +108,7 @@ class Recommendation(BaseModel):
     tms_target_modality: str
     psychotherapy_type: str
     rationale: str
+    evidence: list[dict[str, Any]] = []
     references: list[dict[str, Any]]
     safety_disclaimer: str
     low_confidence_flag: bool
@@ -191,8 +205,10 @@ def render_template(payload: dict[str, Any]) -> str:
              f"{payload['model_confidence']:.2f}; this is a model probability, not a clinical certainty."]
     if ev:
         matched = [x for x in ev if x["direction_match"]]
-        parts.append(f"{len(matched)} of {len(ev)} evaluable biomarkers point in the direction the record describes: "
-                     + "; ".join(f"{x['feature']} at {x['region_or_pair']} (expected {x['expected_direction']}, "
+        ref = payload.get("reference", "the training reference")
+        parts.append(f"{len(matched)} of {len(ev)} evaluable qEEG expectations of the record hold against {ref}: "
+                     + "; ".join(f"{x['feature']} at {x['region_or_pair']} (expected "
+                                 f"{'within norm' if x['expected_direction'] == 'within_norm' else x['expected_direction']}, "
                                  f"z = {x['z']:+.2f}, {'match' if x['direction_match'] else 'no match'})" for x in ev) + ".")
     if ne:
         parts.append(f"{len(ne)} biomarker(s) could not be evaluated: "
@@ -232,8 +248,10 @@ def validate_rationale(text: str, profile: SubtypeProfile) -> list[str]:
 # ---- the agent -----------------------------------------------------------------------------------------
 class RecommendationAgent:
     def __init__(self, cfg: AgentConfig, kb: KnowledgeBase, montage: Montage, stats: ReferenceStats,
-                 client: LLMClient | None = None, log_dir: str | Path | None = None) -> None:
+                 client: LLMClient | None = None, log_dir: str | Path | None = None, registry: Any = None) -> None:
+        from qeeg_pipeline.biotypes import load_registry
         self.cfg, self.kb, self.montage, self.stats = cfg, kb, montage, stats
+        self.registry = registry or load_registry()
         if stats.stats:
             if stats.montage != montage.name:
                 raise AgentError(f"reference stats were fitted on montage '{stats.montage}', not '{montage.name}'")
@@ -253,8 +271,9 @@ class RecommendationAgent:
             raise AgentError(str(exc)) from exc
         # 2) deterministic evidence
         findings = compare_biomarkers(inp.supporting_features, profile, self.montage, self.stats)
-        payload = {"record": profile.model_dump(), "findings": [f.to_dict() for f in findings],
-                   "model_confidence": inp.model_confidence, "subject_id": inp.subject_id}
+        payload = {"record": profile.model_dump(exclude={"evidence"}), "findings": [f.to_dict() for f in findings],
+                   "model_confidence": inp.model_confidence, "subject_id": inp.subject_id,
+                   "reference": self.stats.description}
         prompt = build_prompt(payload)
         # 3) reason
         source, llm_error = self.client.name, None
@@ -277,17 +296,22 @@ class RecommendationAgent:
         thr = self.cfg.low_confidence_threshold
         low = thr is not None and inp.model_confidence < thr
         watermarks = []
-        if self.kb.watermark:
-            watermarks.append(WATERMARK)
+        if self.kb.watermark_text:
+            watermarks.append(self.kb.watermark_text)
         if inp.synthetic:
             watermarks.append(SYNTHETIC_MARK)
+        bt = self.registry.get(profile.id)
         rec = Recommendation(
             subject_id=inp.subject_id, predicted_subtype=profile.id, subtype_name=profile.name,
+            biotype_label=bt.label, eeg_recoverability=bt.eeg_recoverability,
+            recoverability_note=self.registry.recoverability_note(profile.id), task_dependent=bt.task_dependent,
+            task_dependent_note=TASK_DEPENDENT_NOTE if bt.task_dependent else None,
             model_confidence=inp.model_confidence, class_probabilities=inp.class_probabilities,
             supporting_findings=[f.to_dict() for f in findings], findings_summary=findings_summary(findings),
             interpretation=profile.interpretation, pharmacotherapy_class=profile.pharmacotherapy_class,
             tms_target_modality=profile.tms_target_modality, psychotherapy_type=profile.psychotherapy_type,
-            rationale=rationale, references=[r.model_dump() for r in profile.references],
+            rationale=rationale, evidence=[e.model_dump() for e in profile.evidence],
+            references=[r.model_dump() for r in profile.references],
             safety_disclaimer=self.cfg.disclaimer or DISCLAIMER, low_confidence_flag=low,
             low_confidence_text=self.cfg.low_confidence_text if low else None,
             watermark=" / ".join(watermarks) if watermarks else None, synthetic=inp.synthetic, mode=self.kb.mode,
@@ -297,16 +321,17 @@ class RecommendationAgent:
                         "schema_valid": True, "seconds": round(time.perf_counter() - t0, 3)},
             provenance=inp.provenance.model_copy(update={"knowledge_base_hash": self.kb.content_hash,
                                                          "knowledge_base_status": self.kb.status,
+                                                         "reference_group": self.stats.description,
                                                          "llm_provider": self.client.name,
                                                          "llm_model": getattr(self.client, "model", None)}),
-            generated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            generated_at=datetime.now(UTC).isoformat(timespec="seconds"),
         )
         self._log(inp, prompt, payload, rec)
         return rec
 
     def _log(self, inp: AgentInput, prompt: str, payload: dict[str, Any], rec: Recommendation) -> Path:
         self.log_dir.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
         p = self.log_dir / f"{safe_name(inp.subject_id, 'subject_id')}_{stamp}.json"
         p.write_text(json.dumps({"input": inp.model_dump(), "system_prompt": SYSTEM_PROMPT, "prompt": prompt,
                                  "retrieved_record": payload["record"], "output": rec.model_dump()},

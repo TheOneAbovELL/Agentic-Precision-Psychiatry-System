@@ -1,0 +1,14 @@
+# Synthetic demonstration on the PROTOCOL settings: everything in protocol_32ch.yaml (32 channels, 0.5-45 Hz,
+# 50 Hz notch, 250 Hz, >= 40 clean 2 s epochs, ...) plus what only synthetic data needs. This is the profile the
+# demonstration model, the experiment bundle and the one-command demo use.
+_base: protocol_32ch.yaml
+data:
+  dataset_name: synthetic_protocol32
+  file_format: edf
+train:
+  label_provenance: synthetic_generator   # labels are the generator's classes, not clinical labels
+agent:
+  reference_group: no_dysfunction         # synthetic stand-in for the protocol's healthy-control norm (D-020)
+synthetic:
+  duration_s: 100.0                       # 50 two-second epochs: clears the protocol's 40-clean-epoch rule
+  subjects_per_archetype: 8               # 6 classes x 8 = 48 subjects (disk budget; see docs/ENGINEERING_PLAN.md)

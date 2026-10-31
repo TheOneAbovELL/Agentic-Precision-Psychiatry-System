@@ -1,0 +1,17 @@
+# Development tools (lint, type check, property tests, git hooks). Pinned by pip on 2026-10-31.
+# Install: pip install -r requirements.txt -r requirements-optional.txt -r requirements-dev.txt -e .
+ruff==0.17.3
+mypy==2.4.1
+mypy_extensions==1.1.0
+types-PyYAML==6.0.12.20261030
+types-requests==2.33.0.20261030
+hypothesis==6.170.14
+sortedcontainers==2.4.0
+pre_commit==4.7.0
+cfgv==3.5.0
+identify==2.6.20
+nodeenv==1.11.1
+virtualenv==21.15.2
+distlib==0.4.4
+platformdirs==4.13.0
+pathspec==1.1.1

@@ -1,23 +1,26 @@
-# Synthetic EEG cohort for PLUMBING TESTS ONLY.
+# Synthetic EEG cohort for DEMONSTRATION AND PLUMBING TESTS ONLY.
 #
-# The six archetypes below are artificial. They are NOT the project's six clinical subtypes, they
-# are not derived from any clinical source, and nothing measured on them is a research result.
-# They only have to differ in band power, lateralisation and connectivity so that every stage of the
-# pipeline (features, graphs, models, agent, report) can be exercised and tested end to end.
+# One class per biotype in knowledge_base/biotypes.yaml (D-018), so the whole product speaks the project's
+# language. The SIGNALS ARE NOT BIOTYPE DATA: each class is built from this project's ASSUMED sensor-level proxies
+# for the biotype's circuits (comments below), and the knowledge base's qEEG expectations were written from the
+# same assumptions - on this data a biomarker "match" is true by construction, not evidence. Three of the
+# biotypes are task-evoked in the source study and cannot be recovered from resting EEG at all; their synthetic
+# classes exist only so the six-class pipeline can be exercised.
 #
-# Units: amplitudes are microvolt RMS. The generator works for ANY montage and sampling rate; the
-# montage comes from data.montage, and regions are resolved from the montage YAML at run time.
+# Units: amplitudes are microvolt RMS. The generator works for ANY montage and sampling rate; the montage comes
+# from data.montage, and regions/channels missing from a montage are skipped.
 seed: 7
 fs_hz: 250.0
 duration_s: 60.0
-subjects_per_archetype: 10            # 6 archetypes x 10 = 60 subjects
-file_format: edf                      # int16 on disk, ~0.57 MB per 19-channel minute; fif if edf writer missing
+subjects_per_archetype: 10            # 6 classes x 10 = 60 subjects (protocol profile: see synthetic_protocol32.yaml)
+file_format: edf                      # int16 on disk; fif if the EDF writer is missing
 meas_date: "2000-01-01T00:00:00"      # fixed so output files are byte-identical for a given seed
 
 background_exponent: 1.0              # 1/f background
 background_amp_uv: 6.0
-common_fraction: 0.3                  # share of background AND each band common to all channels (crude volume conduction; gives neighbour correlations ~0.3-0.5 as in real EEG)
+common_fraction: 0.3                  # share of background AND each band common to all channels (crude volume conduction)
 subject_variability: 0.15             # log-normal sd of a per-subject global gain
+effect_jitter: 0.35                   # per-subject multiplier on a class's own effects: classes overlap (I-012)
 
 band_centers_hz: {delta: 2.5, theta: 6.0, alpha: 10.0, beta: 20.0, gamma: 36.0}
 band_width_hz:   {delta: 2.0, theta: 3.0, alpha: 3.0,  beta: 10.0, gamma: 10.0}
@@ -30,6 +33,11 @@ region_profile:
   beta:  {central: 1.3}
   delta: {frontal: 1.2}
 
+# Lagged inter-region coupling present in EVERY class (the reference connectivity a class can raise or lower).
+baseline_coupling:
+  - {regions: [frontal, parietal], band: alpha, strength: 0.8, lag_ms: 12.0}
+  - {regions: [frontal, temporal], band: theta, strength: 0.8, lag_ms: 15.0}
+
 artifacts:
   blink_rate_per_min: 8.0             # positive ~300 ms deflections on frontal channels (Fp strongest)
   muscle_rate_per_min: 2.0            # 20-45 Hz bursts on temporal channels
@@ -41,19 +49,24 @@ artifacts:
   muscle_band_hz: [20.0, 45.0]
   mains_hz: 50.0
 
-# Placeholder archetypes. Names are archetype_0..5 on purpose; never rename them after clinical labels.
+# Order = registry order. Every comment below is an ASSUMPTION of this project, not a finding.
 archetypes:
-  - name: archetype_0                 # reference: default profile, no changes
-  - name: archetype_1                 # frontal slow-wave excess
-    region_band_gain: {frontal: {theta: 2.5, delta: 1.5}}
-  - name: archetype_2                 # low alpha, high beta everywhere
-    band_gain: {alpha: 0.5, beta: 1.8}
-  - name: archetype_3                 # right-lateralised alpha (log right/left = 0.7 -> ~2x amplitude)
-    lateralisation: {alpha: 0.7}
-  - name: archetype_4                 # strong lagged frontal-parietal alpha coupling (connectivity, not power)
+  - name: dc_sc_ac_plus               # hyperconnectivity proxy: stronger lagged fronto-parietal alpha coupling
+    coupling:                         # (default-mode/attention) and centro-parietal beta coupling (salience)
+      - {regions: [frontal, parietal], band: alpha, strength: 1.8, lag_ms: 12.0}
+      - {regions: [central, parietal], band: beta, strength: 1.4, lag_ms: 8.0}
+  - name: ac_minus                    # attention hypoconnectivity proxy: much weaker fronto-parietal alpha coupling
     coupling:
-      - {regions: [frontal, parietal], band: alpha, strength: 1.5, lag_ms: 12.0}
-  - name: archetype_5                 # fast-activity excess plus lagged temporal-occipital theta coupling
-    band_gain: {beta: 1.5, gamma: 2.0}
+      - {regions: [frontal, parietal], band: alpha, strength: 0.1, lag_ms: 12.0}
+  - name: nsa_pa_plus                 # task-evoked in the source; proxy only: more frontal gamma, right-shifted alpha
+    region_band_gain: {frontal: {gamma: 1.9}}
+    lateralisation: {alpha: 0.5}
+  - name: ca_plus                     # task-evoked in the source; proxy only: frontal-midline theta excess
+    channel_band_gain: {Fz: {theta: 2.2}}
+    region_band_gain: {frontal: {theta: 1.5}}
+  - name: ntcc_ca_minus               # task-evoked in the source; proxy only: less frontal-midline theta and much
+    channel_band_gain: {Fz: {theta: 0.45}}    # weaker fronto-temporal theta coupling
+    region_band_gain: {frontal: {theta: 0.7}}
     coupling:
-      - {regions: [temporal, occipital], band: theta, strength: 1.5, lag_ms: 20.0}
+      - {regions: [frontal, temporal], band: theta, strength: 0.1, lag_ms: 15.0}
+  - name: no_dysfunction              # the reference profile: baseline coupling, no deviations

@@ -1,0 +1,53 @@
+{
+  "artifacts": {
+    "channels_interpolated_mean": 0.22916666666666666,
+    "epoch_rejection_rate": 0.0,
+    "epochs_dropped": 0,
+    "epochs_total": 2400,
+    "ica_components_removed_mean": 1.0208333333333333,
+    "recordings_with_interpolation": 11
+  },
+  "completion_rate": 1.0,
+  "excluded": {
+    "at_preprocessing": [],
+    "at_validation": []
+  },
+  "median_stage_seconds": {
+    "features.connectivity": 0.212,
+    "features.nonlinear": 0.1625,
+    "features.spectral": 0.033,
+    "preprocess.bad_channels": 0.08549999999999999,
+    "preprocess.epoching": 0.0175,
+    "preprocess.filter": 0.111,
+    "preprocess.ica": 11.138,
+    "preprocess.load_validate": 0.054,
+    "preprocess.reference": 0.011
+  },
+  "n_timed": {
+    "features.connectivity": 48,
+    "features.nonlinear": 48,
+    "features.spectral": 48,
+    "preprocess.bad_channels": 48,
+    "preprocess.epoching": 48,
+    "preprocess.filter": 48,
+    "preprocess.ica": 48,
+    "preprocess.load_validate": 48,
+    "preprocess.reference": 48
+  },
+  "primary_endpoint": {
+    "chance": 0.16666666666666666,
+    "ci_high": 1.0,
+    "ci_low": 0.6666666666666666,
+    "macro_f1": 1.0,
+    "model": "cnn+gcn+transformer",
+    "n": 12
+  },
+  "qc_exclusion_rate": 0.0,
+  "recordings": {
+    "features_extracted": 48,
+    "passed_preprocessing": 48,
+    "passed_validation": 48,
+    "total": 48
+  },
+  "synthetic": true
+}

@@ -1,0 +1,13 @@
+{
+  "run_id": "55caf3f8c642",
+  "subject_id": "Patient_25",
+  "predicted_subtype": "ca_plus",
+  "model_confidence": 0.9985063672065735,
+  "synthetic": true,
+  "watermarked": true,
+  "kb_mode": "development",
+  "total_s": 11.516,
+  "status": "completed",
+  "disclaimer": "AI-generated clinical decision support for qualified clinician review.",
+  "orchestrator": "watch_folder.py"
+}

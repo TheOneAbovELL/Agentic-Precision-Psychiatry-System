@@ -1,7 +1,6 @@
 """WU-30: every endpoint and failure case through TestClient, plus a real uvicorn start-up."""
 from __future__ import annotations
 
-import json
 import socket
 import threading
 import time
@@ -34,7 +33,7 @@ def test_health(api) -> None:
     r = api["client"].get("/health")
     assert r.status_code == 200 and "X-Request-ID" in r.headers
     body = r.json()
-    assert body["checkpoint_loaded"] and body["knowledge_base_status"] == "PLACEHOLDER" and body["reference_stats"]
+    assert body["checkpoint_loaded"] and body["knowledge_base_status"] == "DRAFT" and body["reference_stats"]
     assert body["montage"] == api["montage"].name and body["n_channels"] == api["montage"].n_channels
 
 

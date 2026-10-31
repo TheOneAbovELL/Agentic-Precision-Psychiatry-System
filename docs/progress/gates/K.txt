@@ -1,0 +1,30 @@
+GATE K - v1 Stage 3: evaluation bundle - 2026-10-31 - PASS
+
+Command:
+  python scripts/run_experiments.py --profile synthetic_protocol32 --cohort synthetic_protocol32 \
+      --robustness-cohort synthetic_std19_small --robustness-profile synthetic_dev
+Bundle: experiments/bundle-synthetic_protocol32-20261031-051151-c74d0a (14.7 min on CPU; git 857d82c, dirty FALSE;
+  manifest.json holds the SHA-256 of every file). An earlier run of the same command
+  (bundle-synthetic_protocol32-20261030-222911-7c2f57, stamped dirty by a UI edit and by the run folder itself -
+  fixed in 857d82c) produced identical numbers in every table; it was not kept.
+
+SYNTHETIC - 48 subjects, 6 classes (8 each), 32 channels, 12 held out, 3-fold CV, labels synthetic_generator.
+  Primary endpoint: fusion held-out macro-F1 1.000 [95 % CI 0.67, 1.00]; chance 0.167
+  CV macro-F1 +- sd: logreg 0.620 +- 0.110, rf 0.765 +- 0.129, gb 0.728 +- 0.103, cnn 0.707 +- 0.086,
+    gcn 0.691 +- 0.150, transformer 0.704 +- 0.050, cnn+gcn 0.750, cnn+transformer 0.841, gcn+transformer 0.896,
+    fusion 0.863 +- 0.083
+  Held-out (pre-registered only): fusion 1.000, rf 1.000, logreg 0.778, gb 0.778
+  Calibration: fusion test ECE 0.133 raw -> 0.205 after pooled temperature (worse on 12 subjects; reported as is)
+  Controls: shuffled labels logreg 0.126 +- 0.058 (10 seeds), fusion 0.117 +- 0.057 (3 seeds) -> no leakage sign
+  Paired: fusion vs cnn (OOF, n 36) McNemar p 0.0625, delta macro-F1 0.175 [0.06, 0.27], bootstrap p 0.006;
+    fusion vs rf (test, n 12) no discordant pairs, p 1.0 - difference not shown
+  Ablations (CV): families spectral 0.635, +connectivity 0.639, +nonlinear 0.620 (logreg);
+    connectivity wPLI / coherence / PLV: logreg 0.620 / 0.617 / 0.617, GCN 0.691 / 0.743 / 0.746
+  Robustness: fusion on std19_1020 (24 subjects) CV 0.529 +- 0.210, test 0.778
+  Feasibility: 48/48 completed end to end, 0 % QC exclusion, epoch rejection 0 %, ICA 1.02 components/recording,
+    median ICA 11.1 s per 100 s recording
+Design: D-023 (pre-registered test policy, paired tests on shared subjects, pooled temperature, log-loss monitor
+  in the real-data profile, multi-seed shuffle controls). Class imbalance: classes are balanced by construction
+  here; class weights from subject counts and the small-class policy (D-024) cover the real distribution.
+Honest reading: perfect held-out scores on 12 synthetic subjects reflect how separable the generator made the
+  classes; the CI lower bound (0.67) is the informative number, and none of this transfers to patients.

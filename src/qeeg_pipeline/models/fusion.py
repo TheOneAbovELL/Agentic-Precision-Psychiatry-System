@@ -33,14 +33,14 @@ class FusionModel(nn.Module):
         self.branches = nn.ModuleDict(branches)
         self.branch_names = [b for b in BRANCHES if b in branches]
         self.n_classes, self.branch_dropout = n_classes, branch_dropout
-        total = sum(int(branches[b].embedding_dim) for b in self.branch_names)
+        total = sum(int(getattr(branches[b], "embedding_dim")) for b in self.branch_names)  # noqa: B009 - typed access
         self.mlp = nn.Sequential(nn.Linear(total, hidden), nn.GELU(), nn.Dropout(dropout), nn.Linear(hidden, n_classes))
 
     def forward(self, batch: dict[str, torch.Tensor], return_extras: bool = False) -> dict[str, Any]:
         embeddings: dict[str, torch.Tensor] = {}
         extras: dict[str, Any] = {}
         for name in self.branch_names:
-            m = self.branches[name]
+            m: Any = self.branches[name]          # CNNBranch | GCNBranch | TransformerBranch, each with .embed()
             if name == "cnn":
                 embeddings[name] = m.embed(batch["epochs"])
             elif name == "gcn":
@@ -79,10 +79,11 @@ class FusionModel(nn.Module):
 
 
 def build_model(cfg: ModelConfig, *, n_channels: int, n_times: int, n_node_features: int,
-                branches: list[str] | None = None) -> FusionModel:
+                branches: list[str] | None = None, n_nodes: int | None = None) -> FusionModel:
     """Instantiate the fusion model from config for the given data dimensions.
 
-    ``branches`` overrides the enabled set (ablations); each named branch must exist in the config.
+    ``branches`` overrides the enabled set (ablations); each named branch must exist in the config. ``n_nodes`` is
+    the GCN graph size (defaults to ``n_channels``; the number of regions with node_definition=region, D-022).
     """
     enabled = branches if branches is not None else [b for b in BRANCHES if b in cfg.branches and cfg.branches[b].enabled]
     if not enabled:
@@ -97,8 +98,9 @@ def build_model(cfg: ModelConfig, *, n_channels: int, n_times: int, n_node_featu
             mods[name] = CNNBranch(n_channels, n_times, embedding_dim=emb, n_blocks=bc.n_blocks, base_filters=bc.base_filters,
                                    kernel_size=bc.kernel_size, pool=bc.pool, dropout=bc.dropout, channel_mix=bc.channel_mix)
         elif name == "gcn":
-            mods[name] = GCNBranch(n_channels, n_node_features, hidden=bc.hidden, n_layers=bc.n_layers, embedding_dim=emb,
-                                   dropout=bc.dropout, pooling=bc.pooling, band_mode=bc.band_mode)
+            mods[name] = GCNBranch(n_nodes or n_channels, n_node_features, hidden=bc.hidden, n_layers=bc.n_layers, embedding_dim=emb,
+                                   dropout=bc.dropout, pooling=bc.pooling, band_mode=bc.band_mode,
+                                   implementation=bc.implementation)
         elif name == "transformer":
             mods[name] = TransformerBranch(n_channels, n_times, token_type=bc.token_type or "patch", patch_len=bc.patch_len,
                                            d_model=bc.d_model, n_heads=bc.heads or 2, depth=bc.depth or 2, dropout=bc.dropout,

@@ -1,0 +1,90 @@
+{
+ "environment": {
+  "cpu_count": 12,
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.13.3",
+  "mne": "1.13.2",
+  "numpy": "2.5.4",
+  "profile": "protocol_32ch",
+  "date": "2026-10-31 03:00",
+  "synthetic": true
+ },
+ "results": [
+  {
+   "input_fs_hz": 1000.0,
+   "minutes": 10.0,
+   "montage": "std32_1010",
+   "n_channels": 32,
+   "generate_s": 22.34,
+   "file_mb": 38.4,
+   "preprocess_total_s": 71.73,
+   "preprocess_stages_s": {
+    "load_validate": 1.152,
+    "filter": 5.436,
+    "bad_channels": 0.58,
+    "reference": 0.142,
+    "ica": 64.011,
+    "epoching": 0.196
+   },
+   "qc": {
+    "status": "ok",
+    "reject_stage": null,
+    "reject_reason": null,
+    "sfreq_in": 1000.0,
+    "sfreq_out": 250.0,
+    "duration_s": 600.0,
+    "epochs_total": 300,
+    "epochs_kept": 300,
+    "ica_n_components": 31,
+    "channels_interpolated": [],
+    "ica_removed": 1
+   },
+   "features_total_s": 5.81,
+   "features_stages_s": {
+    "spectral": 0.475,
+    "nonlinear": 1.846,
+    "connectivity": 3.327
+   },
+   "n_epochs": 300,
+   "peak_rss_mb": 863.0
+  },
+  {
+   "input_fs_hz": 512.0,
+   "minutes": 10.0,
+   "montage": "std32_1010",
+   "n_channels": 32,
+   "generate_s": 19.04,
+   "file_mb": 19.7,
+   "preprocess_total_s": 51.47,
+   "preprocess_stages_s": {
+    "load_validate": 0.63,
+    "filter": 2.39,
+    "bad_channels": 0.833,
+    "reference": 0.094,
+    "ica": 47.362,
+    "epoching": 0.064
+   },
+   "qc": {
+    "status": "ok",
+    "reject_stage": null,
+    "reject_reason": null,
+    "sfreq_in": 512.0,
+    "sfreq_out": 250.0,
+    "duration_s": 600.0,
+    "epochs_total": 300,
+    "epochs_kept": 300,
+    "ica_n_components": 31,
+    "channels_interpolated": [],
+    "ica_removed": 1
+   },
+   "features_total_s": 2.8,
+   "features_stages_s": {
+    "spectral": 0.219,
+    "nonlinear": 1.01,
+    "connectivity": 1.499
+   },
+   "n_epochs": 300,
+   "peak_rss_mb": 893.0
+  }
+ ]
+}

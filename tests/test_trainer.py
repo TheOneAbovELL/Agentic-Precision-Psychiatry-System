@@ -17,14 +17,20 @@ from qeeg_pipeline.training.data import EpochDataset, Standardiser, load_subject
 from qeeg_pipeline.training.labels import encode
 from qeeg_pipeline.training.splits import make_splits
 from qeeg_pipeline.training.trainer import (
-    CheckpointError, Trainer, checkpoint_metadata, class_weights, load_checkpoint, prepare_fold, run_cross_validation,
+    CheckpointError,
+    Trainer,
+    checkpoint_metadata,
+    class_weights,
+    load_checkpoint,
+    prepare_fold,
+    run_cross_validation,
 )
 from qeeg_pipeline.utils.seeding import set_seed
 
 
 def small_cfg(cfg, **train_updates):
     train = cfg.train.model_copy(update={"max_epochs": 3, "batch_size": 16, "early_stopping_patience": 5, **train_updates})
-    model = cfg.model.model_copy(update={"n_classes": 3, "class_names": ["archetype_0", "archetype_1", "archetype_2"]})
+    model = cfg.model.model_copy(update={"n_classes": 3, "class_names": ["dc_sc_ac_plus", "ac_minus", "nsa_pa_plus"]})
     return cfg.model_copy(update={"train": train, "model": model})
 
 

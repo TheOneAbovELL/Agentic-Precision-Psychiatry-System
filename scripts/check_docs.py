@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import re
 import sys
-from pathlib import Path
 
 from qeeg_pipeline.paths import REPO_ROOT
 
@@ -12,7 +11,23 @@ CODE_PATH = re.compile(r"`((?:configs|docs|scripts|src|tests|knowledge_base|orch
 # Paths that documentation legitimately names before they exist: generated outputs and files the owner
 # creates when the real data / authoritative source arrives.
 FUTURE_OK = ("reports/pipeline", "reports/n8n", "reports/benchmark", "errors/",
-             "knowledge_base/subtype_profiles.json", "tests/fixtures/real/")
+             "knowledge_base/subtype_profiles.json", "tests/fixtures/real/", "scripts/watch_folder.py",
+             "configs/profiles/protocol_32ch.yaml", "knowledge_base/biotypes.yaml")   # v1 plan: created in Stages 1-5
+# Files removed on purpose. Historical logs (PROGRESS.md, gates, audits) may still name them; anywhere else a
+# mention is a broken reference. Each entry says which decision retired it.
+RETIRED = {
+    "orchestration/n8n/qeeg_pipeline_workflow.json": "D-029 (single generated workflow)",
+    "scripts/make_feature_dictionary.py": "v1 Stage 0 (scripts/gen_docs.py)",
+    "scripts/export_openapi.py": "v1 Stage 0 (scripts/gen_docs.py)",
+    "scripts/make_config_reference.py": "v1 Stage 0 (scripts/gen_docs.py)",
+    "experiments/bundle-synthetic_protocol32-20261030-222911-7c2f57/": "v1 Stage 7 (identical clean rerun, 20261031-051151)",
+    "scripts/benchmark.py": "v1 Stage 7 (scripts/benchmark_automated.py)",
+    "scripts/run_baselines.py": "v1 Stage 7 (scripts/run_experiments.py runs the baselines)",
+    "scripts/make_synthetic_cohort.py": "v1 Stage 7 (scripts/build_cohort.py)",
+    "docs/real_data_checklist.md": "v1 Stage 7 (docs/REAL_DATA_READINESS.md)",
+    "knowledge_base/subtype_profiles.placeholder.json": "D-019 (DRAFT knowledge base v1.1 replaced the placeholder)",
+}
+HISTORICAL = ("docs/progress/", "docs/ENGINEERING_PLAN.md")
 
 
 def main() -> int:
@@ -31,6 +46,8 @@ def main() -> int:
         for m in CODE_PATH.finditer(text):
             target = m.group(1)
             if any(ch in target for ch in "<>*") or target.startswith(FUTURE_OK):
+                continue
+            if target in RETIRED and md.relative_to(REPO_ROOT).as_posix().startswith(HISTORICAL):
                 continue
             checked += 1
             if not (REPO_ROOT / target).exists():

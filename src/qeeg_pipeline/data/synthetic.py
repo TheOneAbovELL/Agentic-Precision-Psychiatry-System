@@ -5,12 +5,17 @@ Generates "realistic-enough" EEG for ANY montage and sampling rate:
 * a 1/f background per channel,
 * band-limited oscillations (delta..gamma) with a spatial profile taken from the montage's regions,
   a per-subject random gain, and a share common to all channels (crude volume conduction),
-* six placeholder archetypes that differ by band gains, lateralisation and lagged inter-region
-  coupling (all parameters in ``configs/synthetic.yaml``),
+* one class per registry biotype (``knowledge_base/biotypes.yaml``), built from ASSUMED sensor-level proxies
+  for each biotype's circuits: band gains per region or channel, lateralisation, and lagged inter-region coupling
+  on top of a baseline coupling every class shares (all parameters in ``configs/synthetic.yaml``),
+* a per-subject multiplier on each class's effects (``effect_jitter``) so classes overlap instead of being
+  trivially separable (IMPROVEMENTS I-012),
 * optional artifacts: eye blinks on frontal channels, muscle bursts on temporal channels, one flat or
   noisy bad channel, and mains line noise.
 
-Nothing here is clinical. The archetypes are named ``archetype_k`` on purpose.
+Nothing here is clinical: the classes carry biotype ids so the whole product speaks the project's language,
+but the signals encode this project's assumptions, not biotype data, and the knowledge base's qEEG
+expectations were written from the same assumptions - on synthetic data a "match" is true by construction.
 
 Determinism: each subject has its own seed derived from the cohort seed, the archetype index and the
 subject index, so the same config gives byte-identical files and no two subjects share a draw.
@@ -22,7 +27,7 @@ import json
 import logging
 import re
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -104,15 +109,17 @@ class InjectedArtifacts:
 
 
 def channel_band_gain(cfg: SyntheticConfig, arche: ArchetypeConfig, montage: Montage,
-                      channel: str, band: str) -> float:
-    """Amplitude multiplier for one channel and band: region profile x archetype x lateralisation."""
+                      channel: str, band: str, effect: float = 1.0) -> float:
+    """Amplitude multiplier for one channel and band: region profile x archetype x lateralisation.
+    ``effect`` scales the archetype's own deviations (gain g becomes g**effect; 0 = reference profile)."""
     gain = 1.0
     regions = region_of(montage, channel)
     for r in regions:
         gain *= cfg.region_profile.get(band, {}).get(r, 1.0)
-        gain *= arche.region_band_gain.get(r, {}).get(band, 1.0)
-    gain *= arche.band_gain.get(band, 1.0)
-    lat = arche.lateralisation.get(band, 0.0)
+        gain *= arche.region_band_gain.get(r, {}).get(band, 1.0) ** effect
+    gain *= arche.band_gain.get(band, 1.0) ** effect
+    gain *= arche.channel_band_gain.get(channel, {}).get(band, 1.0) ** effect
+    lat = arche.lateralisation.get(band, 0.0) * effect
     if lat:
         side = hemisphere(channel)
         if side == "right":
@@ -131,6 +138,7 @@ def generate_subject(cfg: SyntheticConfig, montage: Montage, arche: ArchetypeCon
     n_ch, n_t = montage.n_channels, int(round(fs * duration_s))
     rng = np.random.default_rng(seed)
     subject_gain = float(np.exp(rng.normal(0.0, cfg.subject_variability)))
+    effect = float(max(0.0, rng.normal(1.0, cfg.effect_jitter))) if cfg.effect_jitter > 0 else 1.0
     data = np.zeros((n_ch, n_t), dtype=np.float64)
 
     # 1) background: a common 1/f part seen by every channel (volume conduction) plus an independent part
@@ -145,11 +153,13 @@ def generate_subject(cfg: SyntheticConfig, montage: Montage, arche: ArchetypeCon
         common = band_noise(rng, n_t, fs, center, width) * np.sqrt(cfg.common_fraction)
         for i, ch in enumerate(montage.channels):
             indep = band_noise(rng, n_t, fs, center, width) * np.sqrt(1.0 - cfg.common_fraction)
-            amp = base_amp * subject_gain * channel_band_gain(cfg, arche, montage, ch, band)
+            amp = base_amp * subject_gain * channel_band_gain(cfg, arche, montage, ch, band, effect)
             data[i] += amp * (common + indep)
 
-    # 3) archetype coupling: one shared oscillation into two region groups, the second lagged
-    for cpl in arche.coupling:
+    # 3) coupling: one shared oscillation into two region groups, the second lagged. The baseline couplings
+    #    are present in every class; an archetype entry with the same regions and band replaces the baseline
+    #    one (stronger or weaker), moved towards the baseline strength by the subject's ``effect``.
+    for cpl in effective_couplings(cfg, arche, effect):
         members_a = [c for c in montage.regions.get(cpl.regions[0], ()) if c in montage.channels]
         members_b = [c for c in montage.regions.get(cpl.regions[1], ()) if c in montage.channels]
         if not members_a or not members_b:
@@ -208,12 +218,34 @@ def generate_subject(cfg: SyntheticConfig, montage: Montage, arche: ArchetypeCon
     return data.astype(np.float32), inj
 
 
+def reference_archetype(cfg: SyntheticConfig) -> ArchetypeConfig:
+    """The class without deviations from the default profile (``no_dysfunction`` in the shipped config)."""
+    for a in cfg.archetypes:
+        if not (a.band_gain or a.region_band_gain or a.channel_band_gain or a.lateralisation or a.coupling):
+            return a
+    raise ValueError("the synthetic config has no reference class (one without deviations)")
+
+
+def effective_couplings(cfg: SyntheticConfig, arche: ArchetypeConfig, effect: float = 1.0) -> list[Any]:
+    """Baseline couplings with the archetype's replacements, strengths interpolated by ``effect``."""
+    def key(c: Any) -> tuple[str, str, str]:
+        regions = sorted(c.regions)
+        return (regions[0], regions[1], c.band)
+    base = {key(c): c for c in cfg.baseline_coupling}
+    out = dict(base)
+    for c in arche.coupling:
+        b = base.get(key(c))
+        ref = b.strength if b is not None else 0.0
+        out[key(c)] = c.model_copy(update={"strength": max(0.0, ref + effect * (c.strength - ref))})
+    return list(out.values())
+
+
 def to_raw(data_uv: np.ndarray, montage: Montage, fs: float, meas_date: str) -> mne.io.RawArray:
     """Wrap microvolt data as an MNE Raw with channel positions and a fixed measurement date."""
     info = mne.create_info(list(montage.channels), sfreq=fs, ch_types="eeg")
     raw = mne.io.RawArray(data_uv.astype(np.float64) * 1e-6, info, verbose="ERROR")
     raw.set_montage(dig_montage(montage), verbose="ERROR")
-    raw.set_meas_date(datetime.fromisoformat(meas_date).replace(tzinfo=timezone.utc))
+    raw.set_meas_date(datetime.fromisoformat(meas_date).replace(tzinfo=UTC))
     raw.info["subject_info"] = {"his_id": "SYNTHETIC"}  # travels into the EDF/FIF header
     return raw
 
@@ -248,7 +280,8 @@ def generate_cohort(cfg: SyntheticConfig, montage: Montage, out_dir: str | Path,
     rows: list[dict[str, Any]] = []
     sub_no = 0
     for a_idx, arche in enumerate(cfg.archetypes):
-        for k in range(n_per):
+        n_this = int(cfg.subjects_per_class.get(arche.name, n_per)) if subjects_per_archetype is None else n_per
+        for k in range(n_this):
             sub_no += 1
             sid = f"sub-{sub_no:03d}"
             seed = subject_seed(cfg.seed, a_idx, k)
@@ -268,7 +301,8 @@ def generate_cohort(cfg: SyntheticConfig, montage: Montage, out_dir: str | Path,
     (out / "synthetic_config.json").write_text(
         json.dumps({"config_hash": config_hash(cfg), "fs_hz": fs, "duration_s": duration_s,
                     "file_formats_written": formats_written,
-                    "subjects_per_archetype": n_per, "montage": montage.name,
+                    "subjects_per_archetype": n_per, "subjects_per_class": cfg.subjects_per_class or None,
+                    "montage": montage.name,
                     "channel_hash": montage.channel_hash, "config": cfg.model_dump(mode="json")},
                    indent=2), encoding="utf-8")
     total_mb = sum(p.stat().st_size for p in out.iterdir()) / 1e6

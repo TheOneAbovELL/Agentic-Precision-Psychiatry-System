@@ -1,0 +1,11 @@
+$ n8n --version
+2.42.7
+
+$ n8n import:workflow --input=orchestration/n8n/qeeg_pipeline_automation.json
+
+Your Node.js version 22.19.0 is currently not supported by n8n.
+Please use a Node.js version that satisfies the following version range: >=24.0.0
+
+
+$ node --version
+v22.19.0

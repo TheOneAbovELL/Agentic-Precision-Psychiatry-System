@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>qEEG Decision Support</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="brand">
+    <span class="mark" aria-hidden="true"></span>
+    <div>
+      <div class="name">qEEG Decision Support</div>
+      <div class="sub">Research prototype · AI-generated clinical decision support for qualified clinician review</div>
+    </div>
+  </div>
+  <div id="status" class="pills" aria-live="polite"></div>
+</header>
+<nav class="tabs" aria-label="Screens">
+  <a href="#/run" data-view="run">Run</a>
+  <a href="#/history" data-view="history">Results</a>
+  <a href="#/pipeline" data-view="pipeline">Pipeline</a>
+  <a href="#/experiments" data-view="experiments">Experiments</a>
+  <a href="#/benchmark" data-view="benchmark">Benchmark</a>
+  <a href="#/audit" data-view="audit">Audit</a>
+  <a href="#/about" data-view="about">About</a>
+</nav>
+<div id="app-banners" class="wrap"></div>
+<main id="main" class="wrap">
+  <section id="view-run" data-view="run">
+    <h1 class="view-title" tabindex="-1">Analyse a recording</h1>
+    <div class="card">
+      <form id="run-form" novalidate>
+        <fieldset class="source">
+          <legend>Recording</legend>
+          <label class="check"><input type="radio" name="source" value="upload" checked> Upload a file</label>
+          <label class="check"><input type="radio" name="source" value="path"> A file already on the server</label>
+        </fieldset>
+        <div id="drop" class="drop" tabindex="0" role="button" aria-describedby="drop-help">
+          <input id="file" type="file" accept=".edf,.bdf,.fif,.csv" hidden>
+          <span id="file-label">Drop an EEG file here, or press Enter to choose one (EDF, BDF, FIF, CSV)</span>
+          <small id="drop-help" class="muted block">The file is stored under a random name, checksummed and deleted after the run. Its original name is not recorded.</small>
+        </div>
+        <label for="server-path" id="path-box" hidden>Path on the server <small class="muted">inside the folders the server allows (api.allowed_input_roots)</small>
+          <input id="server-path" maxlength="400" autocomplete="off" spellcheck="false" placeholder="data/raw/synthetic_protocol32/sub-001.edf">
+        </label>
+        <div class="fields">
+          <label for="subject">Subject ID <small class="muted">optional, pseudonymous - no names</small>
+            <input id="subject" maxlength="64" autocomplete="off" spellcheck="false" placeholder="generated from the file checksum">
+            <small id="subject-hint" class="field-error" hidden>Letters, digits, ".", "_" and "-" only; must start with a letter or digit; no "..".</small>
+          </label>
+          <label for="operator">Operator <small class="muted">optional, pseudonymous</small>
+            <input id="operator" maxlength="64" autocomplete="off" spellcheck="false" placeholder="e.g. reviewer-01">
+          </label>
+          <label class="check"><input id="synthetic" type="checkbox"> Mark the recording as synthetic test data</label>
+        </div>
+        <div class="actions">
+          <button id="go" type="submit" disabled>Run analysis</button>
+          <span class="muted small">Validation, preprocessing, features, classification, recommendation and report run on this computer.</span>
+        </div>
+        <div id="run-error" class="error" role="alert" hidden></div>
+      </form>
+      <div id="progress" class="progress" aria-live="polite" hidden></div>
+    </div>
+    <details class="card settings" id="keybox" hidden>
+      <summary>Settings: API key</summary>
+      <label for="apikey">API key <small class="muted">kept for this browser tab only</small>
+        <input id="apikey" type="password" autocomplete="off">
+      </label>
+      <p id="key-hint" class="error" hidden>This server requires an API key. Enter it to load the configuration and the run history.</p>
+    </details>
+  </section>
+  <section id="view-result" data-view="result" hidden></section>
+  <section id="view-history" data-view="history" hidden></section>
+  <section id="view-pipeline" data-view="pipeline" hidden></section>
+  <section id="view-experiments" data-view="experiments" hidden></section>
+  <section id="view-benchmark" data-view="benchmark" hidden></section>
+  <section id="view-audit" data-view="audit" hidden></section>
+  <section id="view-about" data-view="about" hidden></section>
+</main>
+<footer class="wrap foot">
+  <p id="disclaimer">AI-generated clinical decision support for qualified clinician review. Not a diagnosis and not a prescription.</p>
+  <p class="muted small"><span id="version"></span> · decision support for clinician review only</p>
+</footer>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

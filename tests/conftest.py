@@ -1,8 +1,6 @@
 """Shared fixtures: a tiny end-to-end synthetic cohort (8 channels) with features, built once per session."""
 from __future__ import annotations
 
-from pathlib import Path
-
 import pandas as pd
 import pytest
 
@@ -50,7 +48,7 @@ def trained_model(tiny_cohort, tmp_path_factory) -> dict:
     spec = make_splits(tiny_cohort["labels"], tiny_cohort["class_names"], test_fraction=0.25, n_folds=2, seed=0)
     run_cross_validation(cfg, tiny_cohort["montage"], tiny_cohort["features_dir"], tiny_cohort["labels"], spec,
                          tiny_cohort["class_names"], branches=["cnn", "gcn"], run_dir=run_dir, tag="t", seed=0)
-    kb = load_knowledge_base("knowledge_base/subtype_profiles.placeholder.json",
+    kb = load_knowledge_base("knowledge_base/subtype_profiles.json",
                              "knowledge_base/subtype_profiles.schema.json", "development")
     table = pd.read_csv(tiny_cohort["features_dir"] / "subject_table.csv")
     stats = ReferenceStats().fit(table, spec.dev, kb, tiny_cohort["montage"])
