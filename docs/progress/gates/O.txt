@@ -13,3 +13,7 @@ Correction found while writing: the Pipeline screen and the first draft of the a
 Tests: python scripts/tasks.py test-all -> 403 passed, 0 failed, 82 warnings in 380 s; branch coverage 86 %
   (5266 statements); ruff and mypy clean; ui-guard 0; JS tests 10/10; docs-check and generated docs current.
   Clean-checkout verification and the tag are recorded below.
+Clean-checkout verification (git clone of ad359a5 into a scratch folder, its own src/ first on PYTHONPATH):
+  version 1.0.0 imported from the clone; start.py --check picks bundle-synthetic_protocol32-20261031-051151-c74d0a
+  with the committed checkpoint; pytest (fast suite) 394 passed, 9 slow deselected, exit 0; generated documents
+  4/4 current; docs-check found one issue (empty tests/fixtures not carried by git) - fixed with a .gitkeep.
