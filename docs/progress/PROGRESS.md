@@ -900,3 +900,10 @@ watch-folder chain: median 9.3 s end to end, 100 % repeat and entry-point agreem
 rating packet exported from the bundle; three simulated raters (watermarked SIMULATED RATERS - NOT CLINICAL DATA,
 Fleiss' kappa 0.26) prove the ingest/kappa machinery; real sheets are needed for a real comparison.
 **Evidence**: `docs/progress/gates/L.txt`, `reports/benchmark/automated_benchmark.md`.
+
+## Stage 5 / Block M — orchestration — ✅ gate M passed (fallback path)
+**Done**: n8n 2.42.7 now installs (`--ignore-scripts` + sqlite3 rebuild) but refuses Node 22 (needs >= 24), so the
+workflow has **not** run in n8n; D-025 records the attempts. The tested watch-folder runner is the working
+orchestration, and `python start.py --watch` starts API + watcher in one command — live evidence (a success and a
+rejected recording) in `docs/orchestration_evidence/`.
+**Evidence**: `docs/progress/gates/M.txt`.

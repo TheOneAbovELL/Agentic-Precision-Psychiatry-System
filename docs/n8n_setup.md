@@ -56,7 +56,25 @@ inside `data/`.
 
 ## Status on the development machine
 
-Validated structurally and unit-tested; **not executed inside n8n on this machine** (no Docker; the npm
-install of n8n failed twice while building a native dependency — see `docs/progress/PROGRESS.md`, WU-35).
-Stage 5 of the v1 plan (`docs/ENGINEERING_PLAN.md`) makes one more attempt and adds a tested watch-folder
-runner with the same chain and error semantics; this section will say exactly which one was run.
+**n8n has not executed this workflow on this machine.** What was tried, in the order the project brief asks:
+
+| Route | Outcome (2026-10-31) |
+|---|---|
+| Docker | not installed; no administrator rights to install it |
+| `npm install n8n` (2026-10-12) | failed twice building a native dependency (no C++ build tools) |
+| `npm install --ignore-scripts n8n@2.42.7` + `npm rebuild sqlite3` (2026-10-31) | installed; sqlite3 binding loads; `n8n --version` prints 2.42.7 |
+| `n8n import:workflow ...` | refused: n8n 2.42.7 needs Node.js >= 24, this machine has Node 22.19.0 |
+| n8n Desktop | not available for this setup |
+
+Transcript: `docs/orchestration_evidence/n8n_attempt_2026-10-31.txt`. Two ways to finish it: install Node.js 24 (a
+portable zip needs no administrator rights) and re-run the import, or install an n8n 1.x release that supports
+Node 22. Neither was done without the user's go-ahead (a new download outside the agreed install).
+
+**What runs instead, tested (decision D-025):** `scripts/watch_folder.py` reproduces the workflow's chain, file
+names, environment variables and failure semantics (health with retries, model-ready check, analyze, summary +
+report, `errors/<subject>_<ms>_error.json`, optional notification), and applies the same subject-id
+sanitisation (compared with the workflow's JavaScript in Node by `tests/test_watch_folder.py`).
+`python start.py --watch` starts the API and the watcher together. Evidence from a live run:
+`docs/orchestration_evidence/watch_demo_success_summary.json` (a dropped recording -> watermarked report in
+11.5 s) and `docs/orchestration_evidence/watch_demo_rejected_recording_error.json` (a corrupt file -> failure
+record at stage `analyze`, HTTP 422, not retried).

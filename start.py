@@ -302,7 +302,8 @@ def main() -> int:
             folder = Path(args.watch) if Path(args.watch).is_absolute() else REPO / args.watch
             wenv = dict(os.environ, QEEG_API_URL=url, **({"QEEG_API_KEY": args.api_key} if args.api_key else {}))
             watcher = subprocess.Popen([str(py), "scripts/watch_folder.py", "--folder", str(folder)], cwd=REPO, env=wenv)
-            print(f"watch:      drop .edf/.bdf/.fif/.csv files into {folder}; summaries and reports go to reports/n8n/")
+            out = os.environ.get("QEEG_OUTPUT_FOLDER") or "reports/n8n"
+            print(f"watch:      drop .edf/.bdf/.fif/.csv files into {folder}; summaries and reports go to {out}/")
         print("-" * 70)
         if not args.no_browser:
             webbrowser.open(url + "/")

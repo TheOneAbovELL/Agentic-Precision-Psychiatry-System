@@ -452,3 +452,16 @@ SHA-256, config hash and knowledge-base status and hash; run records are bounded
 `/api/experiments` returns file names only (no server paths) and omits per-subject probabilities. Not done here:
 encryption at rest, user accounts, and a retention period for run records — required before real patient data
 (docs/REAL_DATA_READINESS.md).
+
+## D-025 — Orchestration: the n8n workflow is generated and validated; the watch-folder runner is the tested path — **ASSUMED** (agent)
+*2026-10-31, v1 Stage 5*
+
+The brief's order was Docker, then npm/npx with build tools, then n8n Desktop, else a tested watch-folder
+script. Docker is not installed (no administrator rights); `npm install n8n` failed on native builds; with
+`--ignore-scripts` and a separate `npm rebuild sqlite3` n8n 2.42.7 installed, but it refuses to run on Node
+22.19 (requires >= 24). The workflow therefore stays generated (`scripts/build_n8n_workflow.py`), structurally
+validated and expression-tested in Node, and **is not claimed to have run in n8n**. `scripts/watch_folder.py`
+implements the same chain and failure semantics and is tested against a live server (success, rejected
+recording, API down, no model, new-file detection, sanitisation parity); `start.py --watch` is the one-command
+demo. One deliberate difference: the runner does not retry a 4xx answer. To finish the n8n route: Node 24
+(portable, no admin) or n8n 1.x, then import and run the three triggers and the failure cases.

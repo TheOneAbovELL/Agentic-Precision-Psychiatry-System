@@ -1,0 +1,9 @@
+{
+  "status": "failed",
+  "path": "C:\\Users\\omjee\\OneDrive\\Desktop\\Minor Project\\data\\watched_demo\\broken.edf",
+  "subject_id": "broken",
+  "requested_subject_id": "broken",
+  "stage": "analyze",
+  "reason": "HTTP 422: broken rejected at load: broken.edf: could not be read (ValueError: Bad EDF file provided.)",
+  "failed_at": "2026-10-31T05:09:17+00:00"
+}
