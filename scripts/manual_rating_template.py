@@ -169,9 +169,11 @@ def _write_results(packet: Path, sheets: pd.DataFrame, simulated: bool) -> dict:
              "| measure | automated pipeline | manual raters |", "|---|---|---|"]
     a = res["automated"] or {}
     manual_t = [r["median_seconds_per_item"] for r in res["per_rater"].values() if r["median_seconds_per_item"] is not None]
-    lines.append(f"| time per recording (median) | {a.get('median_end_to_end_s', '[NOT MEASURED]')} s | "
+    auto_t = f"{a['median_end_to_end_s']:.1f} s" if a.get("median_end_to_end_s") is not None else "[NOT MEASURED]"
+    auto_rep = f"{100 * a['repeat_agreement']:.0f} %" if a.get("repeat_agreement") is not None else "[NOT MEASURED]"
+    lines.append(f"| time per recording (median) | {auto_t} | "
                  f"{np.median(manual_t):.0f} s (median of rater medians) |" if manual_t else "| time per recording | – | – |")
-    lines.append(f"| consistency | {a.get('repeat_agreement', '[NOT MEASURED]')} identical outputs on repeat runs | "
+    lines.append(f"| consistency | {auto_rep} identical outputs on repeat runs | "
                  f"{res['inter_rater'].get('statistic', '–')} kappa {res['inter_rater'].get('kappa', float('nan')):.2f} "
                  f"({res['inter_rater'].get('band', '–')}) |")
     for r, v in res["per_rater"].items():

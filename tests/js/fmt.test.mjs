@@ -73,3 +73,20 @@ test("stages and probabilities", () => {
   assert.ok(F.isActive({ status: "queued" }) && !F.isActive({ status: "completed" }));
   assert.deepEqual(F.sortedProbabilities({ a: 0.2, b: 0.7, c: "x" }), [["b", 0.7], ["a", 0.2]]);
 });
+
+test("the synthetic part of the report watermark is not shown twice", () => {
+  const run = { status: "completed", prediction: { synthetic: true, qc: { status: "ok" } },
+    recommendation: { watermark: "DRAFT KNOWLEDGE BASE - NOT CLINICALLY VERIFIED / SYNTHETIC DATA" }, report: { watermarked: true } };
+  const texts = F.runBanners(run, null).map((b) => b.text);
+  assert.equal(texts.filter((t) => t.includes("SYNTHETIC DATA")).length, 1);
+  assert.ok(texts.includes("DRAFT KNOWLEDGE BASE - NOT CLINICALLY VERIFIED"));
+  // real data: the watermark is kept whole
+  const real = { ...run, prediction: { synthetic: false, qc: { status: "ok" } } };
+  assert.ok(F.runBanners(real, null).some((b) => b.text.endsWith("/ SYNTHETIC DATA")));
+});
+
+test("biotype titles do not repeat the label", () => {
+  assert.equal(F.biotypeTitle("CA+", "CA+ - Cognitive control hyperactivation", "ca_plus"), "CA+ - Cognitive control hyperactivation");
+  assert.equal(F.biotypeTitle("CA+", "Cognitive control", "ca_plus"), "CA+ - Cognitive control");
+  assert.equal(F.biotypeTitle("", "", "ca_plus"), "ca_plus");
+});

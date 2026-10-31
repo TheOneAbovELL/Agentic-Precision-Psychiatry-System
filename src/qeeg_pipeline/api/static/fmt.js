@@ -41,7 +41,9 @@ export function runBanners(run, config) {
   if (run.status === "cancelled") out.push({ level: "warn", code: "CANCELLED", text: "RUN CANCELLED - no result was produced" });
   if (qc.status && qc.status !== "ok") out.push({ level: "bad", code: "QC_FAILED", text: "QC FAILED - " + (qc.reject_reason || qc.status) });
   if (p.synthetic) out.push({ level: "warn", code: "SYNTHETIC", text: "SYNTHETIC DATA - generated test recording, not a patient" });
-  const kbText = rec.watermark || (config && config.kb_watermark ? config.kb_watermark_text : null);
+  // the report watermark joins its parts with " / "; the synthetic part already has its own banner
+  const kbText = (rec.watermark || (config && config.kb_watermark ? config.kb_watermark_text : "") || "")
+    .split(" / ").filter((part) => part && !(p.synthetic && /^SYNTHETIC DATA/.test(part))).join(" / ") || null;
   if (kbText) out.push({ level: "warn", code: "KB", text: kbText });
   if (rep.watermarked && !kbText && !p.synthetic) out.push({ level: "warn", code: "WATERMARK", text: "NOT CLINICALLY VERIFIED" });
   if (rec.low_confidence_flag) out.push({ level: "bad", code: "LOW_CONFIDENCE", text: "LOW CONFIDENCE - " + (rec.low_confidence_text || "clinician review required") });
@@ -58,6 +60,13 @@ export function appBanners(health, config) {
   const lp = config && config.provenance ? config.provenance.label_provenance : null;
   if (lp === "synthetic_generator") out.push({ level: "warn", code: "SYNTHETIC_MODEL", text: "SYNTHETIC DATA - the served model was trained on generated recordings" });
   return out;
+}
+
+/** "DC+SC+AC+ - Default-mode ..." without repeating the label when the display name already starts with it. */
+export function biotypeTitle(label, name, id) {
+  if (!label) return name || id || DASH;
+  if (!name || name === label) return label;
+  return name.startsWith(label) ? name : label + " - " + name;
 }
 
 /** Stage rows for the progress view: [{name, label, status, seconds}] in server order. */

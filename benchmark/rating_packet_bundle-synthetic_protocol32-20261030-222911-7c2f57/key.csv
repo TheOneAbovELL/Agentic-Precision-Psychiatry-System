@@ -1,0 +1,13 @@
+item_id,subject_id,automated_class,reference_class
+item001,sub-039,ntcc_ca_minus,ntcc_ca_minus
+item002,sub-012,ac_minus,ac_minus
+item003,sub-029,ca_plus,ca_plus
+item004,sub-017,nsa_pa_plus,nsa_pa_plus
+item005,sub-022,nsa_pa_plus,nsa_pa_plus
+item006,sub-046,no_dysfunction,no_dysfunction
+item007,sub-001,dc_sc_ac_plus,dc_sc_ac_plus
+item008,sub-016,ac_minus,ac_minus
+item009,sub-025,ca_plus,ca_plus
+item010,sub-045,no_dysfunction,no_dysfunction
+item011,sub-038,ntcc_ca_minus,ntcc_ca_minus
+item012,sub-007,dc_sc_ac_plus,dc_sc_ac_plus

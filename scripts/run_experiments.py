@@ -246,8 +246,8 @@ def results_markdown(b: dict[str, Any]) -> str:
               "|---|---|---|---|---|---|"]
     for p in b["paired"]:
         m, bs = p["mcnemar"], p["bootstrap"]
-        lines.append(f"| {p['a']} vs {p['b']} | {p['where']} | {m['n']} | {f(m['p_value'])} ({m['discordant']}) | "
-                     f"{f(bs['diff_macro_f1'])} [{f(bs['ci_low'], 2)}, {f(bs['ci_high'], 2)}] | {f(bs['p_value'])} |")
+        lines.append(f"| {p['a']} vs {p['b']} | {p['where']} | {m['n']} | {f(m['p_value'], 4)} ({m['discordant']}) | "
+                     f"{f(bs['diff_macro_f1'])} [{f(bs['ci_low'], 2)}, {f(bs['ci_high'], 2)}] | {f(bs['p_value'], 4)} |")
     lines += ["", "Small samples: a non-significant comparison means a difference was not shown, not that the models are equal.", "",
               "## Ablations (cross-validation only)", "", "| ablation | model | CV macro-F1 ± sd | features |", "|---|---|---|---|"]
     for r in b["ablations"]["families"]:

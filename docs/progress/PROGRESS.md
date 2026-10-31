@@ -875,3 +875,28 @@ Tozzi 2024 statements only (D-019); reference-group z-scores (D-020); report not
 Two real defects fixed on the way: drug names were not caught by the rationale validator; shared biomarkers were
 double-counted in the reference statistics.
 **Evidence**: `docs/progress/gates/J.txt`. Full suite 385 tests (383 + 2 fixed and re-run), coverage 86 %.
+
+## Stage 3 / Block K — evaluation bundle — ✅ gate K passed
+**Done**: one command writes a results bundle (D-023): baselines, every branch subset, pre-registered held-out
+test, bootstrap CIs, calibration (raw and pooled temperature), 10-seed / 3-seed shuffle controls, paired McNemar
+and bootstrap tests on shared subjects, feature-family and connectivity-measure ablations, a 19-channel
+robustness row, feasibility endpoints, figures and a SHA-256 manifest. SYNTHETIC result: fusion held-out macro-F1
+1.000 [0.67, 1.00], CV 0.863 ± 0.083; shuffle controls at chance. Temperature scaling made test ECE worse on 12
+subjects (0.133 → 0.205) and the bundle says so.
+**Evidence**: `docs/progress/gates/K.txt`, `experiments/bundle-synthetic_protocol32-20261030-222911-7c2f57/`
+(dirty flag from a UI edit during the run; a clean rerun backs the final documents).
+
+## Stage 6 / Block N — front end — ✅ gate N passed
+**Done**: eight screens in vanilla ES modules (D-026) — run with live stage progress and cancel (D-027), result,
+history, pipeline (from the loaded config), experiments, benchmark, audit trail, about / limitations / future
+plans; print-ready A4 report with a limitations section and run-id footer; privacy retention (D-028); `start.py`
+serves the newest bundle and can start the watch-folder automation. Seven defects found by the new tests and the
+browser checks were fixed, the worst a Windows file-replace race that could leave a run "running" forever.
+**Evidence**: `docs/progress/gates/N.txt`.
+
+## Stage 4 / Block L — automated vs manual benchmark — ✅ gate L passed
+**Done**: `scripts/benchmark_automated.py` (12 held-out synthetic recordings through library, API ×2 and the
+watch-folder chain: median 9.3 s end to end, 100 % repeat and entry-point agreement, agentic part about 0.46 s);
+rating packet exported from the bundle; three simulated raters (watermarked SIMULATED RATERS - NOT CLINICAL DATA,
+Fleiss' kappa 0.26) prove the ingest/kappa machinery; real sheets are needed for a real comparison.
+**Evidence**: `docs/progress/gates/L.txt`, `reports/benchmark/automated_benchmark.md`.

@@ -1,110 +1,554 @@
-"use strict";
-const $ = (id) => document.getElementById(id);
-const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined && text !== null) e.textContent = String(text); if (cls) e.className = cls; return e; };
-let cfg = null, chosen = null;
-const hdrs = () => { const k = $("apikey").value || sessionStorage.getItem("qk"); return k ? { "X-API-Key": k } : {}; };
-async function api(path, opts = {}) {
-  const r = await fetch(path, { ...opts, headers: { ...(opts.headers || {}), ...hdrs() } });
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(r.status === 401 ? "API key required or invalid." : (typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail || r.statusText)));
-  return body;
+// qEEG decision-support UI (vanilla ES modules, no build step, works offline; D-026).
+// Safety: banners, watermark, synthetic flag and every treatment text come from the server; the browser only
+// displays them. Nothing is inserted as markup (dom.js); the report is shown in a sandboxed frame.
+import { $, h, clear, kvGrid, table } from "./dom.js";
+import { barChart, probabilityChart, confusionChart } from "./charts.js";
+import * as F from "./fmt.js";
+
+const state = { health: null, config: null, chosen: null, poll: null, labels: {} };
+
+// ---------------------------------------------------------------- API
+function headers() {
+  let k = "";
+  try { k = sessionStorage.getItem("qeeg_key") || ""; } catch (_) { /* storage blocked */ }
+  return k ? { "X-API-Key": k } : {};
 }
-const pill = (t, c) => el("span", t, "pill " + c);
+
+class ApiError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+async function api(path, opts = {}) {
+  let r;
+  try {
+    r = await fetch(path, { ...opts, headers: { ...(opts.headers || {}), ...headers() } });
+  } catch (_) {
+    throw new ApiError(0, "The analysis service is not reachable. Is the server running?");
+  }
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const d = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail || r.statusText);
+    throw new ApiError(r.status, r.status === 401 ? "This server requires an API key (enter it under Settings)." : d);
+  }
+  return Object.assign(body, { _status: r.status });
+}
+
+async function blobUrl(path) {
+  const r = await fetch(path, { headers: headers() });
+  if (!r.ok) throw new ApiError(r.status, "not available");
+  return URL.createObjectURL(await r.blob());
+}
+
+// ---------------------------------------------------------------- shared pieces
+const labelOf = (id) => state.labels[id] || id;
+
+function bannerList(items) {
+  if (!items.length) return null;
+  return h("div", { class: "banners", role: "status" },
+    items.map((b) => h("div", { class: "banner " + b.level, dataset: { code: b.code } }, b.text)));
+}
+
+function loading(text = "Loading…") {
+  return h("p", { class: "muted loading", "aria-busy": "true" }, text);
+}
+
+function errorBox(err) {
+  return h("div", { class: "error", role: "alert" }, err instanceof Error ? err.message : String(err));
+}
+
+function empty(text) {
+  return h("p", { class: "empty muted" }, text);
+}
+
+function card(title, ...children) {
+  return h("section", { class: "card" }, title ? h("h2", title) : null, ...children);
+}
+
+function syntheticCaption(isSynthetic) {
+  return isSynthetic ? h("p", { class: "caption synthetic" },
+    "SYNTHETIC - these numbers come from generated recordings and verify the software and the evaluation design. "
+    + "They are not research findings about EEG, biotypes or treatment.") : null;
+}
+
+function renderAppBanners() {
+  const box = clear($("app-banners"));
+  const b = bannerList(F.appBanners(state.health, state.config));
+  if (b) box.append(b);
+}
+
+function renderStatus() {
+  const s = clear($("status"));
+  const hl = state.health;
+  if (!hl) { s.append(h("span", { class: "pill bad" }, "server unreachable")); return; }
+  s.append(h("span", { class: "pill" }, `${hl.montage} · ${hl.n_channels} ch`),
+    h("span", { class: "pill " + (hl.checkpoint_loaded ? "ok" : "bad") }, hl.checkpoint_loaded ? "model loaded" : "no model"),
+    h("span", { class: "pill " + (hl.knowledge_base_status === "VERIFIED" ? "ok" : "warn") },
+      `knowledge base ${hl.knowledge_base_status} · ${hl.knowledge_base_mode}`));
+  $("version").textContent = "version " + hl.version;
+}
+
+// ---------------------------------------------------------------- boot / config
 async function loadConfig() {
   try {
-    const h = await (await fetch("/health")).json();
-    let authErr = null;
-    cfg = await api("/api/config").catch((e) => { authErr = e; return null; });
-    const s = $("status"); s.replaceChildren(
-      pill("montage: " + h.montage + " (" + h.n_channels + " ch)", "ok"),
-      pill(h.checkpoint_loaded ? "model loaded" : "no model", h.checkpoint_loaded ? "ok" : "bad"),
-      pill("KB: " + h.knowledge_base_status + " / " + h.knowledge_base_mode, h.knowledge_base_status === "PLACEHOLDER" ? "warn" : "ok"));
-    const b = $("banner");
-    if (h.knowledge_base_status === "PLACEHOLDER") { b.hidden = false; b.textContent = "Placeholder knowledge base: subtype definitions and treatment mappings are NOT clinically verified. Output is for software demonstration only."; }
-    if (cfg) { $("disclaimer").textContent = cfg.disclaimer; $("keybox").hidden = !cfg.auth_required; showErr(""); }
-    else if (authErr && /API key/.test(authErr.message)) {
-      // The server requires a key: the key box must be visible even though /api/config itself is protected.
-      $("keybox").hidden = false; showErr("This server requires an API key. Enter it in the API key field to load the configuration and run history.");
-    } else if (authErr) showErr(authErr.message);
-    if (!h.checkpoint_loaded) showErr("No model checkpoint is configured on the server; analysis is unavailable.");
-    updateGo();
-  } catch (e) { $("status").replaceChildren(pill("server unreachable", "bad")); }
+    const r = await fetch("/health");
+    state.health = r.ok ? await r.json() : null;
+  } catch (_) { state.health = null; }
+  try {
+    state.config = await api("/api/config");
+    state.labels = Object.fromEntries((state.config.biotypes || []).map((b) => [b.id, b.label || b.id]));
+    $("disclaimer").textContent = state.config.disclaimer;
+    $("keybox").hidden = !state.config.auth_required;
+    $("key-hint").hidden = true;
+  } catch (e) {
+    state.config = null;
+    if (e.status === 401) { $("keybox").hidden = false; $("key-hint").hidden = false; }
+  }
+  renderStatus();
+  renderAppBanners();
 }
-function showErr(m) { const e = $("err"); e.hidden = !m; e.textContent = m || ""; }
-function updateGo() { $("go").disabled = !chosen || !(cfg ? cfg.checkpoint_loaded : true); }
+
+// ---------------------------------------------------------------- view: run
 function setFile(f) {
-  if (!f) return; chosen = f; $("file-label").textContent = f.name + " (" + (f.size / 1e6).toFixed(1) + " MB)";
-  if (cfg && f.size > cfg.max_upload_mb * 1e6) { showErr("File exceeds the " + cfg.max_upload_mb + " MB limit."); chosen = null; } else showErr("");
+  const lab = $("file-label"), err = $("run-error");
+  err.hidden = true;
+  state.chosen = null;
+  if (!f) { lab.textContent = "Drop an EEG file here, or press Enter to choose one (EDF, BDF, FIF, CSV)"; updateGo(); return; }
+  const max = state.config ? state.config.max_upload_mb : null;
+  if (max && f.size > max * 1e6) {
+    err.textContent = `The file is ${(f.size / 1e6).toFixed(1)} MB; the limit is ${max} MB.`;
+    err.hidden = false;
+  } else {
+    state.chosen = f;
+  }
+  lab.textContent = `${f.name} · ${(f.size / 1e6).toFixed(1)} MB`;
   updateGo();
 }
-const drop = $("drop");
-drop.onclick = () => $("file").click();
-drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } };
-$("file").onchange = (e) => setFile(e.target.files[0]);
-["dragenter", "dragover"].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.add("over"); }));
-["dragleave", "drop"].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
-drop.addEventListener("drop", (e) => setFile(e.dataTransfer.files[0]));
-$("apikey").onchange = () => { try { sessionStorage.setItem("qk", $("apikey").value); } catch (_) {} loadConfig().then(loadRuns); };
-$("form").onsubmit = async (e) => {
-  e.preventDefault(); if (!chosen) return; showErr(""); $("go").disabled = true; $("progress").hidden = false;
-  const fd = new FormData(); fd.append("file", chosen);
-  if ($("subject").value.trim()) fd.append("subject_id", $("subject").value.trim());
-  if ($("synthetic").checked) fd.append("synthetic", "true");
-  try { const r = await api("/api/analyze", { method: "POST", body: fd }); renderResult(r); }
-  catch (err) { showErr(err.message); }
-  finally { $("progress").hidden = true; updateGo(); loadRuns(); }
-};
-function renderResult(r) {
-  const p = r.prediction, rec = r.recommendation, body = $("result-body"); body.replaceChildren();
-  // Server-decided flags first: the watermark (placeholder KB / synthetic data) and the low-confidence flag
-  // must be visible before any treatment text, and model confidence is never a clinical certainty.
-  if (rec.watermark) body.append(el("div", rec.watermark + " — not for clinical use", "banner inline"));
-  if (rec.low_confidence_flag) body.append(el("div", rec.low_confidence_text || "low confidence - clinician review required", "error"));
-  body.append(el("p", rec.model_confidence_note || "Model confidence is the classifier's probability for the predicted subtype. It is not clinical certainty.", "muted"));
-  const g = el("div", null, "grid");
-  const kv = (k, v) => { const d = el("div", null, "kv"); d.append(el("b", k), el("span", v)); g.append(d); };
-  kv("Subject", p.subject_id); kv("Predicted subtype", p.predicted_subtype);
-  kv("Model confidence", (p.model_confidence * 100).toFixed(1) + "% (model confidence ≠ clinical certainty)");
-  kv("Pharmacotherapy class (from the knowledge-base record)", rec.pharmacotherapy_class);
-  kv("TMS target / modality (from the knowledge-base record)", rec.tms_target_modality);
-  kv("Psychotherapy type (from the knowledge-base record)", rec.psychotherapy_type);
-  kv("Mode", rec.mode + (p.synthetic ? " · SYNTHETIC DATA" : ""));
-  kv("Total time", r.timing_s.total + " s");
-  body.append(g);
-  body.append(el("p", rec.safety_disclaimer || (cfg && cfg.disclaimer) || "AI-generated clinical decision support for qualified clinician review.", "muted"));
-  if (rec.interpretation) { body.append(el("h3", "Neurophysiological interpretation"), el("p", rec.interpretation)); }
-  const probs = p.class_probabilities || {}; body.append(el("h3", "Class probabilities"));
-  Object.entries(probs).sort((a, b) => b[1] - a[1]).forEach(([k, v]) => {
-    const row = el("div", null, "prob"), bar = el("div"), i = el("i"); i.style.width = (v * 100) + "%"; bar.append(i);
-    row.append(el("span", k), bar, el("span", (v * 100).toFixed(1) + "%")); body.append(row); });
-  const a = el("a", "Open full clinician report"); a.href = "#"; a.onclick = (ev) => { ev.preventDefault(); openReport(r.run_id); };
-  body.append(el("p"), a); $("result").hidden = false; $("result").scrollIntoView({ behavior: "smooth" });
+
+const source = () => (document.querySelector('input[name="source"]:checked') || {}).value || "upload";
+
+function updateGo() {
+  const sid = $("subject").value.trim();
+  const ok = F.validSubjectId(sid);
+  const fromPath = source() === "path";
+  $("subject-hint").hidden = ok;
+  $("drop").hidden = fromPath;
+  $("path-box").hidden = !fromPath;
+  const haveInput = fromPath ? $("server-path").value.trim().length > 0 : !!state.chosen;
+  $("go").disabled = !haveInput || !ok || !(state.health && state.health.checkpoint_loaded) || !!state.poll;
 }
-async function openReport(id) {
-  try { const r = await fetch("/api/runs/" + id + "/report", { headers: hdrs() }); if (!r.ok) throw new Error("report unavailable");
-    const html = await r.text(), url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
-    // Popup blockers (and embedded browser panes) make window.open return null: then show the report inline
-    // in a sandboxed frame (no scripts, no same-origin access) instead of failing silently.
-    if (!window.open(url, "_blank", "noopener")) showReportInline(html, id); }
-  catch (e) { showErr(e.message); }
+
+// The panel is built once per run; each poll only updates the heading, the stage rows and the cancel state,
+// so the Cancel button keeps its identity (and keyboard focus) while the run progresses.
+const STAGE_ICON = { pending: "○", running: "◐", done: "●", failed: "✕", cancelled: "–" };
+
+function renderProgress(run) {
+  const box = $("progress");
+  box.hidden = false;
+  if (box.dataset.run !== run.run_id) {
+    clear(box);
+    box.dataset.run = run.run_id;
+    const cancel = h("button", { type: "button", class: "secondary", id: "cancel" }, "Cancel run");
+    cancel.addEventListener("click", async () => {
+      cancel.disabled = true;
+      cancel.textContent = "Cancelling…";
+      try { await api(`/api/runs/${run.run_id}/cancel`, { method: "POST" }); } catch (e) { box.append(errorBox(e)); }
+    });
+    box.append(h("h3", { id: "progress-title" }), h("ol", { class: "stages", id: "progress-stages" }),
+      h("p", { class: "muted small" }, `Run ${run.run_id}`), cancel);
+  }
+  const titles = { queued: "Queued - waiting for the analysis worker", running: "Running", completed: "Completed",
+    failed: "Failed", cancelled: "Cancelled" };
+  $("progress-title").textContent = titles[run.status] || run.status;
+  clear($("progress-stages")).append(...F.stageRows(run).map((st) =>
+    h("li", { class: "stage " + st.status, "aria-current": st.status === "running" ? "step" : null },
+      h("span", { class: "stage-icon", "aria-hidden": "true" }, STAGE_ICON[st.status] || "○"),
+      h("span", { class: "stage-name" }, st.label),
+      h("span", { class: "stage-time" }, st.status === "running" ? "running…" : st.seconds != null ? F.secs(st.seconds) : ""))));
+  $("cancel").hidden = !F.isActive(run);
 }
-function showReportInline(html, id) {
-  const box = $("report-box"); box.replaceChildren();
-  const f = el("iframe"); f.setAttribute("sandbox", ""); f.title = "Clinician report " + id; f.srcdoc = html;
-  const close = el("button", "Close report", "ghost"); close.type = "button"; close.onclick = () => { box.replaceChildren(); box.hidden = true; };
-  box.append(el("p", "Pop-up blocked - showing the report inline (sandboxed).", "muted"), close, f);
-  box.hidden = false; f.scrollIntoView({ behavior: "smooth" });
+
+function submitRequest() {
+  const sid = $("subject").value.trim(), op = $("operator").value.trim(), synthetic = $("synthetic").checked;
+  if (source() === "path") {
+    return api("/api/analyze_path?wait=false", {
+      method: "POST", headers: { "Content-Type": "application/json", ...(op ? { "X-Operator": op } : {}) },
+      body: JSON.stringify({ path: $("server-path").value.trim(), subject_id: sid || null, synthetic: synthetic || null }),
+    });
+  }
+  const fd = new FormData();
+  fd.append("file", state.chosen);
+  fd.append("mode", "async");
+  if (sid) fd.append("subject_id", sid);
+  if (synthetic) fd.append("synthetic", "true");
+  if (op) fd.append("operator", op);
+  return api("/api/analyze", { method: "POST", body: fd });
 }
-async function loadRuns() {
+
+async function startRun(ev) {
+  ev.preventDefault();
+  const err = $("run-error");
+  err.hidden = true;
+  $("go").disabled = true;
   try {
-    const { runs } = await api("/api/runs"); const tb = $("runs"); tb.replaceChildren(); $("empty").hidden = runs.length > 0;
-    runs.forEach((r) => { const tr = el("tr");
-      [r.created_at.replace("T", " ").replace("Z", ""), r.filename || "", r.predicted_subtype || "—",
-       r.model_confidence != null ? (r.model_confidence * 100).toFixed(0) + "%" : "—", r.status + (r.synthetic ? " (synthetic)" : "")]
-        .forEach((t) => tr.append(el("td", t)));
-      const td = el("td"); if (r.status === "completed") { const b = el("button", "View", "ghost"); b.onclick = async () => { renderResult(await api("/api/runs/" + r.run_id)); }; td.append(b); }
-      tr.append(td); tb.append(tr); });
-  } catch (e) { /* history is best-effort */ }
+    const first = await submitRequest();
+    await follow(first.run_id);
+  } catch (e) {
+    err.textContent = e.message;
+    err.hidden = false;
+  } finally {
+    updateGo();
+  }
 }
-$("refresh").onclick = loadRuns;
-loadConfig().then(loadRuns);
+
+function follow(runId) {
+  return new Promise((resolve) => {
+    const tick = async () => {
+      let run;
+      try { run = await api(`/api/runs/${runId}`); } catch (e) {
+        clearInterval(state.poll); state.poll = null;
+        $("run-error").textContent = e.message; $("run-error").hidden = false; resolve(); return;
+      }
+      renderProgress(run);
+      if (!F.isActive(run)) {
+        clearInterval(state.poll); state.poll = null;
+        updateGo();
+        if (run.status === "completed") location.hash = `#/result/${run.run_id}`;
+        else {
+          const b = bannerList(F.runBanners(run, state.config));
+          if (b) $("progress").append(b);
+        }
+        resolve();
+      }
+    };
+    state.poll = setInterval(tick, 1000);
+    tick();
+  });
+}
+
+// ---------------------------------------------------------------- view: result
+function findingsTable(rec) {
+  const rows = rec.supporting_findings || [];
+  if (!rows.length) return empty("The knowledge-base record lists no qEEG expectations for this biotype.");
+  return table([
+    { label: "Expectation", get: (f) => f.feature },
+    { label: "Where", get: (f) => f.region_or_pair },
+    { label: "Band", get: (f) => f.band },
+    { label: "Expected", get: (f) => f.expected_direction === "within_norm" ? "within norm" : f.expected_direction },
+    { label: "Basis", get: (f) => f.basis },
+    { label: "Subject", get: (f) => F.num(f.value), cls: "num" },
+    { label: "Reference mean ± sd (n)", get: (f) => f.reference_mean != null ? `${F.num(f.reference_mean)} ± ${F.num(f.reference_sd)} (${f.reference_n})` : null, cls: "num" },
+    { label: "z", get: (f) => f.z != null ? (f.z >= 0 ? "+" : "") + f.z.toFixed(2) : null, cls: "num" },
+    { label: "Holds", get: (f) => f.direction_match == null ? null : f.direction_match ? "yes" : "no" },
+  ], rows, { label: "supporting qEEG findings" });
+}
+
+async function showReport(runId, box) {
+  clear(box).append(loading("Loading the report…"));
+  try {
+    const r = await fetch(`/api/runs/${runId}/report`, { headers: headers() });
+    if (!r.ok) throw new ApiError(r.status, "The report is not available for this run.");
+    const html = await r.text();
+    const frame = h("iframe", { sandbox: "", title: "Clinician report " + runId, class: "report-frame" });
+    frame.srcdoc = html;                                  // sandboxed: no scripts, no same-origin access
+    const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    const open = h("a", { href: url, target: "_blank", rel: "noopener", class: "button secondary" }, "Open in a new tab to print");
+    const dl = h("a", { href: url, download: `qeeg_report_${runId}.html`, class: "button secondary" }, "Download HTML");
+    clear(box).append(h("div", { class: "actions" }, open, dl,
+      h("span", { class: "muted small" }, "Print from the new tab (A4 layout). The download is the same file the server stored.")), frame);
+  } catch (e) {
+    clear(box).append(errorBox(e));
+  }
+}
+
+async function viewResult(arg) {
+  const root = clear($("view-result"));
+  if (!arg) { root.append(card("Result", empty("Choose a run from the history."))); return; }
+  root.append(loading());
+  let run;
+  try { run = await api(`/api/runs/${arg}`); } catch (e) { clear(root).append(card("Result", errorBox(e))); return; }
+  clear(root);
+  const p = run.prediction || {}, rec = run.recommendation || {}, qc = p.qc || {};
+  root.append(h("h1", { tabindex: "-1", class: "view-title" }, "Result · run ", h("code", run.run_id)));
+  const shown = new Set(F.appBanners(state.health, state.config).map((x) => x.text));   // already at the top of the page
+  const b = bannerList(F.runBanners(run, state.config).filter((x) => !shown.has(x.text)));
+  if (b) root.append(b);
+  if (run.status !== "completed") {
+    root.append(card("No result", kvGrid([["Status", run.status], ["Error", (run.error || {}).detail], ["Started", F.utc(run.created_at)]])));
+    return;
+  }
+  const pairs = F.sortedProbabilities(p.class_probabilities);
+  root.append(card("Predicted biotype",
+    kvGrid([
+      ["Subject (pseudonymous)", p.subject_id],
+      ["Predicted biotype", F.biotypeTitle(rec.biotype_label, rec.subtype_name, p.predicted_subtype), p.predicted_subtype],
+      ["Model confidence", F.pct(p.model_confidence), rec.model_confidence_note || (state.config && state.config.confidence_note)],
+      ["Resting-EEG recoverability", rec.eeg_recoverability, rec.recoverability_note],
+      ["Epochs used", p.n_epochs], ["Data", p.synthetic ? "SYNTHETIC (generated test data)" : "recording"],
+    ]),
+    h("h3", "Class probabilities"), probabilityChart(pairs, p.predicted_subtype, labelOf)));
+  root.append(card("Supporting qEEG findings",
+    h("p", { class: "muted small" }, `Summary: ${(rec.findings_summary || {}).n_direction_match ?? "—"} of ${(rec.findings_summary || {}).n_evaluated ?? "—"} evaluable expectations hold. `
+      + `z-scores are relative to ${(rec.provenance || {}).reference_group || "the training cohort"}. Rows with basis "assumption" are hypotheses of this project, not published findings.`),
+    findingsTable(rec)));
+  root.append(card("Knowledge-base record (copied, not chosen by the system)",
+    kvGrid([["Interpretation", rec.interpretation], ["Pharmacotherapy", rec.pharmacotherapy_class],
+      ["TMS target / modality", rec.tms_target_modality], ["Psychotherapy", rec.psychotherapy_type]]),
+    (rec.evidence || []).length ? h("div", h("h3", "Source statements"), table([
+      { label: "Field", get: (e) => e.field }, { label: "Statement", get: (e) => e.statement },
+      { label: "Source", get: (e) => `${e.source}, ${e.page}` }], rec.evidence, { label: "evidence" })) : null,
+    h("h3", "Rationale"), h("p", rec.rationale), h("p", { class: "muted small" }, "Rationale source: " + rec.rationale_source)));
+  root.append(card("Data quality",
+    kvGrid([["QC status", qc.status], ["Sampling rate in → out", `${qc.sfreq_in ?? "—"} → ${qc.sfreq_out ?? "—"} Hz`],
+      ["Duration", qc.duration_s != null ? qc.duration_s + " s" : null],
+      ["Channels interpolated", (Array.isArray(qc.channels_interpolated) ? qc.channels_interpolated : Object.keys(qc.channels_interpolated || {})).join(", ") || "none"],
+      ["ICA components removed", `${(qc.ica_removed || []).length} of ${qc.ica_n_components ?? "—"}`],
+      ["Epochs kept / total", `${qc.epochs_kept ?? "—"} / ${qc.epochs_total ?? "—"}`]])));
+  const t = run.timing_s || {};
+  root.append(card("Provenance",
+    kvGrid([["Started / finished", `${F.utc(run.created_at)} → ${F.utc(run.finished_at)}`],
+      ["Operator", run.operator],
+      ["Input SHA-256", (run.input || {}).sha256, run.source === "upload"
+        ? "uploaded file " + ((run.input || {}).kept === false ? "deleted after the run" : "kept (api.keep_uploads)")
+        : "file read from the server path; not copied"],
+      ["Checkpoint", (run.provenance || {}).checkpoint_sha256 ? F.shortHash(run.provenance.checkpoint_sha256, 16) : null, (run.provenance || {}).label_provenance ? "labels: " + run.provenance.label_provenance : null],
+      ["Config / preprocessing / features", `${F.shortHash((run.provenance || {}).config_hash)} / ${F.shortHash((run.provenance || {}).preprocess_hash)} / ${F.shortHash((run.provenance || {}).features_hash)}`],
+      ["Knowledge base", `${(run.provenance || {}).knowledge_base_status || "—"} · ${F.shortHash((run.provenance || {}).knowledge_base_hash)}`],
+      ["Time", `total ${F.secs(t.total)} (model ${F.secs(t.predict)}, recommendation ${F.secs(t.recommend)}, report ${F.secs(t.report)})`]])));
+  const repBox = h("div", { class: "report-box" });
+  const show = h("button", { type: "button" }, "Show clinician report");
+  show.addEventListener("click", () => showReport(run.run_id, repBox));
+  root.append(card("Clinician report", h("div", { class: "actions" }, show), repBox));
+  root.append(h("p", { class: "disclaimer" }, rec.safety_disclaimer));
+}
+
+// ---------------------------------------------------------------- view: history
+async function viewHistory() {
+  const root = clear($("view-history"));
+  root.append(h("h1", { tabindex: "-1", class: "view-title" }, "Run history"));
+  const body = h("div", loading());
+  const refresh = h("button", { type: "button", class: "secondary" }, "Refresh");
+  refresh.addEventListener("click", viewHistory);
+  root.append(card(null, h("div", { class: "actions" }, refresh), body));
+  try {
+    const { runs, total } = await api("/api/runs?limit=100");
+    clear(body);
+    if (!runs.length) { body.append(empty("No runs yet. Analyse a recording on the Run screen.")); return; }
+    body.append(h("p", { class: "muted small" }, `${runs.length} of ${total} runs (newest first).`), table([
+      { label: "Started (UTC)", get: (r) => F.utc(r.created_at) },
+      { label: "Subject", get: (r) => r.subject_id },
+      { label: "Biotype", get: (r) => r.biotype_label || (r.predicted_subtype ? labelOf(r.predicted_subtype) : null) },
+      { label: "Confidence", get: (r) => F.pct(r.model_confidence, 0), cls: "num" },
+      { label: "Flags", get: (r) => [r.synthetic ? "synthetic" : null, r.low_confidence_flag ? "low confidence" : null,
+        r.task_dependent ? "task-dependent" : null, r.qc_status && r.qc_status !== "ok" ? "QC failed" : null].filter(Boolean).join(", ") },
+      { label: "Status", get: (r) => h("span", { class: "status " + r.status }, r.status + (r.stage ? ` (${r.stage})` : "")) },
+      { label: "Time", get: (r) => F.secs(r.total_s), cls: "num" },
+      { label: "", get: (r) => h("a", { href: `#/result/${r.run_id}` }, "Open") },
+    ], runs, { label: "run history" }));
+  } catch (e) { clear(body).append(errorBox(e)); }
+}
+
+// ---------------------------------------------------------------- view: pipeline
+async function viewPipeline() {
+  const root = clear($("view-pipeline"));
+  root.append(h("h1", { tabindex: "-1", class: "view-title" }, "Pipeline"), loading());
+  try {
+    const p = await api("/api/pipeline");
+    root.lastChild.remove();
+    root.append(h("p", { class: "muted" }, `The stages and parameters of the configuration this server runs (config ${F.shortHash(p.config_hash)}).`),
+      h("ol", { class: "pipeline" }, p.stages.map((st) => h("li", { class: "card pipe-stage" },
+        h("h2", st.name), h("p", st.does),
+        kvGrid(Object.entries(st.params).map(([k, v]) => [k, v === null || v === undefined ? "not set" : String(v)]))))));
+    const prov = (state.config || {}).provenance || {};
+    root.append(card("Served artefacts", kvGrid([
+      ["Montage", `${prov.montage || "—"} · channel hash ${F.shortHash(prov.channel_hash)}`],
+      ["Checkpoint SHA-256", F.shortHash(prov.checkpoint_sha256, 16)], ["Training labels", prov.label_provenance],
+      ["Knowledge base", `${prov.knowledge_base_status || "—"} · schema ${prov.knowledge_base_schema || "—"} · ${F.shortHash(prov.knowledge_base_hash)}`],
+      ["Biomarker reference", prov.reference]])));
+  } catch (e) { root.lastChild.remove(); root.append(errorBox(e)); }
+}
+
+// ---------------------------------------------------------------- view: experiments
+function metric(m, key) {
+  const v = m && m[key];
+  return v && typeof v === "object" ? v.mean : v;
+}
+
+async function figure(name, alt) {
+  const img = h("img", { alt, class: "figure" });
+  try { img.src = await blobUrl(`/api/experiments/figures/${name}`); } catch (_) { return h("p", { class: "muted" }, `${name}: not available`); }
+  return h("figure", img, h("figcaption", alt));
+}
+
+async function viewExperiments() {
+  const root = clear($("view-experiments"));
+  root.append(h("h1", { tabindex: "-1", class: "view-title" }, "Experiments"), loading());
+  let data;
+  try { data = await api("/api/experiments"); } catch (e) { root.lastChild.remove(); root.append(errorBox(e)); return; }
+  root.lastChild.remove();
+  if (!data.available) { root.append(card(null, empty("No results bundle is available: " + data.reason))); return; }
+  const b = data.bundle, pe = b.primary_endpoint || {};
+  root.append(syntheticCaption(b.synthetic),
+    card("Run", kvGrid([["Bundle", b.run_id], ["Cohort / profile", `${b.cohort} / ${b.profile}`],
+      ["Montage", `${b.montage} (${b.n_channels} channels)`], ["Subjects", `${b.n_subjects} (${b.n_test} held out), ${b.n_folds}-fold CV`],
+      ["Labels", b.label_provenance], ["Config / git", `${b.config_hash} / ${F.shortHash((b.git || {}).commit, 10)}${(b.git || {}).dirty ? " (uncommitted changes)" : ""}`],
+      ["Test policy", b.test_policy], ["Run time", b.minutes + " min"]])),
+    card("Primary endpoint", kvGrid([["Model", pe.model], ["Held-out macro-F1", `${F.num(pe.macro_f1)} ${F.ci(pe.ci_low, pe.ci_high)}`, "95 % bootstrap interval over subjects"],
+      ["Chance", F.num(pe.chance)], ["Test subjects", pe.n]])));
+  const comp = b.comparison || [];
+  root.append(card("Model comparison (cross-validation)",
+    barChart(comp.map((c) => ({ label: c.model, value: c.cv_macro_f1, lo: c.cv_macro_f1 - (c.cv_macro_f1_sd || 0), hi: c.cv_macro_f1 + (c.cv_macro_f1_sd || 0), highlight: c.kind === "fusion" })),
+      { max: 1, ref: (b.chance || {}).macro_f1_guessing, refLabel: "chance", title: "cross-validated macro-F1 (mean ± sd over folds)",
+        caption: "Bars: mean macro-F1 across folds; whiskers: ± one standard deviation; line: chance." }),
+    table([{ label: "Model", get: (c) => c.model }, { label: "Kind", get: (c) => c.kind },
+      { label: "CV macro-F1 ± sd", get: (c) => `${F.num(c.cv_macro_f1)} ± ${F.num(c.cv_macro_f1_sd)}`, cls: "num" },
+      { label: "CV accuracy", get: (c) => F.num(c.cv_accuracy), cls: "num" }, { label: "CV AUC", get: (c) => F.num(c.cv_auc), cls: "num" },
+      { label: "CV ECE", get: (c) => F.num(c.cv_ece), cls: "num" }, { label: "CV log-loss", get: (c) => F.num(c.cv_log_loss), cls: "num" }], comp, { label: "model comparison" })));
+  const tested = Object.entries(b.models || {}).filter(([, m]) => m.test);
+  root.append(card("Held-out test (pre-registered models only)",
+    barChart(tested.map(([k, m]) => ({ label: k, value: m.test.macro_f1, lo: m.test.ci_low, hi: m.test.ci_high, highlight: m.kind === "fusion" })),
+      { max: 1, ref: (b.chance || {}).macro_f1_guessing, refLabel: "chance", title: "held-out macro-F1 with 95 % bootstrap interval" }),
+    table([{ label: "Model", get: ([k]) => k }, { label: "Macro-F1 [95 % CI]", get: ([, m]) => `${F.num(m.test.macro_f1)} ${F.ci(m.test.ci_low, m.test.ci_high)}`, cls: "num" },
+      { label: "Accuracy", get: ([, m]) => F.num(m.test.accuracy), cls: "num" },
+      { label: "ECE raw → calibrated", get: ([, m]) => `${F.num(m.test.ece)}${m.test.calibrated ? " → " + F.num(m.test.calibrated.ece) : ""}`, cls: "num" },
+      { label: "n", get: ([, m]) => m.test.n, cls: "num" }], tested, { label: "held-out test" })));
+  const fusion = (b.models || {})[pe.model];
+  if (fusion && fusion.test && fusion.test.confusion) root.append(card("Confusion matrix (fusion, held-out test)", confusionChart(b.class_names || b.class_labels, fusion.test.confusion, labelOf)));
+  const sc = b.shuffle_controls || {};
+  root.append(card("Controls and paired comparisons",
+    table([{ label: "Shuffled-label control", get: ([k]) => k }, { label: "Seeds", get: ([, v]) => v.n_seeds, cls: "num" },
+      { label: "Mean macro-F1 ± sd", get: ([, v]) => `${F.num(v.mean)} ± ${F.num(v.sd)}`, cls: "num" }, { label: "Chance", get: ([, v]) => F.num(v.chance), cls: "num" },
+      { label: "Leakage suspected", get: ([, v]) => v.leakage_suspected ? "YES" : "no" }], Object.entries(sc), { label: "shuffle controls" }),
+    table([{ label: "Comparison", get: (p) => `${p.a} vs ${p.b}` }, { label: "Where", get: (p) => p.where }, { label: "n", get: (p) => p.mcnemar.n, cls: "num" },
+      { label: "McNemar p (discordant)", get: (p) => `${F.num(p.mcnemar.p_value, 4)} (${p.mcnemar.discordant})`, cls: "num" },
+      { label: "Δ macro-F1 [95 % CI]", get: (p) => `${F.num(p.bootstrap.diff_macro_f1)} ${F.ci(p.bootstrap.ci_low, p.bootstrap.ci_high)}`, cls: "num" },
+      { label: "Bootstrap p", get: (p) => F.num(p.bootstrap.p_value, 4), cls: "num" }], b.paired || [], { label: "paired comparisons" }),
+    h("p", { class: "muted small" }, "Small samples: a non-significant comparison means a difference was not shown, not that the models are equal.")));
+  const ab = b.ablations || {};
+  const abRows = [...(ab.families || []).map((a) => ({ what: "families: " + [].concat(a.families).join("+"), model: "logreg", ...a })),
+    ...(ab.connectivity || []).map((a) => ({ what: "connectivity: " + a.measure, ...a }))];
+  if (abRows.length) root.append(card("Ablations (cross-validation only)", table([{ label: "Ablation", get: (a) => a.what }, { label: "Model", get: (a) => a.model },
+    { label: "CV macro-F1 ± sd", get: (a) => `${F.num(a.cv_macro_f1)} ± ${F.num(a.cv_macro_f1_sd)}`, cls: "num" }, { label: "Features", get: (a) => a.n_features, cls: "num" }], abRows, { label: "ablations" })));
+  const fe = b.feasibility;
+  if (fe) root.append(card("Feasibility endpoints", kvGrid([
+    ["Completed end to end", `${fe.recordings.features_extracted} of ${fe.recordings.total} (${F.pct(fe.completion_rate)})`],
+    ["Excluded by QC", F.pct(fe.qc_exclusion_rate)], ["Epoch rejection rate", F.pct(fe.artifacts.epoch_rejection_rate)],
+    ["ICA components removed (mean)", F.num(fe.artifacts.ica_components_removed_mean, 2)],
+    ["Recordings with interpolated channels", fe.artifacts.recordings_with_interpolation]]),
+    table([{ label: "Stage", get: ([k]) => k }, { label: "Median", get: ([, v]) => F.secs(v), cls: "num" }, { label: "n", get: ([k]) => fe.n_timed[k], cls: "num" }],
+      Object.entries(fe.median_stage_seconds || {}), { label: "median stage time" })));
+  const figs = await Promise.all((b.figures || []).map((f) => figure(f, f.replace(/^fig_|\.png$/g, "").replace(/_/g, " "))));
+  if (figs.length) root.append(card("Figures from the bundle", h("div", { class: "figures" }, figs)));
+}
+
+// ---------------------------------------------------------------- view: benchmark
+async function viewBenchmark() {
+  const root = clear($("view-benchmark"));
+  root.append(h("h1", { tabindex: "-1", class: "view-title" }, "Benchmark: automated vs manual"), loading());
+  let d;
+  try { d = await api("/api/benchmark"); } catch (e) { root.lastChild.remove(); root.append(errorBox(e)); return; }
+  root.lastChild.remove();
+  const a = d.automated;
+  if (!a) root.append(card("Automated pipeline", empty("The automated benchmark has not been run on this machine yet (scripts/benchmark_automated.py).")));
+  else {
+    const s = a.summary || {};
+    root.append(syntheticCaption(a.synthetic), card("Automated pipeline", kvGrid([
+      ["Recordings", s.n_recordings], ["Median end-to-end time", F.secs(s.median_end_to_end_s)],
+      ["Repeat agreement (same input twice)", F.pct(s.repeat_agreement)], ["Entry points agree (API, watch folder, library)", F.pct(s.entry_point_agreement)],
+      ["Machine", a.machine], ["Measured", F.utc(a.created_utc)]])));
+    if ((a.stage_median_s && Object.keys(a.stage_median_s).length))
+      root.append(card("Median time per stage", barChart(Object.entries(a.stage_median_s).filter(([k]) => k !== "total").map(([k, v]) => ({ label: k, value: v })),
+        { title: "median seconds per stage", fmt: (v) => F.secs(v) })));
+  }
+  if (!d.raters.length) root.append(card("Manual rating", empty("No rating packet results yet. Export a packet with scripts/manual_rating_template.py export.")));
+  for (const r of d.raters) {
+    const res = r.results || {}, inter = res.inter_rater || {};
+    const raters = Object.entries(res.per_rater || {});
+    root.append(card(`Manual rating · ${r.packet}`,
+      r.simulated ? h("div", { class: "banner bad", dataset: { code: "SIMULATED" } }, r.watermark || "SIMULATED RATERS - NOT CLINICAL DATA") : null,
+      kvGrid([["Raters", inter.n_raters], ["Items rated by every rater", inter.n_items_rated_by_all],
+        ["Agreement between raters", inter.kappa != null ? `${inter.statistic === "fleiss" ? "Fleiss'" : "Cohen's"} kappa ${F.num(inter.kappa, 2)} (${inter.band || ""})` : null],
+        ["Automated output vs reference label", F.pct(res.automated_accuracy_vs_reference)]]),
+      raters.length ? table([{ label: "Rater", get: ([k]) => k }, { label: "Items", get: ([, v]) => v.items, cls: "num" },
+        { label: "Median time per item", get: ([, v]) => F.secs(v.median_seconds_per_item), cls: "num" },
+        { label: "Agreement with automated", get: ([, v]) => F.pct(v.agreement_with_automated, 0), cls: "num" },
+        { label: "Cohen's kappa vs automated", get: ([, v]) => F.num(v.kappa_with_automated, 2), cls: "num" },
+        { label: "Accuracy vs reference", get: ([, v]) => F.pct(v.accuracy_vs_reference, 0), cls: "num" }], raters, { label: "per-rater agreement" }) : null,
+      h("p", { class: "muted small" }, "Rater time covers reading a prepared qEEG summary, not the full manual workflow (visual review, artefact rejection, report writing).")));
+  }
+}
+
+// ---------------------------------------------------------------- view: audit
+async function viewAudit() {
+  const root = clear($("view-audit"));
+  root.append(h("h1", { tabindex: "-1", class: "view-title" }, "Audit trail"),
+    h("p", { class: "muted" }, "Who ran what, on which input (checksum only), with which model, configuration and knowledge base. Operators and subjects are pseudonymous; original file names are not stored."),
+    loading());
+  try {
+    const { rows, total } = await api("/api/audit?limit=200");
+    root.lastChild.remove();
+    if (!rows.length) { root.append(card(null, empty("No runs recorded yet."))); return; }
+    root.append(card(null, h("p", { class: "muted small" }, `${rows.length} of ${total} records.`), table([
+      { label: "Started (UTC)", get: (r) => F.utc(r.created_at) }, { label: "Run", get: (r) => h("a", { href: `#/result/${r.run_id}` }, h("code", r.run_id)) },
+      { label: "Operator", get: (r) => r.operator }, { label: "Source", get: (r) => r.source }, { label: "Subject", get: (r) => r.subject_id },
+      { label: "Input SHA-256", get: (r) => h("code", F.shortHash(r.input_sha256)) }, { label: "Result", get: (r) => r.predicted_subtype ? labelOf(r.predicted_subtype) : null },
+      { label: "Status", get: (r) => r.status }, { label: "Checkpoint", get: (r) => h("code", F.shortHash(r.checkpoint_sha256)) },
+      { label: "Config", get: (r) => h("code", F.shortHash(r.config_hash)) },
+      { label: "Knowledge base", get: (r) => `${r.knowledge_base_status || "—"} ${F.shortHash(r.knowledge_base_hash, 8)}` }, { label: "Mode", get: (r) => r.mode },
+    ], rows, { label: "audit trail", cls: "dense" })));
+  } catch (e) { root.lastChild.remove(); root.append(errorBox(e)); }
+}
+
+// ---------------------------------------------------------------- view: about
+async function viewAbout() {
+  const root = clear($("view-about"));
+  root.append(h("h1", { tabindex: "-1", class: "view-title" }, "About, limitations and future plans"), loading());
+  let a;
+  try { a = await api("/api/about"); } catch (e) { root.lastChild.remove(); root.append(errorBox(e)); return; }
+  root.lastChild.remove();
+  const list = (items) => h("ul", items.map((t) => h("li", t)));
+  root.append(card(a.title, h("p", { class: "muted small" }, "Version " + a.version), list(a.what_it_is)),
+    card("Limitations", list(a.limitations)),
+    card("What has been verified", list(a.verified), h("h3", "What has not been verified"), list(a.not_verified)),
+    card("Future plans (major project - not built here)", h("ul", a.future_plans.map((f) => h("li", h("b", f.name), " - ", f.what, " ", h("span", { class: "tag" }, f.status))))),
+    card("Source", h("p", a.source)));
+}
+
+// ---------------------------------------------------------------- router
+const VIEWS = { run: null, result: viewResult, history: viewHistory, pipeline: viewPipeline, experiments: viewExperiments,
+  benchmark: viewBenchmark, audit: viewAudit, about: viewAbout };
+
+async function route() {
+  const { view, arg } = F.parseRoute(location.hash);
+  for (const name of Object.keys(VIEWS)) {
+    $("view-" + name).hidden = name !== view;
+    const link = document.querySelector(`nav a[data-view="${name}"]`);
+    if (link) link.setAttribute("aria-current", name === view || (view === "result" && name === "history") ? "page" : "false");
+  }
+  if (VIEWS[view]) await VIEWS[view](arg);
+  const title = $("view-" + view).querySelector(".view-title");
+  if (title && document.activeElement && document.activeElement.tagName !== "INPUT") title.focus({ preventScroll: false });
+}
+
+// ---------------------------------------------------------------- wiring
+function wire() {
+  const drop = $("drop"), file = $("file");
+  drop.addEventListener("click", () => file.click());
+  drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); file.click(); } });
+  file.addEventListener("change", () => setFile(file.files[0]));
+  ["dragenter", "dragover"].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (e) => setFile(e.dataTransfer.files[0]));
+  $("subject").addEventListener("input", updateGo);
+  $("server-path").addEventListener("input", updateGo);
+  document.querySelectorAll('input[name="source"]').forEach((r) => r.addEventListener("change", updateGo));
+  $("run-form").addEventListener("submit", startRun);
+  $("apikey").addEventListener("change", async () => {
+    try { sessionStorage.setItem("qeeg_key", $("apikey").value); } catch (_) { /* storage blocked */ }
+    await loadConfig();
+    route();
+  });
+  window.addEventListener("hashchange", route);
+}
+
+wire();
+loadConfig().then(() => { updateGo(); route(); });

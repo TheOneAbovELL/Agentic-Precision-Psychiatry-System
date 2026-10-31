@@ -5,13 +5,18 @@
 
 What it does, in order:
   1. finds a Python that has the project installed (this one, %USERPROFILE%\\.venvs\\eeg-minor, .venv, venv);
-  2. finds the newest trained run under experiments/ and its reference statistics;
-  3. starts the FastAPI server (web UI + run API + stage endpoints) with the matching montage;
-  4. waits for /health, then opens http://127.0.0.1:8000/ in the browser.
+  2. finds the newest results bundle under experiments/ (else the newest trained run), its reference statistics
+     and the profile it was trained with;
+  3. starts the FastAPI server (web UI + run API + stage endpoints) with the matching montage, and shows that
+     bundle on the Experiments screen;
+  4. waits for /health, then opens http://127.0.0.1:8000/ in the browser;
+  5. with --watch, also runs the watch-folder automation (scripts/watch_folder.py) against that server.
 
 Useful flags:
     --install        create/populate the virtual environment first (pip install -r ... -e .)
-    --setup          build the synthetic cohort and train a model first (~15 min on CPU), then start
+    --setup          build the synthetic protocol cohort and run the experiment bundle first (~25 min on CPU)
+    --watch [DIR]    also watch DIR (default data/watched) and analyse every new recording dropped there
+    --profile NAME   configuration profile (default: the one the served run was trained with)
     --api-key KEY    require X-API-Key on /api/* and the stage endpoints (the page shows a key field)
     --port 8100      serve on another port            --host 0.0.0.0   listen on all interfaces
     --run <dir>      use this experiments/<run> instead of the newest one
@@ -19,7 +24,7 @@ Useful flags:
     --no-browser     do not open a browser           --check   print what would happen and exit
 
 Everything it serves is AI-generated clinical decision support for qualified clinician review.
-The shipped knowledge base is a PLACEHOLDER and all output is watermarked by the server.
+The shipped knowledge base is a DRAFT (not clinically verified) and the server watermarks all output.
 """
 from __future__ import annotations
 
@@ -45,6 +50,8 @@ IMPORT_CHECK = "import qeeg_pipeline, uvicorn, fastapi"
 CHECKPOINT_SUFFIX = "_final_best.pt"
 STATS_NAME = "reference_stats.json"
 RUN_CONFIG = "config.json"
+BUNDLE = "bundle.json"
+DEFAULT_PROFILE = "synthetic_protocol32"
 
 
 # ---------------------------------------------------------------- interpreter
@@ -96,12 +103,20 @@ def install(target: Path) -> Path:
 # ------------------------------------------------------------------ the model
 
 def run_dirs() -> list[Path]:
-    """Experiment runs that hold a usable final checkpoint, newest first."""
+    """Experiment runs that hold a usable final checkpoint: results bundles first, then newest first."""
     root = REPO / "experiments"
     if not root.is_dir():
         return []
     runs = [d for d in root.iterdir() if d.is_dir() and any(d.glob(f"*{CHECKPOINT_SUFFIX}"))]
-    return sorted(runs, key=lambda d: d.stat().st_mtime, reverse=True)
+    return sorted(runs, key=lambda d: ((d / BUNDLE).is_file(), d.stat().st_mtime), reverse=True)
+
+
+def run_profile(run: Path) -> str | None:
+    """Profile the run was made with (results bundles record it)."""
+    try:
+        return json.loads((run / BUNDLE).read_text(encoding="utf-8")).get("profile")
+    except (OSError, ValueError):
+        return None
 
 
 def pick_checkpoint(run: Path) -> Path | None:
@@ -123,43 +138,19 @@ def run_montage(run: Path) -> str | None:
         return None
 
 
-def config_value(py: Path, profile: str, dotted: str) -> str | None:
-    """Read one value out of the loaded configuration using the project's own loader."""
-    code = (
-        "from qeeg_pipeline.config import load_config;"
-        f"c=load_config(profile={profile!r});"
-        f"v=c;\nfor part in {dotted!r}.split('.'): v=getattr(v,part)\nprint(v)"
-    )
-    try:
-        r = subprocess.run([str(py), "-c", code], capture_output=True, text=True, timeout=180)
-        return r.stdout.strip() or None if r.returncode == 0 else None
-    except (OSError, subprocess.SubprocessError):
-        return None
-
-
 def build_cohort_and_train(py: Path, profile: str) -> None:
-    """Demo 1: synthetic cohort, preprocessing, features, training, reference statistics."""
-    montage = config_value(py, profile, "data.montage")
-    if not montage:
-        sys.exit("[setup] could not read data.montage from the configuration; run the Demo 1 commands manually")
-    cohort = "synthetic_" + montage.split("_")[0]
-    raw = f"data/raw/{cohort}"
+    """Demo 1: synthetic cohort (generate, validate, preprocess, features), then the experiment bundle, which
+    trains every model, fits the biomarker reference statistics and writes RESULTS.md."""
+    cohort = profile if profile.startswith("synthetic_") else "synthetic_cohort"
     steps = [
-        ["scripts/make_synthetic_cohort.py", "--montage", montage, "--out", raw],
-        ["scripts/build_subjects_table.py", "--raw-dir", raw, "--montage", montage],
-        ["scripts/preprocess_cohort.py", "--cohort", cohort, "--montage", montage],
-        ["scripts/extract_features.py", "--cohort", cohort, "--montage", montage],
-        ["scripts/run_experiments.py", "--cohort", cohort],
+        ["scripts/build_cohort.py", "--profile", profile, "--cohort", cohort],
+        ["scripts/run_experiments.py", "--profile", profile, "--cohort", cohort],
     ]
     for i, step in enumerate(steps, 1):
-        print(f"\n[setup {i}/{len(steps) + 1}] {' '.join(step)}")
+        print(f"\n[setup {i}/{len(steps)}] {' '.join(step)}")
         subprocess.run([str(py), *step], cwd=REPO, check=True)
-    run = run_dirs()[0] if run_dirs() else None
-    if run is None:
+    if not run_dirs():
         sys.exit("[setup] training finished but no checkpoint was found under experiments/")
-    print(f"\n[setup {len(steps) + 1}/{len(steps) + 1}] fit_reference_stats.py --run {run.name}")
-    subprocess.run([str(py), "scripts/fit_reference_stats.py", "--run", str(run), "--cohort", cohort],
-                   cwd=REPO, check=True)
 
 
 # ---------------------------------------------------------------- the server
@@ -192,7 +183,10 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Start the qEEG decision-support application.")
     ap.add_argument("--install", action="store_true", help="create/populate the virtual environment first")
     ap.add_argument("--setup", action="store_true", help="build the synthetic cohort and train a model first")
-    ap.add_argument("--profile", default=os.environ.get("QEEG_PROFILE", "synthetic_dev"))
+    ap.add_argument("--profile", default=os.environ.get("QEEG_PROFILE"),
+                    help=f"configuration profile (default: the served run's, else {DEFAULT_PROFILE})")
+    ap.add_argument("--watch", nargs="?", const="data/watched", default=None, metavar="DIR",
+                    help="also analyse every recording dropped into DIR (default data/watched)")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--run", help="experiments/<run> to serve instead of the newest one")
@@ -224,7 +218,7 @@ def main() -> int:
 
     # 2. optional data + training
     if args.setup:
-        build_cohort_and_train(py, args.profile)
+        build_cohort_and_train(py, args.profile or DEFAULT_PROFILE)
 
     # 3. model
     overrides = []
@@ -253,6 +247,9 @@ def main() -> int:
         montage = run_montage(run)
         if montage:
             overrides.append(f"data.montage={montage}")
+        if (run / BUNDLE).is_file():
+            overrides.append(f"api.results_dir={run.relative_to(REPO).as_posix()}")
+            args.profile = args.profile or run_profile(run)
         print(f"run:        {run.name}")
         print(f"checkpoint: {checkpoint.name}")
         print(f"biomarkers: {STATS_NAME if stats else 'none fitted - every biomarker reports not_evaluable'}")
@@ -260,6 +257,7 @@ def main() -> int:
     else:
         print("model:      none (--no-model): the page loads, analysis is unavailable")
 
+    args.profile = args.profile or DEFAULT_PROFILE
     url = f"http://{'127.0.0.1' if args.host == '0.0.0.0' else args.host}:{args.port}"
     env = dict(os.environ, QEEG_PROFILE=args.profile)
     if overrides:
@@ -285,6 +283,7 @@ def main() -> int:
     (REPO / "reports").mkdir(exist_ok=True)
     print("\nstarting the server (Ctrl+C to stop)\n" + "-" * 70)
     proc = subprocess.Popen(cmd, cwd=REPO, env=env)
+    watcher: subprocess.Popen | None = None
     try:
         health = wait_for_health(url, proc)
         if health is None:
@@ -295,21 +294,32 @@ def main() -> int:
         print("-" * 70)
         print(f"ready: montage {health.get('montage')} ({health.get('n_channels')} channels), "
               f"model {'loaded' if health.get('checkpoint_loaded') else 'NOT loaded'}, knowledge base {kb}")
-        if kb == "PLACEHOLDER":
-            print("PLACEHOLDER knowledge base: subtype definitions and treatment mappings are NOT clinically "
-                  "verified.\nEvery output is watermarked and is for software demonstration only.")
+        if kb != "VERIFIED":
+            print(f"{kb} knowledge base: subtype definitions and treatment statements are NOT clinically verified.\n"
+                  "Every output is watermarked; this is decision support for clinician review, not a diagnosis.")
         print(f"open: {url}/   (run history and reports are served from the same address)")
+        if args.watch:
+            folder = Path(args.watch) if Path(args.watch).is_absolute() else REPO / args.watch
+            wenv = dict(os.environ, QEEG_API_URL=url, **({"QEEG_API_KEY": args.api_key} if args.api_key else {}))
+            watcher = subprocess.Popen([str(py), "scripts/watch_folder.py", "--folder", str(folder)], cwd=REPO, env=wenv)
+            print(f"watch:      drop .edf/.bdf/.fif/.csv files into {folder}; summaries and reports go to reports/n8n/")
         print("-" * 70)
         if not args.no_browser:
             webbrowser.open(url + "/")
         proc.wait()
     except KeyboardInterrupt:
         print("\nstopping the server")
-        proc.terminate()
-        try:
-            proc.wait(timeout=15)
-        except subprocess.TimeoutExpired:
-            proc.kill()
+        for p_ in (watcher, proc):
+            if p_ is None:
+                continue
+            p_.terminate()
+            try:
+                p_.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                p_.kill()
+    finally:
+        if watcher is not None and watcher.poll() is None:
+            watcher.terminate()
     return proc.returncode or 0
 
 

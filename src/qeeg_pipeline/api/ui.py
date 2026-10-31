@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import inspect
 import json
 import logging
 import os
@@ -76,18 +77,42 @@ def _runs_dir(state: Any) -> Path:
     return d
 
 
+_IO_TRIES, _IO_WAIT_S = 50, 0.02       # Windows refuses to replace a file another thread has open; it clears quickly
+
+
+def _retry(fn: Callable[[], Any]) -> Any:
+    for attempt in range(_IO_TRIES):
+        try:
+            return fn()
+        except (PermissionError, json.JSONDecodeError):
+            if attempt == _IO_TRIES - 1:
+                raise
+            time.sleep(_IO_WAIT_S)
+    return None
+
+
 def _save_run(state: Any, rec: dict[str, Any], max_runs: int | None = None) -> None:
     d = _runs_dir(state)
-    tmp = d / f"{rec['run_id']}.json.tmp"
+    tmp = d / f"{rec['run_id']}.{uuid.uuid4().hex[:6]}.tmp"      # one temp file per write: concurrent writers never share it
     tmp.write_text(json.dumps(rec, indent=1, default=str), encoding="utf-8")
-    tmp.replace(d / f"{rec['run_id']}.json")
+    try:
+        _retry(lambda: tmp.replace(d / f"{rec['run_id']}.json"))
+    finally:
+        tmp.unlink(missing_ok=True)
     if max_runs:
         prune_runs(d, max_runs)
 
 
+def _mtime(q: Path) -> float:
+    try:
+        return q.stat().st_mtime
+    except OSError:                         # pruned or replaced between glob and stat
+        return 0.0
+
+
 def prune_runs(d: Path, max_runs: int) -> int:
     """Keep the newest ``max_runs`` records (by modification time)."""
-    files = sorted(d.glob("*.json"), key=lambda q: q.stat().st_mtime)
+    files = sorted(d.glob("*.json"), key=_mtime)
     excess = files[: max(0, len(files) - max_runs)]
     for p in excess:
         try:
@@ -103,7 +128,7 @@ def _load_run(state: Any, run_id: str) -> dict[str, Any]:
     p = _runs_dir(state) / f"{run_id}.json"
     if not p.is_file():
         raise HTTPException(404, "run not found")
-    return json.loads(p.read_text(encoding="utf-8"))
+    return _retry(lambda: json.loads(p.read_text(encoding="utf-8")))
 
 
 def _summary(r: dict[str, Any]) -> dict[str, Any]:
@@ -155,6 +180,7 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
     keep_uploads = bool(getattr(cfg.api, "keep_uploads", False))
     pool = ThreadPoolExecutor(max_workers=int(getattr(cfg.api, "max_concurrent_runs", 1) or 1), thread_name_prefix="qeeg-run")
     active: dict[str, dict[str, Any]] = {}          # run_id -> {"cancel": Event, "future": Future}
+    staged_predict = {"progress", "work"} <= set(inspect.signature(predict).parameters)
     lock = threading.Lock()
 
     @app.middleware("http")
@@ -180,7 +206,11 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
         if nxt is not None:
             nxt.update(status="running", _t0=now)
         rec.update(status="running", stage=name)
-        _save_run(state, {**rec, "stages": [{k: v for k, v in st.items() if k != "_t0"} for st in rec["stages"]]}, None)
+        snap = {**rec, "stages": [{k: v for k, v in st.items() if k != "_t0"} for st in rec["stages"]]}
+        with lock:
+            if rec["run_id"] in active:
+                active[rec["run_id"]]["snapshot"] = snap
+        _save_run(state, snap, None)
 
     def _finish(rec: dict[str, Any], status: str, error: dict[str, Any] | None = None) -> None:
         now = time.perf_counter()
@@ -219,9 +249,9 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
                 req = request_model(path=path, subject_id=subject_id, synthetic=synthetic)
             except ValidationError as exc:
                 raise HTTPException(422, f"invalid request: {exc.errors()[0].get('msg', exc)}") from exc
-            try:
+            if staged_predict:
                 pred = predict(req, progress=progress, work=work).to_dict()
-            except TypeError:                      # stub callables in tests take only the request
+            else:                                  # a predict without stage reporting (stubs, older callers)
                 _stage(rec, "preprocess")
                 pred = predict(req).to_dict()
             t1 = time.perf_counter()
@@ -274,10 +304,11 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
         _finish(rec, "completed")
         return rec
 
-    def _new_record(request: Request, source: str, operator: str | None, info: dict[str, Any]) -> dict[str, Any]:
+    def _new_record(request: Request, source: str, operator: str | None, info: dict[str, Any],
+                    subject_id: str | None = None) -> dict[str, Any]:
         rec: dict[str, Any] = {
             "record_version": 2, "run_id": uuid.uuid4().hex[:RUN_ID_HEX_CHARS], "created_at": _now(), "status": "queued",
-            "stage": None, "source": source,
+            "stage": None, "source": source, "subject_id": subject_id,
             "operator": _pseudonym(operator or request.headers.get("x-operator"), "unspecified"),
             "request_id": getattr(request.state, "request_id", None), "input": info,
             "provenance": dict(getattr(state, "provenance", {}) or {}),
@@ -357,7 +388,7 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
                 fh.write(chunk)
         digest = h.hexdigest()
         sid = subject_id or f"subj-{digest[:10]}"             # pseudonymous default, never the file name
-        rec = _new_record(request, "upload", operator, {"sha256": digest, "bytes": size, "suffix": suffix, "kept": True})
+        rec = _new_record(request, "upload", operator, {"sha256": digest, "bytes": size, "suffix": suffix, "kept": True}, sid)
         if (mode or "").lower() == "async":
             return _launch(rec, str(dest), sid, synthetic, dest, wait=False)
         return await run_in_threadpool(_launch, rec, str(dest), sid, synthetic, dest, True)
@@ -367,7 +398,7 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
         info: dict[str, Any] = {"suffix": p.suffix.lower(), "kept": True}
         if p.is_file():                            # a directory input (e.g. a BIDS folder) has no single checksum
             info.update(sha256=_sha256_file(p), bytes=p.stat().st_size)
-        rec = _new_record(request, "path", request.headers.get("x-operator"), info)
+        rec = _new_record(request, "path", request.headers.get("x-operator"), info, req.subject_id)
         return _launch(rec, req.path, req.subject_id, req.synthetic, None, wait)
 
     # `from __future__ import annotations` turns hints into strings FastAPI cannot resolve for a closure
@@ -397,7 +428,7 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
     @app.get("/api/runs")
     def runs(limit: int = 50) -> dict[str, Any]:
         items = []
-        files = sorted(_runs_dir(state).glob("*.json"), key=lambda q: q.stat().st_mtime, reverse=True)
+        files = sorted(_runs_dir(state).glob("*.json"), key=_mtime, reverse=True)
         for p in files[: max(1, min(limit, 200))]:
             try:
                 items.append(_summary(json.loads(p.read_text(encoding="utf-8"))))
@@ -408,7 +439,7 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
     @app.get("/api/audit")
     def audit(limit: int = 200) -> dict[str, Any]:
         rows = []
-        files = sorted(_runs_dir(state).glob("*.json"), key=lambda q: q.stat().st_mtime, reverse=True)
+        files = sorted(_runs_dir(state).glob("*.json"), key=_mtime, reverse=True)
         for p in files[: max(1, min(limit, 500))]:
             try:
                 rows.append(_audit_row(json.loads(p.read_text(encoding="utf-8"))))
@@ -418,7 +449,9 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
 
     @app.get("/api/runs/{run_id}")
     def run_detail(run_id: str) -> dict[str, Any]:
-        return _load_run(state, run_id)
+        with lock:                                  # an active run is answered from memory (no file contention)
+            snap = (active.get(run_id) or {}).get("snapshot")
+        return json.loads(json.dumps(snap, default=str)) if snap else _load_run(state, run_id)
 
     @app.get("/api/runs/{run_id}/report")
     def run_report(run_id: str, download: bool = False) -> Response:

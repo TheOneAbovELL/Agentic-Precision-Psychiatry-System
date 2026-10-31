@@ -52,6 +52,7 @@ ignore = [
 "tests/*" = ["T20", "B011", "E501", "E702"]   # dense one-line asserts are the test-suite style
 "scripts/build_n8n_workflow.py" = ["E501"]  # n8n expressions are long single strings
 "scripts/benchmark.py" = ["E501"]           # markdown table rows
+"scripts/benchmark_automated.py" = ["E501"] # markdown table rows
 "scripts/run_experiments.py" = ["E501"]     # markdown table rows
 "src/qeeg_pipeline/evaluation/feasibility.py" = ["E501"]   # markdown table rows
 "start.py" = ["T20"]

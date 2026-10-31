@@ -14,7 +14,7 @@ from qeeg_pipeline.inference import InferenceError, predict_subject
 from qeeg_pipeline.montage import load_montage
 from qeeg_pipeline.recommendation.agent import AgentInput, RecommendationAgent
 from qeeg_pipeline.recommendation.biomarkers import ReferenceStats
-from qeeg_pipeline.recommendation.report import ReportError, check_report, render_report, write_report
+from qeeg_pipeline.recommendation.report import REQUIRED_SECTIONS, ReportError, check_report, render_report, write_report
 
 KB = "knowledge_base/subtype_profiles.json"
 SCHEMA = "knowledge_base/subtype_profiles.schema.json"
@@ -78,8 +78,7 @@ def test_report_for_every_archetype_and_watermark_rules(trained, tmp_path: Path)
 def test_missing_section_fails_the_build() -> None:
     with pytest.raises(ReportError, match="missing required section"):
         check_report("<html><div id='sec-subject'></div></html>")
-    html = "".join(f'<div id="{s}"></div>' for s in ("sec-subject", "sec-prediction", "sec-findings", "sec-charts",
-                                                     "sec-recommendation", "sec-rationale", "sec-references", "sec-quality", "sec-disclaimer"))
+    html = "".join(f'<div id="{s}"></div>' for s in REQUIRED_SECTIONS)
     with pytest.raises(ReportError, match="disclaimer"):
         check_report(html)
 

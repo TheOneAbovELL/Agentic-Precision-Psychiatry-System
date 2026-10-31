@@ -411,3 +411,44 @@ flag). Policy:
   after use (D-031).
 - **Feasibility endpoints** come from the pipeline's own QC and timing files (`evaluation/feasibility.py`).
 Rejected: a notebook per experiment (not reproducible from one command), scoring all variants on the test set.
+
+## D-026 — The UI stays vanilla JavaScript (ES modules, no build step) — **ASSUMED** (agent)
+*2026-10-31, v1 Stage 6*
+
+The brief allowed TypeScript "only if clearly better". Eight screens of server-rendered data do not need a
+framework, and a build step would add Node to the runtime requirements of a product that must run offline from
+`python start.py`. The UI is four ES modules served by the API (`dom.js` builds every node with createElement /
+textContent, `fmt.js` holds the pure formatting and banner rules, `charts.js` draws SVG node by node,
+`app.js` routes the screens). `fmt.js` is unit-tested with `node --test` (tests/js/) when Node is present; the
+Python tests cover the API. `scripts/tasks.py ui-guard` fails on innerHTML / outerHTML / insertAdjacentHTML /
+document.write / eval / new Function. The CSP stays `script-src 'self'` without `unsafe-inline`; the report is
+shown in an `<iframe sandbox="">` with no scripts and no same-origin access. Rejected: React/Vite (build step,
+dependency surface), server-side templating of every screen (the run API is the contract for n8n and scripts too).
+
+## D-027 — Asynchronous runs: bounded worker pool, stage progress, cooperative cancellation — **ASSUMED** (agent)
+*2026-10-31, v1 Stage 6*
+
+`POST /api/analyze` (form field `mode=async`) and `POST /api/analyze_path?wait=false` return 202 with the run
+id; the run executes in a `ThreadPoolExecutor` of `api.max_concurrent_runs` workers (default 1: the pipeline is
+CPU-bound and ICA would compete for cores). The run record lists the stages load_model, preprocess, features,
+model, recommendation, report with status and seconds; the inference code calls a progress callback at each
+stage boundary. `POST /api/runs/{id}/cancel` cancels a queued run at once and a running one at its next stage
+boundary (a stage in progress, e.g. ICA, is not interrupted); the record says `cancelled` (HTTP 499 for the
+synchronous caller). Polls for an active run are answered from memory; records are written atomically with a
+per-write temp file and a short retry, because Windows refuses to replace a file another thread is reading (found
+by the new tests: a run could stay "running" forever). The synchronous form stays for n8n, the watch-folder
+runner and scripts. Rejected: a task queue (Celery/RQ) — needs a broker, not justified for one workstation.
+
+## D-028 — Privacy: random upload names, checksums, pseudonyms, deletion after the run — **ASSUMED** (agent)
+*2026-10-31, v1 Stage 6*
+
+An upload is written as `<uuid4>.<suffix>`; the original file name is never stored or logged (it often contains
+a patient name). The record keeps the SHA-256, size and suffix; the subject id is the one supplied or
+`subj-<first 10 hex of the SHA-256>`; operators are pseudonyms (form field or `X-Operator`) reduced to the
+safe-name alphabet. The upload and the run's working directory are deleted when the run ends (also on failure or
+cancellation) unless `api.keep_uploads` is true; server-side files used through `analyze_path` are never
+deleted. `/api/audit` lists run id, time, operator, source, subject, input checksum, result, status, checkpoint
+SHA-256, config hash and knowledge-base status and hash; run records are bounded by `api.max_runs`.
+`/api/experiments` returns file names only (no server paths) and omits per-subject probabilities. Not done here:
+encryption at rest, user accounts, and a retention period for run records — required before real patient data
+(docs/REAL_DATA_READINESS.md).

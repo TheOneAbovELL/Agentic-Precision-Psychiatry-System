@@ -20,6 +20,7 @@ RETIRED = {
     "scripts/make_feature_dictionary.py": "v1 Stage 0 (scripts/gen_docs.py)",
     "scripts/export_openapi.py": "v1 Stage 0 (scripts/gen_docs.py)",
     "scripts/make_config_reference.py": "v1 Stage 0 (scripts/gen_docs.py)",
+    "knowledge_base/subtype_profiles.placeholder.json": "D-019 (DRAFT knowledge base v1.1 replaced the placeholder)",
 }
 HISTORICAL = ("docs/progress/", "docs/ENGINEERING_PLAN.md")
 

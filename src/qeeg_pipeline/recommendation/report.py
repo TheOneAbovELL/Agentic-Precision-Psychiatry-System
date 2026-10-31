@@ -24,6 +24,7 @@ from typing import Any
 import numpy as np
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
+from qeeg_pipeline import __version__
 from qeeg_pipeline.recommendation.agent import Recommendation
 from qeeg_pipeline.recommendation.knowledge_base import WATERMARK_TEXT
 
@@ -31,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
 REQUIRED_SECTIONS = ["sec-subject", "sec-prediction", "sec-findings", "sec-charts", "sec-recommendation",
-                     "sec-rationale", "sec-references", "sec-quality", "sec-disclaimer"]
+                     "sec-rationale", "sec-references", "sec-quality", "sec-limitations", "sec-disclaimer"]
 
 
 class ReportError(RuntimeError):
@@ -103,7 +104,7 @@ def render_report(rec: Recommendation, *, qc: dict[str, Any] | None, band_rel: d
         band_png=band_power_chart(band_rel) if band_rel else None,
         conn_png=connectivity_chart(conn_matrix, channels or [], conn_label) if conn_matrix is not None else None,
         generated_at=generated_at or datetime.now(UTC).isoformat(timespec="seconds"),
-        required_sections=REQUIRED_SECTIONS, run_id=run_id,
+        required_sections=REQUIRED_SECTIONS, run_id=run_id, version=__version__,
     )
     check_report(html, expect_watermark=show_watermark)
     return html
