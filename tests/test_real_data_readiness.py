@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 
 from qeeg_pipeline.config import load_config
+from qeeg_pipeline.cortical import node_space
 from qeeg_pipeline.data.loader import load_recording, validate_recording
 from qeeg_pipeline.data.synthetic import generate_subject, reference_archetype, subject_seed
 from qeeg_pipeline.features.assembly import extract_subject_features
@@ -72,4 +73,6 @@ def test_anonymised_hospital_export_runs_through_the_real_data_profile(tmp_path:
     assert "Ramesh" not in json.dumps(recs)                                     # ... and nowhere else
 
     sf = extract_subject_features(next((tmp_path / "proc").glob("P0001*.npz")), cfg, m)
-    assert sf.node.shape[1] == m.n_channels and sf.n_epochs == qc.epochs_kept
+    space = node_space(m, cfg.features)                                         # the protocol's cortical regions
+    assert sf.node_definition == "cortical" and sf.node.shape[1] == space.n_channels and sf.n_epochs == qc.epochs_kept
+    assert sf.load_epochs().shape[1] == m.n_channels

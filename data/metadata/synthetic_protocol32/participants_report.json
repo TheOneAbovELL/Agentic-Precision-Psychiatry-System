@@ -1,0 +1,14 @@
+{
+ "n_rows": 48,
+ "n_participants": 48,
+ "n_labelled": 48,
+ "n_with_scale": {
+  "ham_a_total": 48,
+  "madrs_total": 48
+ },
+ "errors": [],
+ "warnings": [],
+ "label_sources": [
+  "other"
+ ]
+}

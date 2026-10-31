@@ -42,7 +42,7 @@ import httpx
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-SUFFIXES = {".edf", ".bdf", ".fif", ".csv"}
+SUFFIXES = {".edf", ".bdf", ".gdf", ".vhdr", ".set", ".fif", ".csv"}   # data.loader.SUPPORTED_SUFFIXES (no import: no MNE here)
 DISCLAIMER = "AI-generated clinical decision support for qualified clinician review."
 
 

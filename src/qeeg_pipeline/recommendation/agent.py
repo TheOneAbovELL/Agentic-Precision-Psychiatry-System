@@ -71,7 +71,7 @@ class Provenance(BaseModel):
     reference_group: str | None = None               # what the biomarker z-scores are relative to (D-020)
     llm_provider: str | None = None
     llm_model: str | None = None
-    agent_version: str = "1.0.0"                      # v1: DRAFT knowledge base, evidence, reference group
+    agent_version: str = "2.0.0"                      # v2: biomarkers on the feature node set (cortical regions)
 
 
 class AgentInput(BaseModel):

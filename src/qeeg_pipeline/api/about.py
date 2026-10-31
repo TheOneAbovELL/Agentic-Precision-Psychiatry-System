@@ -40,6 +40,8 @@ LIMITATIONS = [
     "has no TMS data; the TMS field says so.",
     "No normative healthy-control database is available: biomarker z-scores are computed against a named "
     "group of training subjects (a stand-in, not a norm).",
+    "Cortical regions are estimated with a template head (fsaverage) and a few dozen scalp electrodes: "
+    "neighbouring regions share signal, and subcortical structures are not estimated at all.",
     "No real recordings, no ethics approval for patient data, and no clinician ratings have been used yet.",
     "Model confidence is the classifier's probability for its predicted class. It is not clinical "
     "certainty.",
@@ -79,8 +81,9 @@ FUTURE_PLANS = [
              "re-evaluated over time.",
      "status": "planned for the major project - not built"},
     {"name": "Real-data study",
-     "what": "AIIMS Patna protocol recordings (32 channels, 512 Hz), normative controls, label provenance "
-             "from the protocol's hierarchical clustering (D-001), clinician-verified knowledge base.",
+     "what": "Protocol recordings (32 channels, 1000 Hz, 10 min eyes closed) with the Appendix-1 participant "
+             "sheet, normative controls, clinician labels, a clinician-verified knowledge base. The pipeline takes "
+             "them without code changes (Datasets screen, docs/DATA_INTEGRATION_GUIDE.md).",
      "status": "needs data, ethics approval and clinician review"},
 ]
 
@@ -101,8 +104,9 @@ def pipeline(cfg: Any, montage: Any) -> dict[str, Any]:
          "params": {"montage": f"{montage.name} ({montage.n_channels} channels)",
                     "minimum duration": f"{cfg.data.min_duration_s} s" if cfg.data.min_duration_s else "not set",
                     "missing channels allowed": cfg.data.validation.max_missing_channels},
-         "does": "Reads EDF/BDF/FIF/CSV, maps channel names to the montage, rejects files that are too short, "
-                 "flat, clipped or duplicated."},
+         "does": "Reads EDF/BDF/GDF/BrainVision/EEGLAB/FIF/CSV (and BIDS channel types), maps channel names to the "
+                 "montage, keeps recorded EOG aside for ICA, drops other non-EEG channels, rejects files that are "
+                 "too short, flat, clipped or duplicated."},
         {"id": "filter", "name": "Filter and resample",
          "params": {"band-pass": f"{pp.bandpass_hz[0]}-{pp.bandpass_hz[1]} Hz",
                     "notch": f"{pp.notch_hz} Hz" if pp.notch_hz else "off",
@@ -117,16 +121,26 @@ def pipeline(cfg: Any, montage: Any) -> dict[str, Any]:
                  "average-referenced, so the result equals the protocol's re-referencing after ICA."},
         {"id": "ica", "name": "ICA artefact removal",
          "params": {"enabled": ica.enabled, "method": ica.method, "fit high-pass": f"{ica.fit_highpass_hz} Hz",
-                    "EOG-proxy correlation limit": ica.eog_corr_threshold or "off",
+                    "EOG reference": {"auto": "recorded EOG if present, else the Fp proxy", "recorded": "recorded EOG only",
+                                      "proxy": "frontal Fp proxy"}[ica.eog_source],
+                    "EOG correlation limit": ica.eog_corr_threshold or "off",
                     "ICLabel rejects": ", ".join(ica.icalabel_reject_labels or []) or "off",
                     "max components removed": ica.max_components_removed},
-         "does": "Removes artefact components by the rules listed (correlation with the frontal EOG proxy; "
-                 "ICLabel classes when mne-icalabel is installed)."},
+         "does": "Removes artefact components by the rules listed (correlation with the recorded EOG channels, or "
+                 "a frontal proxy when the file has none; ICLabel classes when mne-icalabel is installed)."},
         {"id": "epochs", "name": "Epochs",
          "params": {"length": f"{ep.length_s} s", "overlap": f"{ep.overlap_s} s",
                     "peak-to-peak rejection": f"{ep.reject_peak_to_peak_uv} µV" if ep.reject_peak_to_peak_uv else "off",
                     "minimum clean epochs": pp.min_clean_epochs_per_subject},
          "does": "Fixed-length epochs; epochs above the amplitude limit are dropped."},
+        {"id": "cortical", "name": "Cortical nodes",
+         "params": ({"node set": f"{ft.cortical.atlas} (Desikan-Killiany) cortical regions" if ft.cortical.atlas == "aparc"
+                     else ft.cortical.atlas, "inverse": f"{ft.cortical.method}, SNR {ft.cortical.snr:g}",
+                     "head model": "fsaverage template (3-layer BEM)", "subcortical": "excluded"}
+                    if ft.node_definition == "cortical" else {"node set": ft.node_definition}),
+         "does": "Projects the average-referenced epochs onto cortical regions with a fixed template inverse "
+                 "operator (one matrix per montage, built once from fsaverage); every feature and the graph use "
+                 "these regions. A template head, not the subject's anatomy."},
         {"id": "features", "name": "Features",
          "params": {"families": ", ".join(ft.families_enabled), "bands": ", ".join(f"{k} {v[0]}-{v[1]} Hz" for k, v in ft.bands_hz.items()),
                     "connectivity": ft.connectivity.measure or "off", "graph nodes": ft.node_definition},

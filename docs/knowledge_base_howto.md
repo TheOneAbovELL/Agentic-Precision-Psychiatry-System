@@ -67,8 +67,12 @@ override flag.
 `feature` is a name from `docs/feature_dictionary.md` with the band filled in (`rel_theta`, `abs_alpha`,
 `peak_freq_alpha`, `ratio_theta_beta`, `asym_alpha`, `conn_global_wpli_alpha`, `conn_strength_wpli_alpha`,
 `sample_entropy`, ...). `direction` is `increased`, `decreased` or `within_norm` (|z| below `threshold_z`,
-default 1.0). `region_or_pair` is a montage region, a channel (`Fz`), a homologous pair written `LEFT_RIGHT`
-(`F3_F4`) or `global`. An expectation the montage cannot resolve is reported as `not_evaluable`, never dropped.
+default 1.0). `region_or_pair` is a region of the model's feature node set (a lobe such as `frontal` for cortical
+nodes, a montage region for electrodes), a node (`Fz`), a bilateral cortical region (`caudalanteriorcingulate`),
+a homologous pair written `LEFT_RIGHT` (`F3_F4`, `rostralmiddlefrontal-lh_rostralmiddlefrontal-rh`) or `global`.
+Alternatives separated by `|` are tried in order, so one record serves cortical and electrode nodes
+(`caudalanteriorcingulate|Fz`). An expectation the node set cannot resolve is reported as `not_evaluable`, never
+dropped.
 
 ## What the agent does with it (contract)
 

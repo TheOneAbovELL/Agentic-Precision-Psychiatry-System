@@ -1,9 +1,11 @@
 # Agentic Precision-Psychiatry Recommendation System on Multi-Branch qEEG Subtyping: A Feasibility Study
 
-Minor project (3rd-year engineering), version 1.0. A resting-state qEEG pipeline that validates and
-preprocesses a 32-channel EEG recording, extracts spectral, connectivity and nonlinear features, estimates one of
-the six depression/anxiety biotypes of Tozzi et al. (*Nat Med* 2024) with a 1D-CNN + GCN + Transformer fusion
-model, and produces a clinician report whose recommendation text is copied from a controlled knowledge base.
+Minor project (B.Tech AI & ML, 3rd year), version 2.0 - the final build for the corrected problem statement. A
+resting-state qEEG pipeline that validates and preprocesses 32-channel (or any confirmed cap) EEG, maps it onto
+68 cortical regions, extracts spectral, connectivity and nonlinear features at those cortical nodes, estimates one
+of the six depression/anxiety biotypes of Tozzi et al. (*Nat Med* 2024) with a 1D-CNN + GCN + Transformer fusion
+model, relates the output to HAM-A and MADRS, and produces a clinician report whose recommendation text
+(pharmacotherapy class, TMS target/modality, psychotherapy type) is retrieved from a controlled knowledge base.
 
 > **Decision support for clinician review, never a diagnosis or a prescription.** The model never chooses a
 > treatment: the knowledge-base record is copied before any language model runs, and a rationale that names a
@@ -12,8 +14,7 @@ model, and produces a clinician report whose recommendation text is copied from 
 
 > **Status.** Everything runs end to end and is evaluated **on synthetic recordings** generated from this
 > project's assumptions. The knowledge base is a **DRAFT** (Tozzi 2024 statements only, no clinician sign-off).
-> Real AIIMS Patna recordings, labels, normative controls and clinician review are still to come:
-> [docs/REAL_DATA_READINESS.md](docs/REAL_DATA_READINESS.md).
+> Real recordings plug in **without code changes**: [docs/DATA_INTEGRATION_GUIDE.md](docs/DATA_INTEGRATION_GUIDE.md).
 
 ![architecture](docs/figures/architecture.png)
 
@@ -23,38 +24,69 @@ model, and produces a clinician report whose recommendation text is copied from 
 python start.py
 ```
 
-[start.py](start.py) finds a Python with the project installed, picks the newest results bundle under
-`experiments/` (checkpoint, reference statistics, montage and profile), starts the FastAPI server, waits for
-`/health` and opens the web UI. Stop it with Ctrl+C.
+[start.py](start.py) finds a Python with the project installed, picks the served model (`experiments/ACTIVE`,
+else the newest results bundle), starts the FastAPI server, waits for `/health` and opens the web UI. Stop it with
+Ctrl+C.
 
 | Situation | Command |
 |---|---|
 | no virtual environment yet | `python start.py --install` |
-| no trained model yet | `python start.py --setup` (synthetic protocol cohort + full results bundle, about 25 min on CPU) |
+| **new data set** (recordings + participant sheet in `data/datasets/<name>/`) | `python start.py --train <name>` |
+| no trained model yet (synthetic demonstration) | `python start.py --setup` (synthetic protocol cohort + full results bundle) |
+| a cap with no cortical operator yet | `python start.py --setup-anatomy` (one-time fsaverage template, ~430 MB) |
 | also analyse files dropped into a folder | `python start.py --watch` (default `data/watched`) |
 | key-protected mode | `python start.py --api-key my-secret` |
 | see the plan without starting | `python start.py --check` |
 
 Other flags: `--run experiments/<bundle>`, `--profile`, `--port`, `--host`, `--no-model`, `--no-browser`, `--reload`.
 
+## New data: no code changes
+
+```bash
+python scripts/onboard_dataset.py new   aiims_patna_2027   # folder with templates
+# copy recordings into data/datasets/aiims_patna_2027/recordings/, fill participants.csv (IDs only)
+python scripts/onboard_dataset.py check aiims_patna_2027   # readiness report: READY TO TRAIN / INFERENCE ONLY / BLOCKED
+python scripts/onboard_dataset.py train aiims_patna_2027   # trains, evaluates, becomes the served model
+```
+
+The same steps are buttons on the **Datasets** screen. The cap is matched to an existing montage or a montage is
+generated from the channel names; recorded EOG (also bipolar, TDBRAIN-style) feeds the ICA eye rule; the
+participant sheet is the Appendix-1 form as a validated table. Details and fixes for every message:
+[docs/DATA_INTEGRATION_GUIDE.md](docs/DATA_INTEGRATION_GUIDE.md).
+
+## The pipeline
+
+| Stage | Protocol setting (profile `protocol_32ch`) |
+|---|---|
+| Load and validate | EDF, BDF, GDF, BrainVision, EEGLAB, FIF, CSV; BIDS channel types; channels mapped to the montage by name; rate and length read from the file |
+| Filter | zero-phase FIR band-pass 0.5-50 Hz, 50 Hz notch (+ harmonics), resampled to 250 Hz |
+| Bad channels | flat / noisy / uncorrelated detection, spherical-spline interpolation (at most 12.5 % of channels) |
+| Reference | common average |
+| ICA | Picard (extended), fitted on a 1 Hz high-passed copy; components removed by correlation with the **recorded EOG** (Fp proxy if none) and by **ICLabel** (eye, muscle, heart, line, channel noise, p >= 0.8); every decision logged |
+| Epochs | 2 s, peak-to-peak > 200 µV rejected, >= 40 clean epochs required |
+| Cortical nodes | template **eLORETA** (fsaverage, 3-layer BEM) onto the **68 Desikan-Killiany cortical regions**; subcortical structures excluded |
+| Features | band power, ratios, frontal and regional asymmetry, lobe summaries, wPLI connectivity, Hjorth, sample entropy, Higuchi FD - at the cortical nodes |
+| Model | 1D-CNN (time series) + GCN (cortical connectivity graph) + Transformer (context), fused; compared with every single branch and three classical baselines on subject-level splits |
+| Recommendation | knowledge-base record retrieved for the predicted subtype; biomarker z-scores against a named reference group |
+| Evaluation | accuracy, precision, recall, (macro) F1, per-class, confusion, ROC-AUC, calibration (ECE, temperature), shuffled-label controls, paired tests, HAM-A / MADRS associations |
+| Orchestration | n8n 2.x workflow (watch folder, webhook, manual) and the equivalent tested watch-folder runner |
+
 ## The web UI
 
-Eight screens at `http://127.0.0.1:8000/`: **Run** (upload or a file on the server, live stage progress,
-cancel), **Result** (server-driven banners, biotype, confidence, findings against the reference group, the
-record's text with its source statements, QC, provenance, sandboxed report with print and download),
-**Results** (history), **Pipeline** (the loaded configuration's parameters), **Experiments** (the results
-bundle), **Benchmark** (automated vs manual), **Audit** (who ran what with which model and knowledge base) and
-**About** (limitations and future plans). Plain ES modules, no build step, works offline (D-026).
+Ten screens at `http://127.0.0.1:8000/`: **Run** (upload or server path, optional HAM-A / MADRS, live stage
+progress, cancel), **Result** (server-driven banners, biotype, confidence, cortical map, findings against the
+reference group, the record's text, QC, provenance, sandboxed report), **Results** (history), **Datasets**
+(create, check, train with a live log), **Models** (every bundle; serve one with automatic restart), **Pipeline**,
+**Experiments**, **Benchmark**, **Audit** and **About**. Plain ES modules, no build step, works offline (D-026).
 
 ## Reproduce the results
 
 ```bash
-python scripts/build_cohort.py --profile synthetic_protocol32 --cohort synthetic_protocol32
-python scripts/build_cohort.py --profile synthetic_dev --cohort synthetic_std19_small --subjects-per-class 4
+python scripts/build_cohort.py --profile synthetic_protocol32 --cohort synthetic_protocol32 --prune-raw
+python scripts/build_cohort.py --profile synthetic_dev --cohort synthetic_std19_small --subjects-per-class 4 --prune-raw
 python scripts/run_experiments.py --profile synthetic_protocol32 --cohort synthetic_protocol32 \
     --robustness-cohort synthetic_std19_small --robustness-profile synthetic_dev
 python scripts/benchmark_automated.py --bundle experiments/<bundle>
-python scripts/manual_rating_template.py export --bundle experiments/<bundle>
 ```
 
 The bundle folder holds `RESULTS.md`, `bundle.json`, figures and a SHA-256 manifest. The numbers quoted in the
@@ -71,23 +103,25 @@ python scripts/tasks.py test-all   # every test including the slow end-to-end on
 ```
 
 The channel count is never hard-coded: every shape comes from a montage YAML in `configs/montages/` (a test scans
-the code for bare channel counts). Parameters live in `configs/` with profiles in `configs/profiles/`.
+the code for bare channel counts); the cortical node set comes from the operator file in `configs/cortical/`.
 
 ## Repository layout
 
 | Folder | Purpose |
 |---|---|
-| `configs/` | stage configs, montages, profiles (`protocol_32ch` real data, `synthetic_protocol32`, `synthetic_dev`) |
-| `src/qeeg_pipeline/` | `data`, `preprocessing`, `features`, `models`, `training`, `evaluation`, `recommendation`, `api` (+ `static/` UI), `biotypes.py`, `inference.py` |
+| `configs/` | stage configs, montages, cortical operators, profiles (`protocol_32ch` real data, `synthetic_protocol32`, `synthetic_dev`; generated `ds_<name>` per data set) |
+| `src/qeeg_pipeline/` | `data` (loader, participant sheet), `preprocessing`, `cortical.py`, `features`, `models`, `training`, `evaluation`, `recommendation`, `onboarding.py`, `api` (+ `static/` UI), `biotypes.py`, `inference.py` |
 | `knowledge_base/` | biotype registry, DRAFT knowledge base and its schema |
-| `scripts/` | one command per stage, results bundle, benchmarks, rating harness, watch-folder runner, doc generators, task runner |
+| `data/datasets/` | drop-in data sets (git-ignored: patient data are never committed) |
+| `scripts/` | one command per stage, onboarding, results bundle, benchmarks, rating harness, watch-folder runner, n8n launcher, doc generators, task runner |
 | `orchestration/n8n/` | generated n8n workflow export |
-| `experiments/`, `benchmark/`, `reports/` | results bundles, rating packets, generated reports (all SYNTHETIC-labelled); checkpoints are git-ignored except the served fusion checkpoint of the current bundle (369 KB, SHA-256 in its manifest), so a fresh clone starts without retraining |
+| `experiments/`, `benchmark/`, `reports/` | results bundles, rating packets, generated reports (all SYNTHETIC-labelled); checkpoints are git-ignored except the served fusion checkpoint of the current bundle, so a fresh clone starts without retraining |
 | `tests/` | unit, property, integration, end-to-end, regression and UI tests; `tests/js/` for the UI helpers |
 | `docs/` | decisions, guides, progress records and the documents below |
 
 ## Documentation
 
+- **New data:** [docs/DATA_INTEGRATION_GUIDE.md](docs/DATA_INTEGRATION_GUIDE.md) · participant sheet: [docs/participants_data_dictionary.md](docs/participants_data_dictionary.md)
 - Panel: [docs/PANEL_DEMO_SCRIPT.md](docs/PANEL_DEMO_SCRIPT.md) · results: [docs/RESULTS_SUMMARY.md](docs/RESULTS_SUMMARY.md) · limitations and future work: [docs/LIMITATIONS_AND_FUTURE_WORK.md](docs/LIMITATIONS_AND_FUTURE_WORK.md)
 - Protocol: [docs/PROTOCOL_ALIGNMENT.md](docs/PROTOCOL_ALIGNMENT.md) · real data: [docs/REAL_DATA_READINESS.md](docs/REAL_DATA_READINESS.md)
 - Decisions: [docs/decisions.md](docs/decisions.md) · engineering plan: [docs/ENGINEERING_PLAN.md](docs/ENGINEERING_PLAN.md) · changes: [CHANGELOG.md](CHANGELOG.md)

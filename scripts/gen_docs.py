@@ -1,7 +1,8 @@
 """Regenerate every generated document, or check that the committed copies are current.
 
     python scripts/gen_docs.py            # write docs/feature_dictionary.md, docs/config_reference.md,
-                                          # docs/openapi.json and orchestration/n8n/qeeg_pipeline_automation.json
+                                          # docs/openapi.json, docs/participants_data_dictionary.md and
+                                          # orchestration/n8n/qeeg_pipeline_automation.json
     python scripts/gen_docs.py --check    # exit 1 (and name the files) if any committed copy is stale
 
 The sources of truth are code: the feature registry, the config schema, the FastAPI app and the n8n workflow
@@ -36,6 +37,11 @@ def openapi() -> str:
     return json.dumps(create_app(cfg, load_montage(cfg.data.montage)).openapi(), indent=1)
 
 
+def participants_dictionary() -> str:
+    from qeeg_pipeline.data.participants import data_dictionary_markdown
+    return data_dictionary_markdown()
+
+
 def n8n_workflow() -> str:
     spec = importlib.util.spec_from_file_location("build_n8n_workflow", REPO_ROOT / "scripts" / "build_n8n_workflow.py")
     assert spec is not None and spec.loader is not None
@@ -48,6 +54,7 @@ TARGETS: dict[str, Callable[[], str]] = {
     "docs/feature_dictionary.md": feature_dictionary,
     "docs/config_reference.md": config_reference,
     "docs/openapi.json": openapi,
+    "docs/participants_data_dictionary.md": participants_dictionary,
     "orchestration/n8n/qeeg_pipeline_automation.json": n8n_workflow,
 }
 

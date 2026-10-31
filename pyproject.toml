@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qeeg-pipeline"
-version = "1.0.0"
+version = "2.0.0"
 description = "Channel-agnostic qEEG subtyping and recommendation pipeline (minor project, synthetic-data build)"
 requires-python = ">=3.11"
 readme = "README.md"

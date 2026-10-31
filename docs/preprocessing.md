@@ -5,12 +5,15 @@ Every step is a small function `step(raw, cfg, ...) -> (new_raw, StepLog)` in
 `configs/preprocess.yaml` (plus a profile), and return a log record that ends up in the per-subject
 QC JSON. Values below are the **synthetic_dev** profile (the fast 19-channel development profile). The
 **protocol profile** (`configs/profiles/protocol_32ch.yaml`, used for real data and inherited by
-`synthetic_protocol32`) differs where the problem statement says so (D-016, D-017):
+`synthetic_protocol32`) differs where the problem statement says so (D-016, D-032, D-033):
 
 | Setting | synthetic_dev | protocol_32ch | Note |
 |---|---|---|---|
 | montage | `std19_1020` | `std32_1010` | 32-channel layout ASSUMED until the cap is confirmed |
-| band-pass | 1–45 Hz | **0.5–45 Hz** | 45 Hz keeps the low-pass edge off the 50 Hz notch (D-017) |
+| band-pass | 1–45 Hz | **0.5–50 Hz** | as the corrected problem statement specifies (D-032; v1 used 0.5–45 Hz, D-017) |
+| EOG reference for ICA | Fp proxy | recorded EOG when present (`eog_source: auto`), else Fp proxy | VEOG/HEOG channels or bipolar pairs from `data.eog_channels` / `data.eog_bipolar` |
+| feature nodes | electrodes | 68 cortical regions (template eLORETA, D-033) | the projection runs after epoching, in feature extraction |
+| training epochs per subject | all | seeded 60 (`train.max_epochs_per_subject`, D-035) | evaluation always uses every epoch |
 | notch | 50 Hz + harmonics | 50 Hz + harmonics | harmonics up to the input Nyquist (450 Hz at 1000 Hz input) |
 | epoch rejection | 250 µV peak-to-peak | 200 µV (±100 µV, AIIMS protocol) | |
 | minimum clean epochs | 10 | 40 (AIIMS protocol exclusion rule) | |
@@ -86,15 +89,15 @@ of rank (the channels now sum to zero), which is why ICA below fits one componen
 | `n_components` | `null` → rank = channels − interpolated − 1 | Interpolated channels are linear combinations; the average reference removes one more dimension. Fitting more components than the rank produces garbage components. |
 | `decim` | 2 | Fit on every second sample for speed (the solution is applied to all samples). |
 | `max_fit_samples` | `null` (protocol: 40 000) | Raises `decim` so the fit uses at most this many samples: ICA needs roughly 20–30 × components² samples (a common EEGLAB rule of thumb). On a 10-minute 32-channel recording this cut the ICA step from 205 s to 64 s with the same component removed. The effective decimation and the fit sample count are logged. |
-| `eog_corr_threshold` | 0.5 | |r| between a component's time course and the frontal EOG proxy (mean of `Fp*`) at or above this → **eye**. |
+| `eog_corr_threshold` | 0.5 | |r| between a component's time course and the EOG reference at or above this → **eye**. The reference is the recorded EOG (largest |r| over the EOG channels and bipolar derivations, filtered exactly like the EEG) when the file has it, else the frontal proxy (mean of `Fp*`); `eog_source: recorded` / `proxy` forces one, and the QC record says which was used (`ica_eog_source`). |
 | `icalabel_reject_labels` / `min_probability` | eye blink, muscle artifact, heart beat, channel noise, line noise / 0.8 | ICLabel second opinion (optional dependency; if missing, logged loudly and the rule falls back to the correlation criterion). |
 | `max_components_removed` | 3 | Cap. Flagged components beyond the cap are kept and logged as such. |
 
-**The rule, in one sentence:** remove a component if it correlates ≥ 0.5 with the frontal proxy *or*
+**The rule, in one sentence:** remove a component if it correlates ≥ 0.5 with the EOG reference *or*
 ICLabel calls it an artifact class with ≥ 0.8 probability, strongest evidence first, at most three.
 Every component gets a log line: index, |r|, ICLabel label and probability, explained variance,
-removed or kept, and the reason. Known limitation: ICLabel was designed for 1–100 Hz data and we filter
-1–45 Hz; it warns and still runs, which is acceptable for a second opinion but should be revisited for
+removed or kept, and the reason. Known limitation: ICLabel was designed for 1–100 Hz data and the ICA copy is
+fitted on 1–50 Hz (protocol) data; it warns and still runs, which is acceptable for a second opinion but should be revisited for
 real data (see IMPROVEMENTS).
 
 **Plain language:** ICA splits the recording into statistically independent sources. Blinks make a

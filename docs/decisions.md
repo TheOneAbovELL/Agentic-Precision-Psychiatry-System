@@ -288,6 +288,8 @@ notice).
 ## D-017 — Band-pass 0.5–45 Hz with a 50 Hz notch (protocol profile) — **ASSUMED** (agent)
 *2026-10-31, v1 Stage 1*
 
+**Superseded in v2 by D-032** (the corrected problem statement fixes 0.5–50 Hz; the reasoning below is kept as the record of the earlier choice).
+
 The problem statement asks for a 0.5–50 Hz band-pass **and** a 50 Hz notch. A 50 Hz upper edge places the
 low-pass transition band on top of the notch, so the two settings contradict each other and the result
 near 50 Hz depends on filter details. The protocol profile uses 0.5–45 Hz: 45 Hz is the upper edge of the
@@ -304,6 +306,8 @@ file: 1000 Hz (problem statement) and 512 Hz (AIIMS PDF) are both benchmarked (`
 
 ## D-022 — Graph nodes: electrodes by default, montage regions as an option — **ASSUMED** (agent)
 *2026-10-31, v1 Stage 1*
+
+**Default superseded in v2 by D-033** (cortical nodes by source estimation); `electrode` and `region` remain available and are what the text below describes.
 
 The problem statement says graph nodes are "cortical nodes" with subcortical structures excluded.
 `features.node_definition: electrode | region`. In `region` mode the GCN's graph has one node per montage
@@ -456,6 +460,8 @@ encryption at rest, user accounts, and a retention period for run records — re
 ## D-025 — Orchestration: the n8n workflow is generated and validated; the watch-folder runner is the tested path — **ASSUMED** (agent)
 *2026-10-31, v1 Stage 5*
 
+**Updated in v2 by D-037**: n8n 2.42.7 now runs on a portable Node.js 24 and has executed the workflow; the watch-folder runner stays as the second, tested path.
+
 The brief's order was Docker, then npm/npx with build tools, then n8n Desktop, else a tested watch-folder
 script. Docker is not installed (no administrator rights); `npm install n8n` failed on native builds; with
 `--ignore-scripts` and a separate `npm rebuild sqlite3` n8n 2.42.7 installed, but it refuses to run on Node
@@ -465,3 +471,80 @@ implements the same chain and failure semantics and is tested against a live ser
 recording, API down, no model, new-file detection, sanitisation parity); `start.py --watch` is the one-command
 demo. One deliberate difference: the runner does not retry a 4xx answer. To finish the n8n route: Node 24
 (portable, no admin) or n8n 1.x, then import and run the three triggers and the failure cases.
+
+## D-032 — Band-pass 0.5–50 Hz as the corrected problem statement specifies — **DECIDED** (owner)
+*2026-10-31, v2 Stage 1*
+
+The owner chose the statement's 0.5–50 Hz over the earlier 0.5–45 Hz (D-017). The 50 Hz notch (with harmonics
+below Nyquist of the input rate) stays and removes mains before resampling to 250 Hz; the FIR low-pass transition
+(12.5 Hz wide at 50 Hz, MNE's rule) lies above 50 Hz, so the pass band is flat to 50 Hz. Features still stop at
+45 Hz (gamma 30–45 Hz), so no feature reads the notch region. ICA is fitted on a 1 Hz high-passed copy and applied
+to the 0.5–50 Hz data. The QC spectra now run to 50 Hz.
+
+## D-033 — Cortical nodes: template eLORETA onto the Desikan-Killiany atlas, one fixed operator per montage — **DECIDED** (owner)
+*2026-10-31, v2 Stage 2*
+
+The corrected statement maps "sensor-level signals to a cortical parcellation" with "only cortical nodes
+retained"; the owner approved the one-time download of MNE's fsaverage template for it. Method: three-layer BEM
+forward model of the montage's electrodes on fsaverage (`colin27_1005` positions, which MNE aligns to that head:
+median electrode-scalp distance 2.4 mm on `std32_1010`), fixed-orientation sources (ico-5, 20 484), ad hoc diagonal
+noise covariance, eLORETA with SNR 3 (λ² = 1/9), and the 68 cortical labels of `aparc` with sign-flipped label
+means. Surface atlases contain no subcortical structures; the medial-wall pseudo-labels (`unknown`,
+`corpuscallosum`) are excluded. Because every step is linear and data-independent, the whole chain is one
+68 × channels matrix (average reference folded in, rank channels − 1), stored in `configs/cortical/` with its
+provenance and checked against the montage's channels, aliases and positions on every load; run time needs no
+anatomy. `scripts/build_cortical_operator.py` rebuilds it bit-for-bit (slow test). A new cap gets its operator built
+automatically when the template is present (`python start.py --setup-anatomy`).
+Every feature family (band power and ratios, asymmetry between left/right homologues of the same region, lobe
+means, wPLI connectivity, Hjorth / entropy / fractal measures) and the GCN graph use the 68 regions; the CNN and
+the Transformer keep the sensor epochs (the statement assigns cortical nodes to the graph branch and the
+connectivity features). The operator hash is stored in checkpoints and inference refuses a different one.
+Knowledge-base biomarker targets name the cortical region first and the electrode equivalent after `|` (DLPFC
+`rostralmiddlefrontal` for F3/F4, `caudalanteriorcingulate` for Fz) - anatomical correspondences assumed by the
+project. Limits stated in the report and the About screen: a template head, coarse resolution with a few dozen
+electrodes, source leakage between neighbours (wPLI is insensitive to its zero-lag part). Alternatives: electrode
+nodes (the v1 default), montage regions (D-022), individual MRIs (not available).
+
+## D-034 — The Appendix-1 participant sheet is a validated table; HAM-A and MADRS are analysed, not modelled — **ASSUMED** (agent)
+*2026-10-31, v2 Stage 3*
+
+`participants.csv` carries every Appendix-1 field (sections A-F) with coded answers and ranges
+(`data/participants.py`, data dictionary generated). Participant ID only: a sheet with name, contact or
+identity-number columns is refused. Rows without consent or excluded by the clinician are rejected. HAM-A (0-56)
+and MADRS (0-60) relate model output to clinical presentation as the statement asks: every results bundle reports,
+on out-of-sample predictions only (out-of-fold for development subjects, the final model for test subjects), the
+scores by predicted subtype and by reference label (Kruskal-Wallis with ε²) and Spearman correlations with each
+class probability, labelled exploratory and uncorrected. The scales are not model inputs and no severity band is
+assigned anywhere. Synthetic cohorts get random scales drawn independently of the class (so no association exists
+and none may be reported). Scales entered on the Run screen appear in that run's report as entered.
+
+## D-035 — Real-data scale: seeded per-subject training-epoch cap, band-combined adjacency — **ASSUMED** (agent)
+*2026-10-31, v2 Stage 4*
+
+A 10-minute recording yields about 300 clean 2 s epochs; with 68 cortical nodes the all-band adjacency of 100
+subjects would need several GB of memory. Training subjects therefore use a seeded random subset of
+`train.max_epochs_per_subject` epochs (protocol: 60; evaluation subjects always use every epoch; the synthetic
+cohort's 50 epochs are unaffected), the per-band adjacency is pre-combined exactly as the GCN combines it (mean;
+identical output, tested), and feature files store the upper triangle of the symmetric connectivity.
+
+## D-036 — Drop-in data onboarding with generated, inspectable configuration — **ASSUMED** (agent)
+*2026-10-31, v2 Stage 4*
+
+The owner's requirement: future data must need no code change. A data set is a folder (`data/datasets/<name>/`)
+with recordings, `participants.csv` and an optional `dataset.yaml` of dataset facts. `onboarding.check` reads the
+headers, uses an existing montage that matches exactly or generates one from the channel names (template positions,
+10-20 pair rule, regions by prefix; status ASSUMED until a person confirms it), ensures the cortical operator,
+validates the sheet and writes a readiness report with a verdict and a fix list, and writes
+`configs/profiles/ds_<name>.yaml` (inherits the protocol; only montage, mains, EOG / ignored channels, file filter,
+label provenance, reference group, small-class policy `drop`). `train` runs the existing scripts on it (core
+scope by default) and records the bundle in `experiments/ACTIVE`, which `start.py` serves; the UI's Datasets and
+Models screens run the same CLI as background jobs and restart the supervised server on another model. Patient
+data and everything naming participants are git-ignored.
+
+## D-037 — n8n runs on a portable Node.js 24 — **DECIDED** (owner)
+*2026-10-31, v2 Stage 6*
+
+The owner approved a portable Node.js 24 LTS (`%USERPROFILE%\.node24`, checksum-verified zip, PATH untouched).
+n8n 2.42.7 (installed in v1, `npm rebuild sqlite3` for the new ABI) imports the generated workflow (it now has a
+fixed id, which n8n 2.x requires) into its own user folder (`%USERPROFILE%\.n8n-qeeg`). The run evidence is in
+`docs/orchestration_evidence/`. `scripts/n8n_local.ps1` starts it with the workflow's environment variables.
