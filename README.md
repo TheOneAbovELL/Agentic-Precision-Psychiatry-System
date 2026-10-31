@@ -1,151 +1,99 @@
-# Agentic Precision-Psychiatry Recommendation System on Multi-Branch qEEG Subtyping
+# Agentic Precision-Psychiatry Recommendation System on Multi-Branch qEEG Subtyping: A Feasibility Study
 
-Minor project (3rd-year engineering). An n8n-orchestrated research pipeline that takes an N-channel
-resting EEG recording, preprocesses it, extracts qEEG features, classifies it with a
-1D-CNN + GCN + Transformer fusion model, and turns the prediction into a structured, explainable
-report through a controlled-knowledge-base Recommendation Agent.
+Minor project (3rd-year engineering), version 1.0. A resting-state qEEG pipeline that validates and
+preprocesses a 32-channel EEG recording, extracts spectral, connectivity and nonlinear features, estimates one of
+the six depression/anxiety biotypes of Tozzi et al. (*Nat Med* 2024) with a 1D-CNN + GCN + Transformer fusion
+model, and produces a clinician report whose recommendation text is copied from a controlled knowledge base.
 
-> **Safety boundary.** Every output is *AI-generated clinical decision support for qualified
-> clinician review*. The system does not diagnose or prescribe; the LLM never chooses a treatment;
-> model confidence is not clinical certainty; placeholder and synthetic outputs are always watermarked.
+> **Decision support for clinician review, never a diagnosis or a prescription.** The model never chooses a
+> treatment: the knowledge-base record is copied before any language model runs, and a rationale that names a
+> treatment is rejected. Model confidence is not clinical certainty. The server watermarks every output while the
+> knowledge base is not clinically verified or the data are synthetic.
 
-> **Status.** The whole pipeline runs end to end **on synthetic data** (a build sprint). The real
-> dataset, the montage, the label source and the six-subtype knowledge base are open decisions —
-> see [docs/progress/OPEN_QUESTIONS.md](docs/progress/OPEN_QUESTIONS.md) and
-> [docs/real_data_checklist.md](docs/real_data_checklist.md). The six "archetypes" used here are
-> artificial and are **not** clinical subtypes.
+> **Status.** Everything runs end to end and is evaluated **on synthetic recordings** generated from this
+> project's assumptions. The knowledge base is a **DRAFT** (Tozzi 2024 statements only, no clinician sign-off).
+> Real AIIMS Patna recordings, labels, normative controls and clinician review are still to come:
+> [docs/REAL_DATA_READINESS.md](docs/REAL_DATA_READINESS.md).
 
-## Architecture
+![architecture](docs/figures/architecture.png)
 
-```
-                 ┌──────────────── n8n (orchestration only) ───────────────┐
- EEG file ──► watched folder ──► HTTP calls, one per stage ──► report saved │ error branch → errors/
-                 └──────────────────────────────────────────────────────────┘
-                                          │ FastAPI (src/qeeg_pipeline/api)
-   /validate ─► /preprocess ─► /features ─► /predict ─► /recommend ─► /report
-       │             │             │            │             │            │
-   loader        filter, bad    spectral +   checkpoint   KB lookup    Jinja2 HTML
-   + montage     channels,      connectivity  (montage     (determin.)  + charts,
-   mapping       ICA (logged    + nonlinear   hash         + biomarker  watermark,
-                 rule), ref,    → node feats, checked)     z-scores     disclaimer
-                 epochs, QC     adjacency     CNN+GCN+     + rationale
-                                              Transformer  (template /
-                                              → subject    LLM, validated)
-                                              probability
-```
-
-Separation of concerns: evidence (knowledge base) → model prediction → agent reasoning → generated
-recommendation, with JSON contracts between stages. The channel count is **never hard-coded**: every
-shape comes from a montage file (`configs/montages/`, 19- and 32-channel layouts ship; a tokenizer
-scan in the tests fails on a bare literal 19 or 32).
-
-## Start everything with one file
+## Start everything with one command
 
 ```bash
 python start.py
 ```
 
-[start.py](start.py) is the launcher: it finds a Python that has the project installed (this one, then
-`%USERPROFILE%\.venvs\eeg-minor`, `.venv`, `venv`), picks the newest trained run under `experiments/` with
-its reference statistics and its montage, starts the FastAPI server, waits for `/health` and opens the web
-UI in the browser. It needs nothing but the standard library to do that. Stop it with Ctrl+C.
+[start.py](start.py) finds a Python with the project installed, picks the newest results bundle under
+`experiments/` (checkpoint, reference statistics, montage and profile), starts the FastAPI server, waits for
+`/health` and opens the web UI. Stop it with Ctrl+C.
 
-| First run | What to type |
+| Situation | Command |
 |---|---|
-| no virtual environment yet | `python start.py --install` (creates it and installs the requirements) |
-| no trained model yet | `python start.py --setup` (synthetic cohort → preprocessing → features → training → reference stats, ~15 min on CPU, then starts) |
-| want the key-protected mode | `python start.py --api-key my-secret` |
-| port 8000 taken | `python start.py --port 8100` |
+| no virtual environment yet | `python start.py --install` |
+| no trained model yet | `python start.py --setup` (synthetic protocol cohort + full results bundle, about 25 min on CPU) |
+| also analyse files dropped into a folder | `python start.py --watch` (default `data/watched`) |
+| key-protected mode | `python start.py --api-key my-secret` |
 | see the plan without starting | `python start.py --check` |
 
-Other flags: `--run experiments/<run>` (serve a specific run), `--no-model` (page loads, analysis
-unavailable), `--no-browser`, `--host 0.0.0.0`, `--profile`, `--reload`.
+Other flags: `--run experiments/<bundle>`, `--profile`, `--port`, `--host`, `--no-model`, `--no-browser`, `--reload`.
 
-## Manual setup (same thing, step by step; Windows, CPU-only, Python 3.11+)
+## The web UI
+
+Eight screens at `http://127.0.0.1:8000/`: **Run** (upload or a file on the server, live stage progress,
+cancel), **Result** (server-driven banners, biotype, confidence, findings against the reference group, the
+record's text with its source statements, QC, provenance, sandboxed report with print and download),
+**Results** (history), **Pipeline** (the loaded configuration's parameters), **Experiments** (the results
+bundle), **Benchmark** (automated vs manual), **Audit** (who ran what with which model and knowledge base) and
+**About** (limitations and future plans). Plain ES modules, no build step, works offline (D-026).
+
+## Reproduce the results
+
+```bash
+python scripts/build_cohort.py --profile synthetic_protocol32 --cohort synthetic_protocol32
+python scripts/build_cohort.py --profile synthetic_dev --cohort synthetic_std19_small --subjects-per-class 4
+python scripts/run_experiments.py --profile synthetic_protocol32 --cohort synthetic_protocol32 \
+    --robustness-cohort synthetic_std19_small --robustness-profile synthetic_dev
+python scripts/benchmark_automated.py --bundle experiments/<bundle>
+python scripts/manual_rating_template.py export --bundle experiments/<bundle>
+```
+
+The bundle folder holds `RESULTS.md`, `bundle.json`, figures and a SHA-256 manifest. The numbers quoted in the
+documents, with the runs they come from, are in [docs/RESULTS_SUMMARY.md](docs/RESULTS_SUMMARY.md).
+
+## Development
 
 ```powershell
-python -m venv $env:USERPROFILE\.venvs\eeg-minor        # keep venvs at short paths (Windows path limit)
+python -m venv $env:USERPROFILE\.venvs\eeg-minor        # short path: Windows path-length limit
 & $env:USERPROFILE\.venvs\eeg-minor\Scripts\Activate.ps1
-pip install -r requirements.txt -r requirements-optional.txt -e .
-pytest                                                  # fast suite (~2 min); pytest -m "slow or not slow" for everything
+pip install -r requirements.txt -r requirements-optional.txt -r requirements-dev.txt -e .
+python scripts/tasks.py check      # lint, typecheck, generated docs, n8n workflow, UI guard, JS tests, fast tests
+python scripts/tasks.py test-all   # every test including the slow end-to-end ones, with coverage
 ```
 
-## Demo 1 — the synthetic research run (one command each stage, ~15 min on CPU)
-
-```bash
-python scripts/make_synthetic_cohort.py --montage std19_1020 --out data/raw/synthetic_std19
-python scripts/build_subjects_table.py --raw-dir data/raw/synthetic_std19 --montage std19_1020
-python scripts/preprocess_cohort.py --cohort synthetic_std19 --montage std19_1020
-python scripts/extract_features.py --cohort synthetic_std19 --montage std19_1020
-python scripts/run_experiments.py --cohort synthetic_std19        # baselines, branches, pairs, fusion, controls, ablations
-python scripts/fit_reference_stats.py --run experiments/<run> --cohort synthetic_std19
-```
-
-Outputs: `reports/models/SYNTHETIC_results_synthetic_std19.md` (comparison table), plots, and a full
-run folder under `experiments/<run>/` (config, git hash, splits, metrics, checkpoints).
-Switch to 32 channels by changing `--montage std32_1010` (and `--cohort synthetic_std32_small`): no code changes.
-
-## Demo 2 — one file to a clinician report
-
-```bash
-set QEEG_OVERRIDES=api.checkpoint_path=experiments/<run>/cnn+gcn+transformer_final_best.pt;api.reference_stats_path=experiments/<run>/reference_stats.json
-uvicorn qeeg_pipeline.api.main:app --port 8000
-python scripts/run_pipeline.py --file data/raw/synthetic_std19/sub-001.edf --synthetic
-```
-
-The report lands in `reports/pipeline/sub-001_report.html` (watermarked `DEVELOPMENT - PLACEHOLDER
-KNOWLEDGE BASE / SYNTHETIC DATA`). With n8n installed, import
-`orchestration/n8n/qeeg_pipeline_automation.json` and drop a file into the watched folder
-([docs/n8n_setup.md](docs/n8n_setup.md)). `curl` examples:
-
-```bash
-curl -s http://127.0.0.1:8000/health
-curl -s -X POST http://127.0.0.1:8000/validate -H "Content-Type: application/json" -d "{\"path\": \"data/raw/synthetic_std19/sub-001.edf\"}"
-curl -s -X POST http://127.0.0.1:8000/run_all  -H "Content-Type: application/json" -d "{\"path\": \"data/raw/synthetic_std19/sub-001.edf\", \"synthetic\": true}"
-```
-
-## Run the UI (clinician-facing web page on the same server)
-
-```bash
-set QEEG_OVERRIDES=api.checkpoint_path=experiments/<run>/cnn+gcn+transformer_final_best.pt;api.reference_stats_path=experiments/<run>/reference_stats.json
-uvicorn qeeg_pipeline.api.main:app --port 8000
-```
-
-Open `http://127.0.0.1:8000/`: drop an EDF/FIF/CSV recording on the page, press **Run pipeline**, and the
-result card shows the predicted subtype, the model confidence (labelled as *not* clinical certainty), the
-placeholder knowledge-base fields, the class-probability bars and a link to the full clinician report; the
-run history lists every run (failed ones too). The watermark (`DEVELOPMENT - PLACEHOLDER KNOWLEDGE BASE /
-SYNTHETIC DATA`) and the synthetic flag are decided by the server, never by the browser. Set `QEEG_API_KEY`
-on the server to require an `X-API-Key` header on every `/api/*` and stage endpoint (the page then shows a
-key field; `/`, `/health` and `/static/*` stay public). Screenshots: `docs/progress/ui/`. The same run API
-(`POST /api/analyze`, `POST /api/analyze_path`, `GET /api/runs...`) drives the n8n automation workflow
-([docs/n8n_setup.md](docs/n8n_setup.md)).
+The channel count is never hard-coded: every shape comes from a montage YAML in `configs/montages/` (a test scans
+the code for bare channel counts). Parameters live in `configs/` with profiles in `configs/profiles/`.
 
 ## Repository layout
 
 | Folder | Purpose |
 |---|---|
-| `configs/` | One YAML per stage; `montages/` (channel layouts); `profiles/` (overlays). Every parameter is set here (a few engineering defaults exist in the schema, see `docs/configuration.md`). |
-| `src/qeeg_pipeline/` | `data` (synthetic generator, loader/validator), `preprocessing`, `features`, `models`, `training`, `evaluation`, `recommendation` (knowledge base, biomarkers, agent, report), `api`, `inference.py` |
-| `knowledge_base/` | JSON schema + the placeholder profile file (to be replaced from the authoritative source) |
-| `scripts/` | One command per stage, plus `run_pipeline.py`, `benchmark.py`, `status.py`, `check_docs.py` |
-| `orchestration/n8n/` | Exported, version-controlled n8n workflow |
-| `experiments/<run>/` | Reproducible runs (config, git, splits, metrics; checkpoints git-ignored) |
-| `data/`, `reports/` | Data (git-ignored except metadata) and generated reports/plots (all SYNTHETIC-labelled) |
-| `tests/` | Unit, shape (8/19/32 channels), determinism, leakage, schema, integration and end-to-end tests |
-| `docs/` | Decisions, progress board, assumptions, improvements, per-stage notes, dictionaries, guides |
+| `configs/` | stage configs, montages, profiles (`protocol_32ch` real data, `synthetic_protocol32`, `synthetic_dev`) |
+| `src/qeeg_pipeline/` | `data`, `preprocessing`, `features`, `models`, `training`, `evaluation`, `recommendation`, `api` (+ `static/` UI), `biotypes.py`, `inference.py` |
+| `knowledge_base/` | biotype registry, DRAFT knowledge base and its schema |
+| `scripts/` | one command per stage, results bundle, benchmarks, rating harness, watch-folder runner, doc generators, task runner |
+| `orchestration/n8n/` | generated n8n workflow export |
+| `experiments/`, `benchmark/`, `reports/` | results bundles, rating packets, generated reports (all SYNTHETIC-labelled); checkpoints are git-ignored except the served fusion checkpoint of the current bundle (369 KB, SHA-256 in its manifest), so a fresh clone starts without retraining |
+| `tests/` | unit, property, integration, end-to-end, regression and UI tests; `tests/js/` for the UI helpers |
+| `docs/` | decisions, guides, progress records and the documents below |
 
 ## Documentation
 
-- Progress board: [docs/progress/STATUS_DASHBOARD.md](docs/progress/STATUS_DASHBOARD.md) · log: [PROGRESS.md](docs/progress/PROGRESS.md) · final report: [FINAL_REPORT.md](docs/progress/FINAL_REPORT.md)
-- Decisions: [docs/decisions.md](docs/decisions.md) · assumptions: [ASSUMPTIONS.md](docs/progress/ASSUMPTIONS.md) · improvements: [IMPROVEMENTS.md](docs/progress/IMPROVEMENTS.md) · open questions: [OPEN_QUESTIONS.md](docs/progress/OPEN_QUESTIONS.md)
-- Configuration: [docs/configuration.md](docs/configuration.md) · every option: [docs/config_reference.md](docs/config_reference.md)
-- Montages and the channel-agnostic contract: [docs/montage_upgrade.md](docs/montage_upgrade.md)
-- Preprocessing choices (plain-language notes): [docs/preprocessing.md](docs/preprocessing.md)
-- Feature dictionary: [docs/feature_dictionary.md](docs/feature_dictionary.md)
-- Knowledge base how-to: [docs/knowledge_base_howto.md](docs/knowledge_base_howto.md)
-- API: [docs/openapi.json](docs/openapi.json) · n8n: [docs/n8n_setup.md](docs/n8n_setup.md)
-- Real-data checklist: [docs/real_data_checklist.md](docs/real_data_checklist.md)
-- Audits: [docs/progress/audits/](docs/progress/audits/) · gates: [docs/progress/gates/](docs/progress/gates/)
+- Panel: [docs/PANEL_DEMO_SCRIPT.md](docs/PANEL_DEMO_SCRIPT.md) · results: [docs/RESULTS_SUMMARY.md](docs/RESULTS_SUMMARY.md) · limitations and future work: [docs/LIMITATIONS_AND_FUTURE_WORK.md](docs/LIMITATIONS_AND_FUTURE_WORK.md)
+- Protocol: [docs/PROTOCOL_ALIGNMENT.md](docs/PROTOCOL_ALIGNMENT.md) · real data: [docs/REAL_DATA_READINESS.md](docs/REAL_DATA_READINESS.md)
+- Decisions: [docs/decisions.md](docs/decisions.md) · engineering plan: [docs/ENGINEERING_PLAN.md](docs/ENGINEERING_PLAN.md) · changes: [CHANGELOG.md](CHANGELOG.md)
+- Configuration: [docs/configuration.md](docs/configuration.md) · every option: [docs/config_reference.md](docs/config_reference.md) · montages: [docs/montage_upgrade.md](docs/montage_upgrade.md)
+- Preprocessing: [docs/preprocessing.md](docs/preprocessing.md) · features: [docs/feature_dictionary.md](docs/feature_dictionary.md) · knowledge base: [docs/knowledge_base_howto.md](docs/knowledge_base_howto.md)
+- API: [docs/openapi.json](docs/openapi.json) · n8n and the watch-folder runner: [docs/n8n_setup.md](docs/n8n_setup.md)
+- Progress: [docs/progress/STATUS_DASHBOARD.md](docs/progress/STATUS_DASHBOARD.md) · [PROGRESS.md](docs/progress/PROGRESS.md) · gates: [docs/progress/gates/](docs/progress/gates/)
 
-`python scripts/check_docs.py` verifies every link and referenced path above exists.
+`python scripts/check_docs.py` verifies that every link and referenced path exists.

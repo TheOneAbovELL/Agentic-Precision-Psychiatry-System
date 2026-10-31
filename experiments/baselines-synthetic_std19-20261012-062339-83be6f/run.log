@@ -1,8 +1,0 @@
-2026-10-12 11:53:39,383 | INFO    | qeeg_pipeline.utils.tracking | started run baselines-synthetic_std19-20261012-062339-83be6f in C:\Users\omjee\OneDrive\Desktop\Minor Project\experiments\baselines-synthetic_std19-20261012-062339-83be6f
-2026-10-12 11:53:39,406 | INFO    | qeeg_pipeline.training.splits | splits: 60 subjects -> test 12, dev 48 in 3 stratified folds (seed 42)
-2026-10-12 11:53:40,376 | INFO    | qeeg_pipeline.training.baselines | real logreg: CV macro-F1 0.978 ± 0.038, acc 0.979, test macro-F1 1.000
-2026-10-12 11:53:42,790 | INFO    | qeeg_pipeline.training.baselines | real rf: CV macro-F1 0.978 ± 0.038, acc 0.979, test macro-F1 1.000
-2026-10-12 11:53:48,176 | INFO    | qeeg_pipeline.training.baselines | real gb: CV macro-F1 0.047 ± 0.009, acc 0.167, test macro-F1 0.911
-2026-10-12 11:53:48,414 | INFO    | qeeg_pipeline.training.baselines | shuffled logreg: CV macro-F1 0.100 ± 0.084, acc 0.104
-2026-10-12 11:53:49,600 | INFO    | qeeg_pipeline.training.baselines | shuffled rf: CV macro-F1 0.126 ± 0.047, acc 0.167
-2026-10-12 11:53:53,251 | INFO    | qeeg_pipeline.training.baselines | shuffled gb: CV macro-F1 0.042 ± 0.019, acc 0.146

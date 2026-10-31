@@ -883,8 +883,8 @@ and bootstrap tests on shared subjects, feature-family and connectivity-measure 
 robustness row, feasibility endpoints, figures and a SHA-256 manifest. SYNTHETIC result: fusion held-out macro-F1
 1.000 [0.67, 1.00], CV 0.863 ± 0.083; shuffle controls at chance. Temperature scaling made test ECE worse on 12
 subjects (0.133 → 0.205) and the bundle says so.
-**Evidence**: `docs/progress/gates/K.txt`, `experiments/bundle-synthetic_protocol32-20261030-222911-7c2f57/`
-(dirty flag from a UI edit during the run; a clean rerun backs the final documents).
+**Evidence**: `docs/progress/gates/K.txt`, `experiments/bundle-synthetic_protocol32-20261031-051151-c74d0a/`
+(clean rerun, identical numbers; the first run was stamped dirty and was not kept).
 
 ## Stage 6 / Block N — front end — ✅ gate N passed
 **Done**: eight screens in vanilla ES modules (D-026) — run with live stage progress and cancel (D-027), result,
@@ -896,7 +896,7 @@ browser checks were fixed, the worst a Windows file-replace race that could leav
 
 ## Stage 4 / Block L — automated vs manual benchmark — ✅ gate L passed
 **Done**: `scripts/benchmark_automated.py` (12 held-out synthetic recordings through library, API ×2 and the
-watch-folder chain: median 9.3 s end to end, 100 % repeat and entry-point agreement, agentic part about 0.46 s);
+watch-folder chain: median 9.4 s end to end, 100 % repeat and entry-point agreement, agentic part about 0.45 s; numbers from the clean bundle rerun);
 rating packet exported from the bundle; three simulated raters (watermarked SIMULATED RATERS - NOT CLINICAL DATA,
 Fleiss' kappa 0.26) prove the ingest/kappa machinery; real sheets are needed for a real comparison.
 **Evidence**: `docs/progress/gates/L.txt`, `reports/benchmark/automated_benchmark.md`.
@@ -907,3 +907,13 @@ workflow has **not** run in n8n; D-025 records the attempts. The tested watch-fo
 orchestration, and `python start.py --watch` starts API + watcher in one command — live evidence (a success and a
 rejected recording) in `docs/orchestration_evidence/`.
 **Evidence**: `docs/progress/gates/M.txt`.
+
+## Stage 7 / Block O — documentation and release
+**Done**: README rewritten for v1; `docs/PROTOCOL_ALIGNMENT.md`, `docs/PANEL_DEMO_SCRIPT.md` (Mermaid diagram,
+rendered `docs/figures/architecture.png`, panel Q&A), `docs/LIMITATIONS_AND_FUTURE_WORK.md`,
+`docs/RESULTS_SUMMARY.md` (run ids for every number), `docs/REAL_DATA_READINESS.md` with a tested
+anonymised-format fixture (`tests/test_real_data_readiness.py`), `CHANGELOG.md`, version 1.0.0. Provenance fix:
+`dirty` now means tracked changes only; the results bundle was rerun on a clean tree (identical numbers) and the
+benchmark and rating packet were regenerated on it. Removed superseded scripts and the v0 artefacts. Corrected a
+wrong statement found while writing: the average reference is applied before ICA (D-010), not after.
+**Evidence**: `docs/progress/gates/O.txt`.

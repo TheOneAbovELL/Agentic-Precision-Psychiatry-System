@@ -1,0 +1,49 @@
+{
+ "per_rater": {
+  "SIM-1": {
+   "items": 12,
+   "median_seconds_per_item": 243.10937800121326,
+   "agreement_with_automated": 0.5,
+   "kappa_with_automated": 0.4,
+   "accuracy_vs_reference": 0.5
+  },
+  "SIM-2": {
+   "items": 12,
+   "median_seconds_per_item": 270.5371716734186,
+   "agreement_with_automated": 0.6666666666666666,
+   "kappa_with_automated": 0.5999999999999999,
+   "accuracy_vs_reference": 0.6666666666666666
+  },
+  "SIM-3": {
+   "items": 12,
+   "median_seconds_per_item": 268.76517734623604,
+   "agreement_with_automated": 0.5,
+   "kappa_with_automated": 0.4,
+   "accuracy_vs_reference": 0.5
+  }
+ },
+ "inter_rater": {
+  "n_items_rated_by_all": 12,
+  "n_raters": 3,
+  "statistic": "fleiss",
+  "kappa": 0.25563909774436083,
+  "band": "fair"
+ },
+ "automated_accuracy_vs_reference": 1.0,
+ "simulated": true,
+ "watermark": "SIMULATED RATERS - NOT CLINICAL DATA",
+ "automated": {
+  "n_recordings": 12,
+  "median_end_to_end_s": 9.3705,
+  "min_end_to_end_s": 7.533,
+  "max_end_to_end_s": 14.053,
+  "repeat_agreement": 1.0,
+  "repeat_max_prob_diff": 0.0,
+  "entry_point_agreement": 1.0,
+  "median_model_s": 8.9285,
+  "median_recommendation_s": 0.005,
+  "median_report_s": 0.4395,
+  "median_watch_folder_s": 9.6725,
+  "accuracy_vs_generator_label": 1.0
+ }
+}

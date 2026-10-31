@@ -1,0 +1,11 @@
+{
+  "cohort": "synthetic_protocol32",
+  "config_hash": "3ea45fd8d6ab",
+  "name": "bundle-synthetic_protocol32",
+  "profile": "synthetic_protocol32",
+  "quick": false,
+  "run_id": "bundle-synthetic_protocol32-20261031-051151-c74d0a",
+  "seed": 42,
+  "started_utc": "2026-10-31T05:11:51.513756+00:00",
+  "synthetic": true
+}

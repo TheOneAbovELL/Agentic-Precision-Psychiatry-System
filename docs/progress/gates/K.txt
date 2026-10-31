@@ -3,10 +3,10 @@ GATE K - v1 Stage 3: evaluation bundle - 2026-10-31 - PASS
 Command:
   python scripts/run_experiments.py --profile synthetic_protocol32 --cohort synthetic_protocol32 \
       --robustness-cohort synthetic_std19_small --robustness-profile synthetic_dev
-Bundle: experiments/bundle-synthetic_protocol32-20261030-222911-7c2f57 (14.6 min on CPU; manifest.json holds the
-  SHA-256 of every file). git e9553ae, dirty flag TRUE: UI files (index.html, app.css) were edited seconds after
-  the run started; no file the experiment imports changed. The numbers quoted in the final documents come from a
-  rerun on a clean tree (Stage 7).
+Bundle: experiments/bundle-synthetic_protocol32-20261031-051151-c74d0a (14.7 min on CPU; git 857d82c, dirty FALSE;
+  manifest.json holds the SHA-256 of every file). An earlier run of the same command
+  (bundle-synthetic_protocol32-20261030-222911-7c2f57, stamped dirty by a UI edit and by the run folder itself -
+  fixed in 857d82c) produced identical numbers in every table; it was not kept.
 
 SYNTHETIC - 48 subjects, 6 classes (8 each), 32 channels, 12 held out, 3-fold CV, labels synthetic_generator.
   Primary endpoint: fusion held-out macro-F1 1.000 [95 % CI 0.67, 1.00]; chance 0.167

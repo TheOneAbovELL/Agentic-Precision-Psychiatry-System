@@ -1,0 +1,15 @@
+GATE O - v1 Stage 7: documentation and release - 2026-10-31 - PASS
+
+Documents: README.md (rewritten), docs/PROTOCOL_ALIGNMENT.md, docs/PANEL_DEMO_SCRIPT.md (Mermaid diagram +
+  docs/figures/architecture.png from scripts/make_architecture_figure.py + panel Q&A), docs/LIMITATIONS_AND_FUTURE_WORK.md,
+  docs/RESULTS_SUMMARY.md (run id and command for every number), docs/REAL_DATA_READINESS.md (+ tests/test_real_data_readiness.py:
+  anonymised 512 Hz EDF+ with vendor labels and aux channels through protocol_32ch), CHANGELOG.md; version 1.0.0.
+Final numbers: clean rerun bundle-synthetic_protocol32-20261031-051151-c74d0a (git 857d82c, dirty false) - identical
+  to the earlier run; automated benchmark and rating packet regenerated on it.
+Cleanup: scripts/benchmark.py, run_baselines.py, make_synthetic_cohort.py (superseded) and the v0 experiment runs,
+  reports, agent logs and cohort metadata removed; docs/real_data_checklist.md replaced.
+Correction found while writing: the Pipeline screen and the first draft of the alignment document said the average
+  reference follows ICA; it precedes it (D-010, equivalent result). Fixed in both, stage order corrected.
+Tests: python scripts/tasks.py test-all -> 403 passed, 0 failed, 82 warnings in 380 s; branch coverage 86 %
+  (5266 statements); ruff and mypy clean; ui-guard 0; JS tests 10/10; docs-check and generated docs current.
+  Clean-checkout verification and the tag are recorded below.

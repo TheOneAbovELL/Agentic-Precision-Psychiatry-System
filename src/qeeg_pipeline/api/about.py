@@ -112,6 +112,9 @@ def pipeline(cfg: Any, montage: Any) -> dict[str, Any]:
          "params": {"method": pp.bad_channels.method or "off", "interpolate": pp.bad_channels.interpolate,
                     "max interpolated": pp.bad_channels.max_interpolate},
          "does": "Flags flat, noisy and uncorrelated channels and interpolates them (spherical spline)."},
+        {"id": "reference", "name": "Re-reference", "params": {"reference": pp.reference},
+         "does": "Average reference, applied before ICA (D-010); removing ICA components keeps the data "
+                 "average-referenced, so the result equals the protocol's re-referencing after ICA."},
         {"id": "ica", "name": "ICA artefact removal",
          "params": {"enabled": ica.enabled, "method": ica.method, "fit high-pass": f"{ica.fit_highpass_hz} Hz",
                     "EOG-proxy correlation limit": ica.eog_corr_threshold or "off",
@@ -119,8 +122,6 @@ def pipeline(cfg: Any, montage: Any) -> dict[str, Any]:
                     "max components removed": ica.max_components_removed},
          "does": "Removes artefact components by the rules listed (correlation with the frontal EOG proxy; "
                  "ICLabel classes when mne-icalabel is installed)."},
-        {"id": "reference", "name": "Re-reference", "params": {"reference": pp.reference},
-         "does": "Average reference after ICA, as the protocol specifies."},
         {"id": "epochs", "name": "Epochs",
          "params": {"length": f"{ep.length_s} s", "overlap": f"{ep.overlap_s} s",
                     "peak-to-peak rejection": f"{ep.reject_peak_to_peak_uv} µV" if ep.reject_peak_to_peak_uv else "off",

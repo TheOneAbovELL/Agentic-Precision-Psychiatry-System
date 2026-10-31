@@ -3,7 +3,7 @@
  "info": {
   "title": "qEEG subtyping and recommendation pipeline",
   "description": "AI-generated clinical decision support for qualified clinician review. Endpoints wrap library functions; no logic lives here.",
-  "version": "0.1.0"
+  "version": "1.0.0"
  },
  "paths": {
   "/health": {

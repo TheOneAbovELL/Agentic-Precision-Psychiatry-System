@@ -1,21 +1,21 @@
 {
   "project": "qeeg-pipeline (minor project, synthetic build sprint)",
   "session_started": "2026-10-12",
-  "updated_at": "2026-10-31T05:10:22+00:00",
-  "current_block": "K",
+  "updated_at": "2026-10-31T05:43:51+00:00",
+  "current_block": "O",
   "tests": {
-    "passed": 385,
-    "total": 385,
+    "passed": 403,
+    "total": 403,
     "coverage_pct": 86.0,
-    "last_run": "2026-10-30T22:28+00:00"
+    "last_run": "2026-10-31T05:43+00:00"
   },
   "disk_mb": {
-    "data": 240.86,
-    "experiments": 8.52,
+    "data": 233.75,
+    "experiments": 7.87,
     "models/checkpoints": 0.0,
-    "reports": 11.26,
+    "reports": 6.95,
     "tests/fixtures": 0.0,
-    "total": 260.64
+    "total": 248.57
   },
   "gates": [
     {
@@ -112,9 +112,9 @@
     {
       "id": "O",
       "title": "v1 Stage 7 - documentation and release",
-      "result": "pending",
-      "at": null,
-      "evidence": null
+      "result": "pass",
+      "at": "2026-10-31T05:43+00:00",
+      "evidence": "docs/progress/gates/O.txt"
     }
   ],
   "work_units": [
@@ -570,17 +570,17 @@
       "id": "WU-57",
       "block": "O",
       "title": "Panel documentation package",
-      "status": "not_started",
+      "status": "done",
       "note": "",
-      "updated_at": "2026-10-31T10:00+00:00"
+      "updated_at": "2026-10-31T05:43+00:00"
     },
     {
       "id": "WU-58",
       "block": "O",
       "title": "Clean-checkout verification, changelog, v1.0 release",
-      "status": "not_started",
+      "status": "done",
       "note": "",
-      "updated_at": "2026-10-31T10:00+00:00"
+      "updated_at": "2026-10-31T05:43+00:00"
     }
   ],
   "blocks": {
