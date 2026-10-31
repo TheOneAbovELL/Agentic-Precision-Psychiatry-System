@@ -8,6 +8,7 @@ anything else and records which subjects it saw.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -32,7 +33,31 @@ class SubjectArrays:
     features: SubjectFeatures
 
 
-def load_subject_arrays(features_dir: str | Path, subject_ids: Iterable[str]) -> dict[str, SubjectArrays]:
+def epoch_subset(n_epochs: int, max_epochs: int | None, subject_id: str, seed: int) -> np.ndarray:
+    """Indices of at most ``max_epochs`` epochs of one subject, chosen at random but reproducibly (seed + subject id),
+    kept in time order. ``None`` or enough epochs -> all of them."""
+    if not max_epochs or n_epochs <= max_epochs:
+        return np.arange(n_epochs)
+    key = int.from_bytes(hashlib.sha256(f"{seed}|{subject_id}".encode()).digest()[:8], "little")
+    return np.sort(np.random.default_rng(key).choice(n_epochs, size=max_epochs, replace=False))
+
+
+def reduce_bands(adj: np.ndarray, band_mode: str | None) -> np.ndarray:
+    """(n, bands, G, G) -> (n, 1, G, G) as the GCN would combine them anyway (``mean`` / ``first``): the same model
+    input at a fraction of the memory. ``None`` keeps every band."""
+    if band_mode is None or adj.shape[1] <= 1:
+        return adj
+    if band_mode == "mean":
+        return adj.mean(axis=1, keepdims=True, dtype=np.float32)
+    if band_mode == "first":
+        return adj[:, :1]
+    raise ValueError(f"unknown band_mode '{band_mode}'")
+
+
+def load_subject_arrays(features_dir: str | Path, subject_ids: Iterable[str], *, max_epochs: int | None = None,
+                        seed: int = 0, band_mode: str | None = None) -> dict[str, SubjectArrays]:
+    """Arrays per subject; ``max_epochs`` caps the epochs per subject (training only, D-035) and ``band_mode``
+    pre-combines the per-band adjacency, both applied while loading so the full arrays are never all in memory."""
     out = {}
     for sid in subject_ids:
         p = Path(features_dir) / f"{sid}_features.npz"
@@ -40,7 +65,10 @@ def load_subject_arrays(features_dir: str | Path, subject_ids: Iterable[str]) ->
             raise FeatureArtifactError(f"no feature file for subject {sid} in {features_dir}")
         sf = load_subject_features(p)
         assert sf.graph_node is not None and sf.graph_adjacency is not None
-        out[sid] = SubjectArrays(sid, sf.load_epochs(), sf.graph_node, sf.graph_adjacency, sf)
+        idx = epoch_subset(sf.n_epochs, max_epochs, sid, seed)
+        out[sid] = SubjectArrays(sid, sf.load_epochs()[idx], sf.graph_node[idx],
+                                 np.ascontiguousarray(reduce_bands(sf.graph_adjacency, band_mode)[idx], dtype=np.float32), sf)
+        sf.conn = sf.adjacency = sf.graph_adjacency = np.zeros((0,), np.float32)     # free the full-size copies
     return out
 
 

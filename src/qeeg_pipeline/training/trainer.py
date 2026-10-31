@@ -270,11 +270,14 @@ class Trainer:
 
 # ---- cross-validation runner ------------------------------------------------------------------------------
 def prepare_fold(features_dir: str | Path, train_ids: list[str], eval_ids: list[str], labels_int: dict[str, int],
+                 *, max_epochs_train: int | None = None, seed: int = 0, band_mode: str | None = None,
                  ) -> tuple[EpochDataset, EpochDataset, Standardiser, SubjectArrays]:
-    arrays_tr = load_subject_arrays(features_dir, train_ids)
+    """Datasets of one fold. ``max_epochs_train`` caps the epochs per TRAINING subject (evaluation always uses every
+    epoch); ``band_mode`` pre-combines the adjacency bands like the GCN does (data.reduce_bands)."""
+    arrays_tr = load_subject_arrays(features_dir, train_ids, max_epochs=max_epochs_train, seed=seed, band_mode=band_mode)
     std = Standardiser().fit(arrays_tr, train_ids)
     train_ds = EpochDataset(arrays_tr, labels_int, std, subject_order=list(train_ids))
-    arrays_ev = load_subject_arrays(features_dir, eval_ids)
+    arrays_ev = load_subject_arrays(features_dir, eval_ids, band_mode=band_mode)
     eval_ds = EpochDataset(arrays_ev, labels_int, std, subject_order=list(eval_ids))
     return train_ds, eval_ds, std, next(iter(arrays_tr.values()))
 
@@ -296,8 +299,11 @@ def run_cross_validation(cfg: ProjectConfig, montage: Montage, features_dir: str
     pooled_logits: list[np.ndarray] = []
     pooled_y: list[np.ndarray] = []
     oof: dict[str, list[float]] = {}          # every development subject predicted once, by the fold that held it out
+    gcn = cfg.model.branches.get("gcn")
+    fold_opts: dict[str, Any] = {"max_epochs_train": cfg.train.max_epochs_per_subject, "seed": seed,
+                                 "band_mode": gcn.band_mode if gcn is not None else None}
     for f in spec.folds:
-        train_ds, val_ds, std, any_sub = prepare_fold(features_dir, f.train, f.val, labels_int)
+        train_ds, val_ds, std, any_sub = prepare_fold(features_dir, f.train, f.val, labels_int, **fold_opts)
         set_seed(seed + f.index)
         model = build_model(cfg.model, n_channels=train_ds.n_channels, n_times=train_ds.n_times,
                             n_node_features=train_ds.n_node_features, branches=branches,
@@ -335,7 +341,7 @@ def run_cross_validation(cfg: ProjectConfig, montage: Montage, features_dir: str
         best_epochs = [int(r["best_epoch"]) for r in fold_results]
         n_epochs = (int(np.median(best_epochs)) + 1) if cfg.train.test_epochs == "median_best" else (cfg.train.max_epochs or 10)
         dev = spec.dev
-        train_ds, test_ds, std, any_sub = prepare_fold(features_dir, dev, spec.test, labels_int)
+        train_ds, test_ds, std, any_sub = prepare_fold(features_dir, dev, spec.test, labels_int, **fold_opts)
         set_seed(seed)
         model = build_model(cfg.model, n_channels=train_ds.n_channels, n_times=train_ds.n_times,
                             n_node_features=train_ds.n_node_features, branches=branches,

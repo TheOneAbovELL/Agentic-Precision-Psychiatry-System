@@ -334,6 +334,7 @@ class TrainConfig(_Base):
     optimizer: OptimizerConfig = OptimizerConfig()
     scheduler: str = "cosine"                           # cosine | none
     batch_size: int | None = Field(None, ge=1)
+    max_epochs_per_subject: int | None = Field(None, ge=1)   # training subjects only: a seeded random subset (D-035)
     max_epochs: int | None = Field(None, ge=1)
     early_stopping_patience: int | None = Field(None, ge=1)
     monitor: str = "macro_f1"                           # subject-level validation metric for early stopping / best checkpoint

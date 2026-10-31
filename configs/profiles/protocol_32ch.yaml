@@ -69,6 +69,7 @@ train:
   class_imbalance: class_weights
   optimizer: {name: adamw, lr: 0.001, weight_decay: 0.0001}
   batch_size: 32
+  max_epochs_per_subject: 60   # D-035: a 10-min recording gives ~300 clean epochs; training uses a seeded 60 per subject (evaluation: all)
   max_epochs: 30
   early_stopping_patience: 6
   monitor: log_loss              # I-015: continuous subject-level monitor (macro-F1 is step-wise and noisy)

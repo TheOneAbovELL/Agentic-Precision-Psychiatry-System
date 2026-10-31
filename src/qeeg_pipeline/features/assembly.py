@@ -44,7 +44,8 @@ from qeeg_pipeline.preprocessing.pipeline import load_processed
 
 logger = logging.getLogger(__name__)
 
-FEATURE_FILE_VERSION = 4   # v2: conn float16, adjacency rebuilt on load; v3: graph node definition (D-022); v4: cortical nodes
+FEATURE_FILE_VERSION = 5   # v2: conn float16, adjacency rebuilt on load; v3: graph nodes (D-022); v4: cortical nodes;
+#                            v5: connectivity stored as its upper triangle (symmetric), half the file
 
 
 class FeatureArtifactError(RuntimeError):
@@ -275,11 +276,23 @@ def save_subject_features(sf: SubjectFeatures, path: str | Path) -> Path:
                                            "regional_names", "band_names", "connectivity_measure", "flat_names",
                                            "families", "info", "node_definition", "graph_node_names", "space_nodes")}
     header["file_version"] = FEATURE_FILE_VERSION
-    # connectivity is in [0, 1]: float16 (precision ~1e-3) halves the file; adjacency is rebuilt on load
-    # from the stored graph config, so it is not written at all.
+    # connectivity is symmetric and in [0, 1]: its upper triangle as float16 (precision ~1e-3) is a quarter of the
+    # float32 matrix; adjacency is rebuilt on load from the stored graph config, so it is not written at all.
+    n = sf.conn.shape[-1]
+    iu = np.triu_indices(n, k=1)
     np.savez(p, header=json.dumps(header, default=str), node=sf.node, pairs=sf.pairs, regional=sf.regional,
-             conn=sf.conn.astype(np.float16), flat=sf.flat)
+             conn_triu=sf.conn[..., iu[0], iu[1]].astype(np.float16), conn_n=np.int32(n), flat=sf.flat)
     return p
+
+
+def _conn_from_triu(triu: np.ndarray, n: int, diagonal: float) -> np.ndarray:
+    conn = np.zeros(triu.shape[:-1] + (n, n), np.float32)
+    iu = np.triu_indices(n, k=1)
+    conn[..., iu[0], iu[1]] = triu
+    conn[..., iu[1], iu[0]] = triu
+    idx = np.arange(n)
+    conn[..., idx, idx] = diagonal
+    return conn
 
 
 def load_subject_features(path: str | Path) -> SubjectFeatures:
@@ -288,7 +301,8 @@ def load_subject_features(path: str | Path) -> SubjectFeatures:
         if h.get("file_version") != FEATURE_FILE_VERSION:
             raise FeatureArtifactError(f"{Path(path).name}: feature file version {h.get('file_version')} != {FEATURE_FILE_VERSION}")
         arrays = {k: z[k] for k in ("node", "pairs", "regional", "flat")}
-        conn = z["conn"].astype(np.float32)
+        diagonal = float((h["info"].get("connectivity") or {}).get("diagonal", 0.0))
+        conn = _conn_from_triu(z["conn_triu"].astype(np.float32), int(z["conn_n"]), diagonal)
     h.pop("file_version", None)
     graph = GraphConfig.model_validate(h["info"]["graph"])
     adjacency = build_adjacency(conn, graph) if conn.shape[1] else conn.copy()
