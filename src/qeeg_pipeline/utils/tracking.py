@@ -33,7 +33,8 @@ def git_info(cwd: Path = REPO_ROOT) -> dict[str, Any]:
         except (OSError, subprocess.SubprocessError):
             return None
 
-    status = run("status", "--porcelain")
+    # tracked files only: the run folder this call is about to describe is itself new and untracked
+    status = run("status", "--porcelain", "--untracked-files=no")
     return {"commit": run("rev-parse", "HEAD"), "branch": run("rev-parse", "--abbrev-ref", "HEAD"),
             "dirty": None if status is None else bool(status)}
 
