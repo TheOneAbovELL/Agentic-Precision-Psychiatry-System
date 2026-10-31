@@ -1,8 +1,8 @@
 """WU-26: deterministic biomarker comparison - the agent's "supporting qEEG findings" without any LLM.
 
 For each characteristic biomarker of a profile, resolve it against the subject's flat feature vector and
-the montage (region mean of a per-channel feature, a homologous-pair asymmetry, a single channel, or a
-global connectivity summary), look up the training-cohort reference (mean, sd, n stored at training
+the feature node set (region/lobe mean of a per-node feature, a homologous-pair asymmetry, a single node or a
+bilateral cortical region, or a global connectivity summary), look up the training-cohort reference (mean, sd, n stored at training
 time), and report value, z-score and whether the direction matches. Anything that cannot be resolved
 on this montage or feature set is reported as ``not_evaluable`` with the reason, never dropped.
 """
@@ -31,8 +31,23 @@ class ReferenceError(ValueError):
 
 
 def resolve_biomarker(bm: Biomarker, flat: Mapping[str, float], montage: Montage) -> tuple[str, float | None, str]:
-    """Return ``(resolved_name, value, reason)``; value None means not evaluable (reason says why)."""
-    feature, target = bm.feature, bm.region_or_pair
+    """Return ``(resolved_name, value, reason)``; value None means not evaluable (reason says why).
+
+    ``region_or_pair`` may list alternatives separated by ``|`` (e.g. a cortical region and the electrode above it,
+    ``caudalanteriorcingulate|Fz``); the first one that resolves on this node set is used, so one knowledge base
+    serves cortical (D-033) and electrode nodes. ``montage`` is the FEATURE node set (``cortical.node_space``)."""
+    reasons = []
+    for target in bm.region_or_pair.split("|"):
+        name, value, reason = _resolve_one(bm, target.strip(), flat, montage)
+        if value is not None:
+            return name, value, ""
+        reasons.append(reason)
+    first = bm.region_or_pair.split("|")[0].strip()
+    return _resolve_one(bm, first, flat, montage)[0], None, " / ".join(reasons)
+
+
+def _resolve_one(bm: Biomarker, target: str, flat: Mapping[str, float], montage: Montage) -> tuple[str, float | None, str]:
+    feature = bm.feature
     # 1) global connectivity summary or any feature that already exists as a flat column
     if feature.startswith("conn_global"):
         name = f"{feature}_{bm.band}" if bm.band and not feature.endswith(bm.band) else feature
@@ -55,6 +70,8 @@ def resolve_biomarker(bm: Biomarker, flat: Mapping[str, float], montage: Montage
         chans = list(montage.regions[target])
     elif target in montage.channels:
         chans = [target]
+    elif any(f"{target}-{h}" in montage.channels for h in ("lh", "rh")):          # bilateral cortical region
+        chans = [f"{target}-{h}" for h in ("lh", "rh") if f"{target}-{h}" in montage.channels]
     else:
         return (f"{target}:{feature}", None, f"'{target}' is neither a region, a channel nor a pair of montage '{montage.name}'")
     cols = [f"{c}__{feature}" for c in chans]

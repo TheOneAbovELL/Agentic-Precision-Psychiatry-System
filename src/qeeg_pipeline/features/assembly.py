@@ -4,12 +4,17 @@ For one processed recording (``data/processed/<cohort>/<subject>.npz``) this pro
 
 (a) a flat per-epoch feature matrix (epochs, D) with names - averaged over epochs for the classical
     baselines (``subject_table``);
-(b) node features (epochs, channels, F) for the GCN: spectral per-channel features, nonlinear
-    per-channel features and, optionally, per-channel connectivity strength per band;
-(c) adjacency tensors (epochs, bands, channels, channels) from the connectivity matrices with the
+(b) node features (epochs, nodes, F) for the GCN: spectral per-node features, nonlinear
+    per-node features and, optionally, per-node connectivity strength per band;
+(c) adjacency tensors (epochs, bands, nodes, nodes) from the connectivity matrices with the
     configured sparsification (none / threshold / top-k), and
 (d) the cleaned epoch arrays (channels, time) for the CNN and Transformer - NOT copied: the feature
     file records the processed path and ``load_epochs`` reads them on demand.
+
+Nodes are the montage's electrodes, or - with ``features.node_definition: cortical`` (D-033, the protocol
+default) - the cortical regions of ``qeeg_pipeline.cortical``: the epochs are projected onto the regions first
+and EVERY feature family (spectral, asymmetry between homologous regions, lobe summaries, connectivity,
+nonlinear) is computed on the regions. The CNN and Transformer keep the sensor epochs.
 
 Every artifact stores the montage name and channel hash, the preprocessing config hash, the feature
 config hash and the feature-set version; ``check_compatible`` refuses a mismatch. Standardisation is
@@ -29,6 +34,7 @@ import numpy as np
 import pandas as pd
 
 from qeeg_pipeline.config.schema import FeaturesConfig, GraphConfig, ProjectConfig
+from qeeg_pipeline.cortical import CorticalError, get_operator
 from qeeg_pipeline.features.connectivity import compute_connectivity
 from qeeg_pipeline.features.nonlinear import compute_nonlinear
 from qeeg_pipeline.features.registry import FEATURE_SET_VERSION
@@ -38,7 +44,7 @@ from qeeg_pipeline.preprocessing.pipeline import load_processed
 
 logger = logging.getLogger(__name__)
 
-FEATURE_FILE_VERSION = 3   # v2: conn stored as float16, adjacency rebuilt on load; v3: graph node definition (D-022)
+FEATURE_FILE_VERSION = 4   # v2: conn float16, adjacency rebuilt on load; v3: graph node definition (D-022); v4: cortical nodes
 
 
 class FeatureArtifactError(RuntimeError):
@@ -57,7 +63,7 @@ class SubjectFeatures:
     sfreq: float
     epoch_length_s: float
     processed_path: str
-    node: np.ndarray                      # (epochs, channels, F)
+    node: np.ndarray                      # (epochs, nodes, F); nodes = channels, or cortical regions (D-033)
     node_names: list[str]
     pairs: np.ndarray                     # (epochs, P)
     pair_names: list[str]
@@ -71,8 +77,9 @@ class SubjectFeatures:
     flat_names: list[str]
     families: list[str]
     info: dict[str, Any] = field(default_factory=dict)
-    node_definition: str = "electrode"    # graph nodes: electrode | region (D-022)
+    node_definition: str = "electrode"    # graph nodes: electrode | region (D-022) | cortical (D-033)
     graph_node_names: list[str] = field(default_factory=list)
+    space_nodes: list[str] = field(default_factory=list)     # names along the node axis of ``node`` / ``conn``
     graph_node: np.ndarray | None = None          # (epochs, G, F): the GCN's node features (G = channels or regions)
     graph_adjacency: np.ndarray | None = None     # (epochs, bands, G, G), sparsified
 
@@ -153,7 +160,7 @@ def region_graph(node: np.ndarray, conn: np.ndarray, montage: Montage) -> tuple[
 def graph_inputs(node: np.ndarray, conn: np.ndarray, graph: GraphConfig, definition: str, channels: list[str],
                  members: dict[str, list[int]] | None) -> tuple[list[str], np.ndarray, np.ndarray]:
     """Graph node names, node features and sparsified adjacency for the configured node definition."""
-    if definition == "electrode":
+    if definition in ("electrode", "cortical"):            # the feature nodes ARE the graph nodes
         names, g_node, g_conn = list(channels), node, conn
     else:
         if not members:
@@ -175,15 +182,25 @@ def extract_subject_features(processed_path: str | Path, cfg: ProjectConfig, mon
     fcfg: FeaturesConfig = cfg.features
     fams = list(fcfg.families_enabled)
     sfreq = meta["sfreq"]
-    n_ep, n_ch, _ = epochs.shape
     info: dict[str, Any] = {"timing_s": {}}
+    space, sensor_epochs = montage, epochs
+    if fcfg.node_definition == "cortical":                 # D-033: every feature lives on the cortical regions
+        t0 = time.perf_counter()
+        try:
+            op = get_operator(montage, fcfg.cortical)
+        except CorticalError as exc:
+            raise FeatureArtifactError(str(exc)) from exc
+        epochs, space = op.project(sensor_epochs), op.node_montage()
+        info["cortical"] = op.describe()
+        info["timing_s"]["cortical_projection"] = round(time.perf_counter() - t0, 3)
+    n_ep, n_ch, _ = epochs.shape
     node_blocks: list[np.ndarray] = []
     node_names: list[str] = []
     flat_blocks: list[np.ndarray] = []
     flat_names: list[str] = []
 
     t0 = time.perf_counter()
-    sp = compute_spectral(epochs, sfreq, montage, fcfg) if "spectral" in fams else None
+    sp = compute_spectral(epochs, sfreq, space, fcfg) if "spectral" in fams else None
     info["timing_s"]["spectral"] = round(time.perf_counter() - t0, 3)
     if sp is not None:
         node_blocks.append(sp.per_channel)
@@ -205,7 +222,7 @@ def extract_subject_features(processed_path: str | Path, cfg: ProjectConfig, mon
     t0 = time.perf_counter()
     measure = None
     if "connectivity" in fams and fcfg.connectivity.measure:
-        conn, band_names, cinfo = compute_connectivity(epochs, sfreq, montage, fcfg.bands_hz, fcfg.connectivity)
+        conn, band_names, cinfo = compute_connectivity(epochs, sfreq, space, fcfg.bands_hz, fcfg.connectivity)
         conn = conn.astype(np.float16).astype(np.float32)   # the on-disk precision, so adjacency is identical after reload
         measure = cinfo["measure"]
         info["connectivity"] = {k: v for k, v in cinfo.items() if k not in ("freqs_hz", "n_cycles")}
@@ -226,14 +243,14 @@ def extract_subject_features(processed_path: str | Path, cfg: ProjectConfig, mon
     flat_parts = [node.reshape(n_ep, -1)] + [pairs, regional] + flat_blocks
     flat = np.concatenate([p for p in flat_parts if p.shape[1]], axis=1).astype(np.float32) if any(p.shape[1] for p in flat_parts) \
         else np.zeros((n_ep, 0), np.float32)
-    flat_names = [f"{ch}__{f}" for ch in montage.channels for f in node_names] + pair_names + regional_names + flat_names
+    flat_names = [f"{ch}__{f}" for ch in space.channels for f in node_names] + pair_names + regional_names + flat_names
     if not np.isfinite(flat).all() or not np.isfinite(adjacency).all():
         raise FeatureArtifactError(f"{Path(processed_path).name}: non-finite feature values")
     node = node.astype(np.float32)
     members = region_members(montage) if fcfg.node_definition == "region" else None
     if fcfg.node_definition == "region" and not members:
         raise FeatureArtifactError(f"montage '{montage.name}' defines no regions; node_definition=region is impossible")
-    g_names, g_node, g_adj = graph_inputs(node, conn, fcfg.graph, fcfg.node_definition, list(montage.channels), members)
+    g_names, g_node, g_adj = graph_inputs(node, conn, fcfg.graph, fcfg.node_definition, list(space.channels), members)
     info["graph_nodes"] = {"definition": fcfg.node_definition, "members": members}
 
     return SubjectFeatures(
@@ -244,7 +261,8 @@ def extract_subject_features(processed_path: str | Path, cfg: ProjectConfig, mon
         node=node, node_names=node_names, pairs=pairs, pair_names=pair_names,
         regional=regional, regional_names=regional_names, conn=conn, band_names=band_names,
         connectivity_measure=measure, adjacency=adjacency, flat=flat, flat_names=flat_names, families=fams, info=info,
-        node_definition=fcfg.node_definition, graph_node_names=g_names, graph_node=g_node, graph_adjacency=g_adj)
+        node_definition=fcfg.node_definition, graph_node_names=g_names, graph_node=g_node, graph_adjacency=g_adj,
+        space_nodes=list(space.channels))
 
 
 # ---- persistence -------------------------------------------------------------------------------------
@@ -255,7 +273,7 @@ def save_subject_features(sf: SubjectFeatures, path: str | Path) -> Path:
                                            "features_config_hash", "feature_set_version", "synthetic", "sfreq",
                                            "epoch_length_s", "processed_path", "node_names", "pair_names",
                                            "regional_names", "band_names", "connectivity_measure", "flat_names",
-                                           "families", "info", "node_definition", "graph_node_names")}
+                                           "families", "info", "node_definition", "graph_node_names", "space_nodes")}
     header["file_version"] = FEATURE_FILE_VERSION
     # connectivity is in [0, 1]: float16 (precision ~1e-3) halves the file; adjacency is rebuilt on load
     # from the stored graph config, so it is not written at all.
@@ -274,7 +292,7 @@ def load_subject_features(path: str | Path) -> SubjectFeatures:
     h.pop("file_version", None)
     graph = GraphConfig.model_validate(h["info"]["graph"])
     adjacency = build_adjacency(conn, graph) if conn.shape[1] else conn.copy()
-    if h["node_definition"] == "electrode":
+    if h["node_definition"] in ("electrode", "cortical"):
         g_node, g_adj = arrays["node"], adjacency
     else:
         _, g_node, g_adj = graph_inputs(arrays["node"], conn, graph, "region", [], h["info"]["graph_nodes"]["members"])

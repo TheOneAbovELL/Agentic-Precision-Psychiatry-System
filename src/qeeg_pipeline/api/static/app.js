@@ -2,7 +2,7 @@
 // Safety: banners, watermark, synthetic flag and every treatment text come from the server; the browser only
 // displays them. Nothing is inserted as markup (dom.js); the report is shown in a sandboxed frame.
 import { $, h, clear, kvGrid, table } from "./dom.js";
-import { barChart, probabilityChart, confusionChart } from "./charts.js";
+import { barChart, brainMap, probabilityChart, confusionChart } from "./charts.js";
 import * as F from "./fmt.js";
 
 const state = { health: null, config: null, chosen: null, poll: null, labels: {} };
@@ -112,7 +112,7 @@ function setFile(f) {
   const lab = $("file-label"), err = $("run-error");
   err.hidden = true;
   state.chosen = null;
-  if (!f) { lab.textContent = "Drop an EEG file here, or press Enter to choose one (EDF, BDF, FIF, CSV)"; updateGo(); return; }
+  if (!f) { lab.textContent = "Drop an EEG file here, or press Enter to choose one (EDF, BDF, GDF, FIF, EEGLAB .set, CSV)"; updateGo(); return; }
   const max = state.config ? state.config.max_upload_mb : null;
   if (max && f.size > max * 1e6) {
     err.textContent = `The file is ${(f.size / 1e6).toFixed(1)} MB; the limit is ${max} MB.`;
@@ -126,11 +126,17 @@ function setFile(f) {
 
 const source = () => (document.querySelector('input[name="source"]:checked') || {}).value || "upload";
 
+function scalesOk() {
+  const ok = F.SCALES.every((sc) => F.validScale($(sc.key).value, sc.max));
+  $("scale-hint").hidden = ok;
+  return ok;
+}
+
 function updateGo() {
   const sid = $("subject").value.trim();
-  const ok = F.validSubjectId(sid);
+  const ok = F.validSubjectId(sid) && scalesOk();
   const fromPath = source() === "path";
-  $("subject-hint").hidden = ok;
+  $("subject-hint").hidden = F.validSubjectId(sid);
   $("drop").hidden = fromPath;
   $("path-box").hidden = !fromPath;
   const haveInput = fromPath ? $("server-path").value.trim().length > 0 : !!state.chosen;
@@ -169,8 +175,10 @@ function renderProgress(run) {
 
 function submitRequest() {
   const sid = $("subject").value.trim(), op = $("operator").value.trim(), synthetic = $("synthetic").checked;
+  const scales = F.SCALES.map((sc) => [sc.key, $(sc.key).value.trim()]).filter(([, v]) => v !== "");
   if (source() === "path") {
-    return api("/api/analyze_path?wait=false", {
+    const q = new URLSearchParams([["wait", "false"], ...scales]);
+    return api(`/api/analyze_path?${q}`, {
       method: "POST", headers: { "Content-Type": "application/json", ...(op ? { "X-Operator": op } : {}) },
       body: JSON.stringify({ path: $("server-path").value.trim(), subject_id: sid || null, synthetic: synthetic || null }),
     });
@@ -181,6 +189,7 @@ function submitRequest() {
   if (sid) fd.append("subject_id", sid);
   if (synthetic) fd.append("synthetic", "true");
   if (op) fd.append("operator", op);
+  for (const [k, v] of scales) fd.append(k, v);
   return api("/api/analyze", { method: "POST", body: fd });
 }
 
@@ -286,10 +295,15 @@ async function viewResult(arg) {
       ["Epochs used", p.n_epochs], ["Data", p.synthetic ? "SYNTHETIC (generated test data)" : "recording"],
     ]),
     h("h3", "Class probabilities"), probabilityChart(pairs, p.predicted_subtype, labelOf)));
+  if ((run.clinical || []).length) root.append(card("Clinical rating scales (entered by the clinician)",
+    kvGrid(run.clinical.map((sc) => [sc.title, `${sc.value} / ${sc.max}`])),
+    h("p", { class: "muted small" }, "Raw totals as entered. They are not model inputs and this system assigns no severity band.")));
   root.append(card("Supporting qEEG findings",
     h("p", { class: "muted small" }, `Summary: ${(rec.findings_summary || {}).n_direction_match ?? "—"} of ${(rec.findings_summary || {}).n_evaluated ?? "—"} evaluable expectations hold. `
       + `z-scores are relative to ${(rec.provenance || {}).reference_group || "the training cohort"}. Rows with basis "assumption" are hypotheses of this project, not published findings.`),
     findingsTable(rec)));
+  const regions = cortexCard(p);
+  if (regions) root.append(regions);
   root.append(card("Knowledge-base record (copied, not chosen by the system)",
     kvGrid([["Interpretation", rec.interpretation], ["Pharmacotherapy", rec.pharmacotherapy_class],
       ["TMS target / modality", rec.tms_target_modality], ["Psychotherapy", rec.psychotherapy_type]]),
@@ -319,6 +333,169 @@ async function viewResult(arg) {
   show.addEventListener("click", () => showReport(run.run_id, repBox));
   root.append(card("Clinician report", h("div", { class: "actions" }, show), repBox));
   root.append(h("p", { class: "disclaimer" }, rec.safety_disclaimer));
+}
+
+function cortexCard(p) {
+  const pos = p.node_positions_mm || {}, rel = p.node_relative_power || {};
+  const names = Object.keys(pos);
+  if (!names.length) return null;
+  const bands = Object.keys(rel[names[0]] || {});
+  if (!bands.length) return null;
+  const c = p.cortical || {};
+  const holder = h("div");
+  const pick = h("select", { id: "band-pick", "aria-label": "frequency band" }, bands.map((b) => h("option", { value: b }, b)));
+  if (bands.includes("alpha")) pick.value = "alpha";
+  const draw = () => {
+    const b = pick.value;
+    clear(holder).append(brainMap(names.map((n) => ({ name: n, x: pos[n][0], y: pos[n][1], value: (rel[n] || {})[b] })),
+      { title: `relative ${b} power by cortical region`, caption: `Relative ${b} power (subject mean over clean epochs).`, fmt: (v) => (100 * v).toFixed(1) + " %" }));
+  };
+  pick.addEventListener("change", draw);
+  draw();
+  const lobes = p.band_power_by_region || {};
+  return card("Cortical regions",
+    h("p", { class: "muted small" }, `${c.n_labels || names.length} cortical regions (${c.atlas === "aparc" ? "Desikan-Killiany" : c.atlas || "atlas"}), `
+      + `${c.method || "inverse"} on the ${c.template || "fsaverage"} template head - not the subject's anatomy. Subcortical structures are not estimated.`),
+    h("label", { for: "band-pick", class: "inline" }, "Band ", pick), holder,
+    Object.keys(lobes).length ? table([{ label: "Lobe", get: ([k]) => k }, ...bands.map((b) => ({ label: b, get: ([, v]) => F.pct(v[b]), cls: "num" }))],
+      Object.entries(lobes), { label: "relative band power by lobe" }) : null);
+}
+
+// ---------------------------------------------------------------- view: datasets
+async function viewDatasets() {
+  const root = clear($("view-datasets"));
+  root.append(h("h1", { tabindex: "-1", class: "view-title" }, "Datasets"),
+    h("p", { class: "muted" }, "Bring a new data set in without code: create it here, copy the recordings and the filled participant sheet into its folder, check it, then train. Details: docs/DATA_INTEGRATION_GUIDE.md."));
+  const body = h("div", loading());
+  const name = h("input", { id: "ds-name", maxlength: "48", autocomplete: "off", spellcheck: "false", placeholder: "e.g. aiims_patna_2027" });
+  const create = h("button", { type: "button" }, "Create data set");
+  const msg = h("div", { role: "status" });
+  create.addEventListener("click", async () => {
+    clear(msg);
+    if (!F.validDatasetName(name.value.trim())) { msg.append(errorBox("Use letters, digits, _ or - (up to 48).")); return; }
+    try {
+      const r = await api("/api/datasets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.value.trim() }) });
+      location.hash = `#/dataset/${r.name}`;
+    } catch (e) { msg.append(errorBox(e)); }
+  });
+  root.append(card("New data set", h("div", { class: "fields" }, h("label", { for: "ds-name" }, "Name", name)), h("div", { class: "actions" }, create), msg), body);
+  try {
+    const d = await api("/api/datasets");
+    clear(body);
+    body.append(card("Data sets", h("p", { class: "muted small" }, `Folder: ${d.root} · formats ${d.formats.join(" ")} · anatomy template for new caps: ${d.anatomy_template ? "installed" : "not installed (python start.py --setup-anatomy)"}`),
+      d.datasets.length ? table([
+        { label: "Name", get: (r) => h("a", { href: `#/dataset/${r.name}` }, r.name) },
+        { label: "Readiness", get: (r) => h("span", { class: "status " + F.verdictInfo(r.verdict).level }, F.verdictInfo(r.verdict).text) },
+        { label: "Valid / recordings", get: (r) => r.n_recordings != null ? `${r.n_valid} / ${r.n_recordings}` : null, cls: "num" },
+        { label: "Checked", get: (r) => F.utc(r.checked_utc) },
+        { label: "Last trained model", get: (r) => (r.last_training || {}).bundle },
+      ], d.datasets, { label: "data sets" }) : empty("No data sets yet. Create one above.")));
+  } catch (e) { clear(body).append(errorBox(e)); }
+}
+
+function jobPanel(job, onDone) {
+  const box = h("div", { class: "progress", "aria-live": "polite" });
+  const title = h("h3"), stage = h("p"), log = h("pre", { class: "log", tabindex: "0", "aria-label": "job output" });
+  const cancel = h("button", { type: "button", class: "secondary" }, "Cancel");
+  cancel.addEventListener("click", async () => { cancel.disabled = true; try { await api(`/api/jobs/${job.job_id}/cancel`, { method: "POST" }); } catch (e) { box.append(errorBox(e)); } });
+  box.append(title, stage, cancel, log);
+  const tick = async () => {
+    let j;
+    try { j = await api(`/api/jobs/${job.job_id}`); } catch (e) { clearInterval(timer); box.append(errorBox(e)); return; }
+    title.textContent = `${j.kind === "train" ? "Training" : "Check"} · ${j.status}`;
+    stage.textContent = "Stage: " + F.jobStage(j.stage);
+    log.textContent = (j.log || []).slice(-60).join("\n");
+    log.scrollTop = log.scrollHeight;
+    cancel.hidden = j.status !== "running";
+    if (j.status !== "running") { clearInterval(timer); if (onDone) onDone(j); }
+  };
+  const timer = setInterval(tick, 1500);
+  tick();
+  return box;
+}
+
+async function viewDataset(name) {
+  const root = clear($("view-dataset"));
+  if (!name) { root.append(card("Data set", empty("Choose a data set on the Datasets screen."))); return; }
+  root.append(h("h1", { tabindex: "-1", class: "view-title" }, "Data set ", h("code", name)), loading());
+  let d;
+  try { d = await api(`/api/datasets/${name}`); } catch (e) { root.lastChild.remove(); root.append(errorBox(e)); return; }
+  root.lastChild.remove();
+  const r = d.readiness, v = F.verdictInfo(r && r.verdict);
+  root.append(h("div", { class: "banners" }, h("div", { class: "banner " + v.level, dataset: { code: (r && r.verdict) || "UNCHECKED" } }, v.text)));
+  const jobs = h("div");
+  const check = h("button", { type: "button" }, "Check data set");
+  const train = h("button", { type: "button", disabled: !(r && r.verdict === "READY_TO_TRAIN") }, "Train models");
+  const quick = h("input", { type: "checkbox", id: "quick" });
+  const run = async (kind) => {
+    clear(jobs);
+    try {
+      const body = kind === "train" ? JSON.stringify({ quick: quick.checked }) : undefined;
+      const j = await api(`/api/datasets/${name}/${kind}`, { method: "POST", headers: body ? { "Content-Type": "application/json" } : {}, body });
+      jobs.append(jobPanel(j, () => viewDataset(name)));
+    } catch (e) { jobs.append(errorBox(e)); }
+  };
+  check.addEventListener("click", () => run("check"));
+  train.addEventListener("click", () => run("train"));
+  root.append(card("Steps",
+    h("ol", { class: "steps" },
+      h("li", "Copy the recordings into ", h("code", d.folder + "\\recordings"), " (EDF, BDF, GDF, BrainVision, EEGLAB, FIF; any sub-folders, BIDS works)."),
+      h("li", "Fill ", h("code", "participants.csv"), " (Appendix-1 sheet: participant ID only, HAM-A, MADRS, biotype label and label source). Adjust ", h("code", "dataset.yaml"), " only if needed (mains frequency, EOG / non-EEG channels)."),
+      h("li", "Check the data set and fix what the report lists."),
+      h("li", "Train. The new model becomes the served model; restart from the Models screen.")),
+    h("div", { class: "actions" }, check, train, h("label", { class: "check", for: "quick" }, quick, " quick smoke run (3 epochs)")), jobs));
+  if (d.spec_error) root.append(card("dataset.yaml", errorBox(d.spec_error)));
+  if (!r) return;
+  if ((r.blocking || []).length) root.append(card("Must be fixed", h("ul", r.blocking.map((b) => h("li", b)))));
+  if ((r.warnings || []).length) root.append(card("Warnings", h("ul", r.warnings.map((w) => h("li", w)))));
+  const m = r.montage || {}, c = r.cortical || {}, pr = r.participants || {};
+  root.append(card("Readiness report", kvGrid([
+    ["Checked", F.utc(r.checked_utc), `${r.seconds} s · profile ${r.profile}`],
+    ["Recordings", `${r.n_valid} valid of ${r.n_recordings}`], ["Sampling rates (Hz: files)", JSON.stringify(r.sampling_rates_hz)],
+    ["Duration (s)", r.duration_s && r.duration_s.median != null ? `min ${r.duration_s.min} · median ${r.duration_s.median} · max ${r.duration_s.max}` : null],
+    ["Montage", `${m.decision || "—"}: ${m.montage || "—"}`, m.file ? `written to ${m.file} (status ASSUMED - check it)` : null],
+    ["Cortical nodes", c.n_labels ? `${c.n_labels} regions · ${c.method} · operator ${F.shortHash(c.operator_hash, 10)}` : null],
+    ["Recorded EOG", r.eog ? `${r.eog.files_with_eog} of ${r.eog.files} files` : null],
+    ["Participant sheet", r.participants ? `${pr.n_rows} rows · ${pr.n_labelled} labelled · HAM-A ${(pr.n_with_scale || {}).ham_a_total ?? 0} · MADRS ${(pr.n_with_scale || {}).madrs_total ?? 0}` : "none"],
+    ["Label provenance", r.label_provenance], ["Class counts", Object.entries(r.class_counts || {}).map(([k, n]) => `${labelOf(k)} ${n}`).join(", ")],
+    ["Trainable classes", (r.classes_trainable || []).map(labelOf).join(", ")],
+    ["Last training", (d.last_training || {}).bundle, (d.last_training || {}).finished_utc ? F.utc(d.last_training.finished_utc) : null]])));
+  if ((r.rejected || []).length) root.append(card(`Rejected recordings (${r.rejected.length})`,
+    table([{ label: "File", get: (x) => x.path }, { label: "Reason", get: (x) => x.reason }], r.rejected.slice(0, 200), { label: "rejected recordings", cls: "dense" })));
+}
+
+// ---------------------------------------------------------------- view: models
+async function viewModels() {
+  const root = clear($("view-models"));
+  root.append(h("h1", { tabindex: "-1", class: "view-title" }, "Models"),
+    h("p", { class: "muted" }, "Every results bundle under experiments/. The active model is the one start.py serves; switching restarts the server on it."), loading());
+  let d;
+  try { d = await api("/api/models"); } catch (e) { root.lastChild.remove(); root.append(errorBox(e)); return; }
+  root.lastChild.remove();
+  const msg = h("div", { role: "status" });
+  const activate = async (name) => {
+    clear(msg);
+    try {
+      const r = await api(`/api/models/${encodeURIComponent(name)}/activate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restart: d.supervised }) });
+      msg.append(h("div", { class: "banner ok" }, r.message));
+      if (r.restarting) setTimeout(() => location.reload(), 12000);
+      else viewModels();
+    } catch (e) { msg.append(errorBox(e)); }
+  };
+  root.append(msg, card(null, d.models.length ? table([
+    { label: "Bundle", get: (m) => h("code", m.name) },
+    { label: "Data", get: (m) => `${m.cohort}${m.synthetic ? " (SYNTHETIC)" : ""}${m.quick ? " · quick" : ""}` },
+    { label: "Montage / nodes", get: (m) => `${m.montage} (${m.n_channels} ch) · ${m.node_definition}` },
+    { label: "Subjects / classes", get: (m) => `${m.n_subjects} / ${(m.class_names || []).length}`, cls: "num" },
+    { label: "Labels", get: (m) => m.label_provenance },
+    { label: "Held-out macro-F1 [95 % CI]", get: (m) => `${F.num(m.primary_macro_f1)} ${F.ci(m.primary_ci[0], m.primary_ci[1])}`, cls: "num" },
+    { label: "Created", get: (m) => F.utc(m.created_utc) },
+    { label: "", get: (m) => m.served ? h("span", { class: "status ok" }, "served now") : (() => {
+      const b = h("button", { type: "button", class: "secondary" }, m.active ? "Active (restart to serve)" : "Serve this model");
+      b.addEventListener("click", () => activate(m.name));
+      return b;
+    })() },
+  ], d.models, { label: "models" }) : empty("No results bundles yet. Train a data set on the Datasets screen.")));
 }
 
 // ---------------------------------------------------------------- view: history
@@ -514,15 +691,17 @@ async function viewAbout() {
 }
 
 // ---------------------------------------------------------------- router
-const VIEWS = { run: null, result: viewResult, history: viewHistory, pipeline: viewPipeline, experiments: viewExperiments,
-  benchmark: viewBenchmark, audit: viewAudit, about: viewAbout };
+const VIEWS = { run: null, result: viewResult, history: viewHistory, datasets: viewDatasets, dataset: viewDataset,
+  models: viewModels, pipeline: viewPipeline, experiments: viewExperiments, benchmark: viewBenchmark, audit: viewAudit,
+  about: viewAbout };
+const PARENT = { result: "history", dataset: "datasets" };
 
 async function route() {
   const { view, arg } = F.parseRoute(location.hash);
   for (const name of Object.keys(VIEWS)) {
     $("view-" + name).hidden = name !== view;
     const link = document.querySelector(`nav a[data-view="${name}"]`);
-    if (link) link.setAttribute("aria-current", name === view || (view === "result" && name === "history") ? "page" : "false");
+    if (link) link.setAttribute("aria-current", name === view || PARENT[view] === name ? "page" : "false");
   }
   if (VIEWS[view]) await VIEWS[view](arg);
   const title = $("view-" + view).querySelector(".view-title");
@@ -539,6 +718,7 @@ function wire() {
   ["dragleave", "drop"].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
   drop.addEventListener("drop", (e) => setFile(e.dataTransfer.files[0]));
   $("subject").addEventListener("input", updateGo);
+  F.SCALES.forEach((sc) => $(sc.key).addEventListener("input", updateGo));
   $("server-path").addEventListener("input", updateGo);
   document.querySelectorAll('input[name="source"]').forEach((r) => r.addEventListener("change", updateGo));
   $("run-form").addEventListener("submit", startRun);

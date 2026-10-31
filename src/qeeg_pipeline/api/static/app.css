@@ -153,3 +153,20 @@ table.dense td, table.dense th { padding: 4px 8px; font-size: 12.5px; white-spac
   body { background: #fff; color: #000; }
   .card { border-color: #999; break-inside: avoid; }
 }
+
+/* v2: data sets, models, scales, cortical map */
+.banner.ok { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
+.status.ok { color: var(--ok); }
+.status.warn, .status.not_ready, .status.cancelled { color: var(--warn); }
+.status.bad { color: var(--bad); }
+fieldset.scales { border: 1px dashed var(--line); border-radius: var(--radius); padding: 8px 12px; margin: 12px 0 0; }
+fieldset.scales legend { font-size: 13px; padding: 0 4px; }
+fieldset.scales input { max-width: 8em; }
+.log { max-height: 280px; overflow: auto; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius);
+       padding: 8px; font: 12px/1.4 var(--mono); white-space: pre-wrap; word-break: break-word; }
+ol.steps { padding-left: 20px; margin: 0 0 12px; display: grid; gap: 6px; }
+label.inline { display: inline-flex; gap: 8px; align-items: center; margin: 4px 0 8px; }
+.brainmap { max-width: 380px; }
+.brain-outline { fill: none; stroke: var(--line); stroke-width: 1.5; }
+.brain-midline { stroke: var(--line); stroke-dasharray: 3 3; }
+.brain-node { fill: var(--chart-hi); stroke: var(--surface); stroke-width: 1; }

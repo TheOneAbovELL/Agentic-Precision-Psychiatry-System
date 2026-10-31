@@ -48,6 +48,37 @@ export function probabilityChart(pairs, predicted, labelOf = (k) => k) {
     { max: 1, title: "class probabilities", fmt: (v) => (100 * v).toFixed(1) + " %", labelWidth: 210 });
 }
 
+/**
+ * Top-down map of cortical regions: nodes [{name, x, y, value}] with x = left-right and y = posterior-anterior
+ * (fsaverage / MNI millimetres, anterior at the top). Shade = value relative to the shown range; every dot has a
+ * <title> with its name and value, and the description lists the five highest regions.
+ */
+export function brainMap(nodes, opts = {}) {
+  const fmt = opts.fmt || ((v) => v.toFixed(3));
+  const vals = nodes.map((n) => n.value).filter((v) => typeof v === "number");
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  const size = 360, pad = 24, span = 150;                 // +-75 mm covers the cortex left-right
+  const px = (x) => size / 2 + (x / span) * (size - 2 * pad);
+  const py = (y) => size / 2 - ((y + 18) / (span + 30)) * (size - 2 * pad);   // the cortex spans ~ -105..+70 mm
+  const top5 = [...nodes].filter((n) => typeof n.value === "number").sort((a, b) => b.value - a.value).slice(0, 5);
+  const svg = s("svg", { viewBox: `0 0 ${size} ${size}`, class: "chart brainmap", role: "img", "aria-label": opts.title || "cortical map" },
+    s("title", opts.title || "cortical map"),
+    s("desc", "Highest: " + top5.map((n) => `${n.name} ${fmt(n.value)}`).join("; ")),
+    s("ellipse", { cx: size / 2, cy: size / 2, rx: size / 2 - 8, ry: size / 2 - 4, class: "brain-outline" }),
+    s("line", { x1: size / 2, x2: size / 2, y1: 6, y2: size - 6, class: "brain-midline" }),
+    s("text", { x: size / 2, y: 14, "text-anchor": "middle", class: "chart-tick" }, "anterior"),
+    s("text", { x: 10, y: size / 2, class: "chart-tick" }, "L"),
+    s("text", { x: size - 18, y: size / 2, class: "chart-tick" }, "R"));
+  for (const n of nodes) {
+    const t = typeof n.value === "number" && hi > lo ? (n.value - lo) / (hi - lo) : 0;
+    svg.append(s("circle", { cx: px(n.x).toFixed(1), cy: py(n.y).toFixed(1), r: 7, class: "brain-node", "fill-opacity": (0.12 + 0.88 * t).toFixed(3) },
+      s("title", `${n.name}: ${typeof n.value === "number" ? fmt(n.value) : "—"}`)));
+  }
+  return h("figure", { class: "chart-fig" }, svg,
+    h("figcaption", `${opts.caption || ""} Shade: lowest ${vals.length ? fmt(lo) : "—"} (light) to highest ${vals.length ? fmt(hi) : "—"} (dark). `
+      + "Medial regions overlap in this top-down view; hover a dot for its name."));
+}
+
 /** Confusion matrix as a shaded grid with counts. labels: class ids, m: rows = true, cols = predicted. */
 export function confusionChart(labels, m, labelOf = (k) => k) {
   const n = labels.length, cell = 34, left = 150, top = 120;

@@ -4,6 +4,15 @@ data/interim/*
 data/processed/*
 !data/**/.gitkeep
 
+# Real data sets dropped in for onboarding, and everything derived from them that names participants (patient data:
+# never committed). Generated montages and cortical operators describe the cap only and may be committed.
+data/datasets/*
+!data/datasets/.gitkeep
+!data/datasets/README.md
+data/metadata/ds_*/
+configs/profiles/ds_*.yaml
+experiments/ACTIVE
+
 # Model checkpoints and large experiment artefacts
 models/checkpoints/*
 !models/checkpoints/.gitkeep

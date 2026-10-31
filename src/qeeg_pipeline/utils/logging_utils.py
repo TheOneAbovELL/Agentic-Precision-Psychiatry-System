@@ -27,3 +27,17 @@ def setup_logging(level: int | str = "INFO", log_file: str | Path | None = None)
             setattr(fh, _MARK, True)
             root.addHandler(fh)
     return root
+
+
+def close_log_files(under: str | Path) -> int:
+    """Close and detach every file handler writing below ``under`` (a finished run's ``run.log``); on Windows an
+    open handler would keep the run folder locked for the rest of the process. Returns how many were closed."""
+    base = Path(under).resolve()
+    root = logging.getLogger()
+    closed = 0
+    for h in list(root.handlers):
+        if isinstance(h, logging.FileHandler) and (Path(h.baseFilename) == base or base in Path(h.baseFilename).parents):
+            root.removeHandler(h)
+            h.close()
+            closed += 1
+    return closed

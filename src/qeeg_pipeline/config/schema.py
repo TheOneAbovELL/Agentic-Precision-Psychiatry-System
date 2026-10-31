@@ -57,7 +57,19 @@ class DataConfig(_Base):
     sampling_rate_hz: float | None = None          # expected rate, if the dataset fixes one
     min_duration_s: float | None = None
     conditions: list[str] | None = None
+    file_glob: str | None = None                   # keep only recordings whose relative path matches (e.g. *task-restEC*)
+    eog_channels: list[str] | None = None         # recorded EOG channels by file name; null -> detected by name/type
+    eog_bipolar: dict[str, list[str]] = {}         # derived EOG = first - second, e.g. {VEOG: [VPVA, VNVB]} (TDBRAIN)
+    ignore_channels: list[str] = []                # further non-EEG channels to drop by exact file name (logged)
     validation: ValidationConfig = ValidationConfig()
+
+    @field_validator("eog_bipolar")
+    @classmethod
+    def _eog_bipolar(cls, v: dict[str, list[str]]) -> dict[str, list[str]]:
+        for name, pair in v.items():
+            if len(pair) != 2 or pair[0] == pair[1]:
+                raise ValueError(f"data.eog_bipolar.{name} must be [positive, negative] with two different channels")
+        return v
 
 
 # ---- preprocess ----------------------------------------------------------------------------------
@@ -85,10 +97,18 @@ class IcaConfig(_Base):
     max_fit_samples: int | None = Field(None, ge=1000)  # raise decim so ICA fits on at most this many samples (long recordings)
     max_iter: int = Field(500, ge=1)
     max_components_removed: int | None = Field(None, ge=0)
-    eog_corr_threshold: float | None = Field(None, gt=0, le=1)   # |corr| with the frontal EOG proxy
+    eog_corr_threshold: float | None = Field(None, gt=0, le=1)   # |corr| with recorded EOG or the frontal proxy
+    eog_source: str = "auto"                            # auto (recorded EOG if the file has it, else proxy) | recorded | proxy
     eog_proxy_channels: list[str] | None = None         # default: channels whose name starts with Fp
     icalabel_reject_labels: list[str] | None = None
     icalabel_min_probability: float | None = Field(None, ge=0, le=1)
+
+    @field_validator("eog_source")
+    @classmethod
+    def _eog_source(cls, v: str) -> str:
+        if v not in ("auto", "recorded", "proxy"):
+            raise ValueError("preprocess.ica.eog_source must be auto, recorded or proxy")
+        return v
 
 
 class EpochConfig(_Base):
@@ -170,6 +190,27 @@ class GraphConfig(_Base):
     self_loops: bool = False                            # add identity (the GCN layer adds its own by default)
 
 
+class CorticalConfig(_Base):
+    """Cortical nodes (D-033): sensor EEG -> cortical regions of a surface atlas with a template inverse operator.
+
+    The operator is a fixed linear map (regions x channels) per montage, built once from MNE's fsaverage template
+    (``scripts/build_cortical_operator.py``) and stored under ``operator_dir``; at run time no anatomy is needed."""
+    atlas: str = "aparc"                                # FreeSurfer annotation on fsaverage: aparc = Desikan-Killiany (68)
+    method: str = "eLORETA"                             # eLORETA | sLORETA | dSPM | MNE (fixed-orientation, linear)
+    snr: float = Field(3.0, gt=0)                       # lambda2 = 1 / snr^2 (MNE's default for averaged data is 3)
+    exclude_labels: list[str] = ["unknown", "corpuscallosum"]   # medial-wall pseudo-labels, not cortex
+    position_template: str = "colin27_1005"             # electrode positions MNE aligns to the fsaverage head (was standard_1005)
+    operator_dir: str = "configs/cortical"
+    auto_build: bool = True                             # build a missing operator if the fsaverage template is present
+
+    @field_validator("method")
+    @classmethod
+    def _method(cls, v: str) -> str:
+        if v not in ("eLORETA", "sLORETA", "dSPM", "MNE"):
+            raise ValueError("features.cortical.method must be eLORETA, sLORETA, dSPM or MNE")
+        return v
+
+
 class FeaturesConfig(_Base):
     bands_hz: dict[str, list[float]]
     psd: PsdConfig = PsdConfig()
@@ -177,15 +218,16 @@ class FeaturesConfig(_Base):
     connectivity: ConnectivityConfig = ConnectivityConfig()
     nonlinear: NonlinearConfig = NonlinearConfig()
     graph: GraphConfig = GraphConfig()
-    node_connectivity_strength: bool = True             # add per-channel mean connectivity per band to node features
-    node_definition: str = "electrode"                  # GCN graph nodes: electrode | region (montage regions, D-022)
+    node_connectivity_strength: bool = True             # add per-node mean connectivity per band to node features
+    node_definition: str = "electrode"                  # electrode | region (montage regions, D-022) | cortical (D-033)
+    cortical: CorticalConfig = CorticalConfig()
     families_enabled: list[str] = ["spectral", "connectivity", "nonlinear"]
 
     @field_validator("node_definition")
     @classmethod
     def _node_definition(cls, v: str) -> str:
-        if v not in ("electrode", "region"):
-            raise ValueError("features.node_definition must be electrode or region")
+        if v not in ("electrode", "region", "cortical"):
+            raise ValueError("features.node_definition must be electrode, region or cortical")
         return v
 
     @field_validator("families_enabled")
@@ -473,10 +515,11 @@ class ProjectConfig(_Base):
     def preprocess_hash_for(self, montage: Any) -> str:
         """Hash of everything that shapes the processed signal for ``montage`` (the montage actually used,
         which a script may pass instead of ``data.montage``): the montage's name and signal content
-        (channels, aliases, positions - D-021) and the preprocess section. Validation policy
-        (data.validation) and paths are deliberately excluded."""
+        (channels, aliases, positions - D-021), the preprocess section and the recorded-EOG settings the ICA
+        rule uses. Validation policy (data.validation) and paths are deliberately excluded."""
         return config_hash({"montage": montage.name, "montage_signal": montage.signal_hash,
-                            "preprocess": self.preprocess.model_dump(mode="json")})
+                            "preprocess": self.preprocess.model_dump(mode="json"),
+                            "eog": {"channels": self.data.eog_channels, "bipolar": self.data.eog_bipolar}})
 
     @property
     def preprocess_hash(self) -> str:
@@ -486,8 +529,12 @@ class ProjectConfig(_Base):
 
     def features_hash_for(self, montage: Any) -> str:
         """Hash of the features section plus the montage regions and homologous pairs, which shape the
-        regional and asymmetry features (D-021). Stored in every feature artifact and checkpoint."""
-        return config_hash({"features": self.features.model_dump(mode="json"), "montage_layout": montage.layout_hash})
+        regional and asymmetry features (D-021). Stored in every feature artifact and checkpoint. With cortical
+        nodes (D-033) the electrode positions shape the inverse operator, so the montage's signal hash joins."""
+        parts: dict[str, Any] = {"features": self.features.model_dump(mode="json"), "montage_layout": montage.layout_hash}
+        if self.features.node_definition == "cortical":
+            parts["montage_signal"] = montage.signal_hash
+        return config_hash(parts)
 
     def section_hash(self, *sections: str) -> str:
         """Hash of selected stages only (e.g. data+preprocess), so an API port change does not

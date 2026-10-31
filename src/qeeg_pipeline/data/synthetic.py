@@ -268,6 +268,22 @@ def write_recording(raw: mne.io.BaseRaw, path_stem: Path, fmt: str) -> Path:
     raise ValueError(f"unsupported file_format '{fmt}' (use edf or fif)")
 
 
+def synthetic_participants(meta: pd.DataFrame, seed: int) -> pd.DataFrame:
+    """An Appendix-1 participant sheet for a synthetic cohort, so the clinical-scale path is exercised end to end.
+
+    Age, sex and the HAM-A / MADRS totals are drawn at random and INDEPENDENTLY of the class: no association between
+    scales and subtypes exists in synthetic data, and none may be reported. Every row says it is synthetic."""
+    rng = np.random.default_rng([seed, 2026])
+    n = len(meta)
+    return pd.DataFrame({
+        "participant_id": meta["subject_id"], "recording_file": meta["path"], "recording_condition": "resting_eyes_closed",
+        "age_years": rng.integers(18, 61, n), "sex": rng.choice(["male", "female"], n),
+        "ham_a_total": rng.integers(4, 36, n), "madrs_total": rng.integers(4, 46, n),
+        "biotype_label": meta["archetype"], "label_source": "other",
+        "label_source_other": "synthetic generator (SYNTHETIC DATA)",
+        "remarks": "SYNTHETIC - generated recording, not a person; scales drawn at random"})
+
+
 def generate_cohort(cfg: SyntheticConfig, montage: Montage, out_dir: str | Path, *,
                     fs: float | None = None, duration_s: float | None = None,
                     subjects_per_archetype: int | None = None) -> pd.DataFrame:
@@ -297,6 +313,7 @@ def generate_cohort(cfg: SyntheticConfig, montage: Montage, out_dir: str | Path,
             logger.info("wrote %s (%s, %s)", path.name, arche.name, path.stat().st_size // 1024)
     meta = pd.DataFrame(rows)
     meta.to_csv(out / "metadata.csv", index=False)
+    synthetic_participants(meta, cfg.seed).to_csv(out / "participants.csv", index=False)
     formats_written = sorted({Path(p).suffix.lstrip(".") for p in meta["path"]})
     (out / "synthetic_config.json").write_text(
         json.dumps({"config_hash": config_hash(cfg), "fs_hz": fs, "duration_s": duration_s,

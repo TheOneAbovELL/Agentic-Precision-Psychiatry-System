@@ -141,7 +141,8 @@ def _summary(r: dict[str, Any]) -> dict[str, Any]:
             "watermarked": (r.get("report") or {}).get("watermarked"), "watermark": rec.get("watermark"),
             "low_confidence_flag": rec.get("low_confidence_flag"), "task_dependent": rec.get("task_dependent"),
             "qc_status": (pred.get("qc") or {}).get("status"),
-            "total_s": (r.get("timing_s") or {}).get("total"), "error": r.get("error"), "mode": rec.get("mode")}
+            "total_s": (r.get("timing_s") or {}).get("total"), "error": r.get("error"), "mode": rec.get("mode"),
+            "clinical": r.get("clinical")}
 
 
 def _audit_row(r: dict[str, Any]) -> dict[str, Any]:
@@ -150,6 +151,26 @@ def _audit_row(r: dict[str, Any]) -> dict[str, Any]:
             "operator": r.get("operator"), "source": r.get("source"), "subject_id": (r.get("prediction") or {}).get("subject_id")
             or r.get("subject_id"), "input_sha256": (r.get("input") or {}).get("sha256"),
             "predicted_subtype": (r.get("prediction") or {}).get("predicted_subtype"), **prov}
+
+
+SCALE_LIMITS = {"ham_a_total": ("HAM-A", 56), "madrs_total": ("MADRS", 60)}
+
+
+def clinical_scales(values: dict[str, Any]) -> list[dict[str, Any]]:
+    """Rating scales entered for a run -> report rows; out-of-range or non-integer totals are refused (422)."""
+    out = []
+    for key, (title, hi) in SCALE_LIMITS.items():
+        v = values.get(key)
+        if v is None or v == "":
+            continue
+        try:
+            n = int(str(v).strip())
+        except ValueError:
+            raise HTTPException(422, f"{title} total must be a whole number 0-{hi}") from None
+        if not 0 <= n <= hi or str(v).strip().lstrip("+") != str(n):
+            raise HTTPException(422, f"{title} total must be a whole number 0-{hi}")
+        out.append({"key": key, "title": title, "value": n, "max": hi})
+    return out
 
 
 def _sha256_file(p: Path) -> str:
@@ -229,7 +250,7 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
             shutil.rmtree(work, ignore_errors=True)
 
     def _execute(rec: dict[str, Any], path: str, subject_id: str | None, synthetic: bool | None,
-                 upload: Path | None) -> dict[str, Any]:
+                 upload: Path | None, clinical: list[dict[str, Any]] | None = None) -> dict[str, Any]:
         """predict -> recommend -> report, recording the run (also on failure or cancellation)."""
         run_id = rec["run_id"]
         cancel = active.get(run_id, {}).get("cancel") or threading.Event()
@@ -254,6 +275,8 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
             else:                                  # a predict without stage reporting (stubs, older callers)
                 _stage(rec, "preprocess")
                 pred = predict(req).to_dict()
+            if clinical:
+                pred["clinical_scales"] = clinical      # entered by the clinician; shown in the report, never a model input
             t1 = time.perf_counter()
             if cancel.is_set():
                 raise _Cancelled()
@@ -317,16 +340,18 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
         return rec
 
     def _launch(rec: dict[str, Any], path: str, subject_id: str | None, synthetic: bool | None, upload: Path | None,
-                wait: bool) -> Any:
+                wait: bool, clinical: list[dict[str, Any]] | None = None) -> Any:
         cancel = threading.Event()
         with lock:
             active[rec["run_id"]] = {"cancel": cancel}
+        if clinical:
+            rec["clinical"] = clinical
         if wait:
-            return _execute(rec, path, subject_id, synthetic, upload)
+            return _execute(rec, path, subject_id, synthetic, upload, clinical)
 
         def job() -> None:
             try:
-                _execute(rec, path, subject_id, synthetic, upload)
+                _execute(rec, path, subject_id, synthetic, upload, clinical)
             except HTTPException:
                 pass                                # already recorded
 
@@ -367,8 +392,10 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
     @app.post("/api/analyze")
     async def analyze(request: Request, file: UploadFile = File(...), subject_id: str | None = Form(None),
                       synthetic: bool | None = Form(None), operator: str | None = Form(None),
-                      mode: str | None = Form(None)) -> Any:
+                      mode: str | None = Form(None), ham_a_total: str | None = Form(None),
+                      madrs_total: str | None = Form(None)) -> Any:
         from starlette.concurrency import run_in_threadpool
+        clinical = clinical_scales({"ham_a_total": ham_a_total, "madrs_total": madrs_total})   # 422 before any upload
         work = Path(state.work_dir) / "uploads"
         work.mkdir(parents=True, exist_ok=True)
         suffix = Path(file.filename or "upload.edf").suffix.lower()
@@ -390,16 +417,18 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
         sid = subject_id or f"subj-{digest[:10]}"             # pseudonymous default, never the file name
         rec = _new_record(request, "upload", operator, {"sha256": digest, "bytes": size, "suffix": suffix, "kept": True}, sid)
         if (mode or "").lower() == "async":
-            return _launch(rec, str(dest), sid, synthetic, dest, wait=False)
-        return await run_in_threadpool(_launch, rec, str(dest), sid, synthetic, dest, True)
+            return _launch(rec, str(dest), sid, synthetic, dest, wait=False, clinical=clinical)
+        return await run_in_threadpool(_launch, rec, str(dest), sid, synthetic, dest, True, clinical)
 
-    def analyze_path(request: Request, req: Any, wait: bool = True) -> Any:
+    def analyze_path(request: Request, req: Any, wait: bool = True, ham_a_total: str | None = None,
+                     madrs_total: str | None = None) -> Any:
+        clinical = clinical_scales({"ham_a_total": ham_a_total, "madrs_total": madrs_total})
         p = Path(state.resolve_input(req.path))   # 400/404 before any work is recorded
         info: dict[str, Any] = {"suffix": p.suffix.lower(), "kept": True}
         if p.is_file():                            # a directory input (e.g. a BIDS folder) has no single checksum
             info.update(sha256=_sha256_file(p), bytes=p.stat().st_size)
         rec = _new_record(request, "path", request.headers.get("x-operator"), info, req.subject_id)
-        return _launch(rec, req.path, req.subject_id, req.synthetic, None, wait)
+        return _launch(rec, req.path, req.subject_id, req.synthetic, None, wait, clinical)
 
     # `from __future__ import annotations` turns hints into strings FastAPI cannot resolve for a closure
     # variable, so the real request model is attached to the function's annotations explicitly.

@@ -22,6 +22,7 @@ import numpy as np
 import torch
 
 from qeeg_pipeline.config.schema import ProjectConfig
+from qeeg_pipeline.cortical import get_operator
 from qeeg_pipeline.evaluation.metrics import aggregate_epochs, softmax
 from qeeg_pipeline.features.assembly import FeatureArtifactError, check_compatible, extract_subject_features
 from qeeg_pipeline.montage import Montage
@@ -67,20 +68,32 @@ class PredictionResult:
     checkpoint_meta: dict[str, Any]
     timing_s: dict[str, float] = field(default_factory=dict)
     temperature: float = 1.0
+    node_definition: str = "electrode"
+    connectivity_nodes: list[str] = field(default_factory=list)          # row/column names of connectivity_mean
+    node_relative_power: dict[str, dict[str, float]] = field(default_factory=dict)   # node -> band -> subject mean
+    node_positions_mm: dict[str, list[float]] = field(default_factory=dict)          # cortical region centroids (MNI)
+    cortical: dict[str, Any] | None = None                                 # operator description (D-033)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
-def _subject_band_power(sf, montage: Montage) -> dict[str, dict[str, float]]:
+def _subject_band_power(sf, space: Montage) -> dict[str, dict[str, float]]:
+    """Relative band power per region of the feature node space (montage regions, or lobes for cortical nodes)."""
     out: dict[str, dict[str, float]] = {}
     rel_cols = [(i, n[4:]) for i, n in enumerate(sf.node_names) if n.startswith("rel_")]
-    for region, members in montage.regions.items():
-        idx = [montage.index(c) for c in members if c in montage.channels]
+    for region, members in space.regions.items():
+        idx = [space.index(c) for c in members if c in space.channels]
         if not idx:
             continue
         out[region] = {band: float(sf.node[:, idx, col].mean()) for col, band in rel_cols}
     return out
+
+
+def _node_relative_power(sf) -> dict[str, dict[str, float]]:
+    rel_cols = [(i, n[4:]) for i, n in enumerate(sf.node_names) if n.startswith("rel_")]
+    mean = sf.node.mean(axis=0)
+    return {node: {band: round(float(mean[j, col]), 5) for col, band in rel_cols} for j, node in enumerate(sf.space_nodes)}
 
 
 def predict_subject(path: str | Path, cfg: ProjectConfig, montage: Montage, checkpoint_path: str | Path, *,
@@ -134,6 +147,11 @@ def predict_subject(path: str | Path, cfg: ProjectConfig, montage: Montage, chec
     if list(sf.graph_node_names) != list(meta.get("graph_node_names") or montage.channels):
         raise InferenceError(f"graph nodes ({sf.node_definition}) differ from the checkpoint's "
                              f"({meta.get('node_definition', 'electrode')}): features config mismatch")
+    op_now = (sf.info.get("cortical") or {}).get("operator_hash")
+    op_ckpt = (meta.get("cortical") or {}).get("operator_hash")
+    if op_now != op_ckpt:
+        raise InferenceError(f"cortical operator {op_now} differs from the checkpoint's {op_ckpt}: the model was trained "
+                             "on a different source projection (rebuild or retrain)")
     timing["features"] = round(time.perf_counter() - t2, 3)
 
     step("model")
@@ -155,6 +173,11 @@ def predict_subject(path: str | Path, cfg: ProjectConfig, montage: Montage, chec
     timing["model"] = round(time.perf_counter() - t3, 3)
     timing["total"] = round(time.perf_counter() - t0, 3)
 
+    space, positions = montage, {}
+    if sf.node_definition == "cortical":
+        op = get_operator(montage, cfg.features.cortical)
+        space = op.node_montage()
+        positions = {lab: [round(float(v), 1) for v in xyz] for lab, xyz in zip(op.labels, op.centroids_mm)}
     conn_label = "alpha" if "alpha" in sf.band_names else (sf.band_names[0] if sf.band_names else "")
     conn_mean = sf.conn[:, sf.band_names.index(conn_label)].mean(axis=0).round(4).tolist() if sf.band_names else None
     result = PredictionResult(
@@ -163,15 +186,17 @@ def predict_subject(path: str | Path, cfg: ProjectConfig, montage: Montage, chec
         n_epochs=int(len(probs)), aggregation=cfg.model.subject_aggregation,
         epoch_probabilities=probs.round(4).tolist(),
         subject_features=dict(zip(sf.flat_names, sf.flat.mean(axis=0).astype(float).tolist())),
-        band_power_by_region=_subject_band_power(sf, montage), connectivity_mean=conn_mean,
+        band_power_by_region=_subject_band_power(sf, space), connectivity_mean=conn_mean,
         connectivity_label=f"{sf.connectivity_measure or 'connectivity'} {conn_label} (subject mean)",
         channels=list(montage.channels), montage=montage.name, channel_reduction=qc.channel_reduction,
         qc={k2: v for k2, v in qc.to_dict().items() if k2 not in ("steps", "ica_decisions", "psd_before", "psd_after")},
         synthetic=bool(sf.synthetic), checkpoint_id=ckpt.stem, checkpoint_meta={k2: meta[k2] for k2 in (
             "montage_name", "channel_hash", "config_hash", "feature_set_version", "preprocess_config_hash",
             "features_config_hash", "branches", "seed", "synthetic", "label_source", "label_provenance",
-            "node_definition") if k2 in meta},
-        timing_s=timing, temperature=temperature)
+            "node_definition", "cortical") if k2 in meta},
+        timing_s=timing, temperature=temperature, node_definition=sf.node_definition,
+        connectivity_nodes=list(sf.space_nodes), node_relative_power=_node_relative_power(sf),
+        node_positions_mm=positions, cortical=sf.info.get("cortical"))
     logger.info("%s -> %s (model confidence %.2f over %d epochs) in %.1f s", result.subject_id, result.predicted_subtype,
                 result.model_confidence, result.n_epochs, timing["total"])
     return result

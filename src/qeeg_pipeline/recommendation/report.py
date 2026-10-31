@@ -69,6 +69,26 @@ def band_power_chart(band_rel: dict[str, dict[str, float]]) -> str:
     return _png_b64(fig)
 
 
+def lobe_matrix(matrix: np.ndarray, nodes: list[str], lobes: dict[str, str | None]) -> tuple[np.ndarray, list[str]]:
+    """Mean connectivity between lobe x hemisphere groups (a 68-region matrix is unreadable on an A4 page)."""
+    groups: dict[str, list[int]] = {}
+    for i, n in enumerate(nodes):
+        lobe = lobes.get(n)
+        if lobe:
+            groups.setdefault(f"{lobe}-{n.rsplit('-', 1)[-1]}", []).append(i)
+    names = sorted(groups, key=lambda g: (g.endswith("-rh"), g))
+    out = np.zeros((len(names), len(names)))
+    for a, ga in enumerate(names):
+        for b, gb in enumerate(names):
+            block = matrix[np.ix_(groups[ga], groups[gb])]
+            if a == b:
+                k = len(groups[ga])
+                out[a, b] = (block.sum() - np.trace(block)) / max(k * (k - 1), 1)
+            else:
+                out[a, b] = block.mean()
+    return out, names
+
+
 def connectivity_chart(matrix: np.ndarray, channels: list[str], label: str) -> str:
     import matplotlib
     matplotlib.use("Agg")
@@ -86,11 +106,14 @@ def connectivity_chart(matrix: np.ndarray, channels: list[str], label: str) -> s
 def render_report(rec: Recommendation, *, qc: dict[str, Any] | None, band_rel: dict[str, dict[str, float]] | None,
                   conn_matrix: np.ndarray | None, channels: list[str] | None, conn_label: str = "connectivity",
                   montage_name: str = "", data_source_real: bool = False, generated_at: str | None = None,
-                  kb_verified: bool | None = None, kb_watermark: str | None = None, run_id: str | None = None) -> str:
+                  kb_verified: bool | None = None, kb_watermark: str | None = None, run_id: str | None = None,
+                  clinical: list[dict[str, Any]] | None = None, nodes: dict[str, Any] | None = None) -> str:
     """Render the self-contained HTML. ``data_source_real`` must be True only for real (non-synthetic) data.
     ``kb_verified`` / ``kb_watermark`` are the SERVER's knowledge of the knowledge base (VERIFIED in clinical_review;
     its banner text); when given they override whatever the recommendation object claims, so a client cannot talk
-    the watermark away. Without them the status recorded in the recommendation's provenance decides."""
+    the watermark away. Without them the status recorded in the recommendation's provenance decides.
+    ``clinical``: rating scales entered for this run ([{title, value, max, date?, rater?}]); ``nodes``: the feature
+    node set ({definition, n_labels, atlas_name, method, template, lobes} for cortical nodes, D-033)."""
     env = Environment(loader=FileSystemLoader(str(TEMPLATE_DIR)), autoescape=select_autoescape(["html"]))
     template = env.get_template("clinician_report.html")
     verified = (rec.mode == "clinical_review" and rec.provenance.knowledge_base_status == "VERIFIED") \
@@ -102,12 +125,19 @@ def render_report(rec: Recommendation, *, qc: dict[str, Any] | None, band_rel: d
     html = template.render(
         rec=rec, qc=qc or {}, montage_name=montage_name, show_watermark=show_watermark, banner=banner,
         band_png=band_power_chart(band_rel) if band_rel else None,
-        conn_png=connectivity_chart(conn_matrix, channels or [], conn_label) if conn_matrix is not None else None,
+        conn_png=connectivity_chart(*_conn_for_page(conn_matrix, channels or [], nodes), conn_label)
+        if conn_matrix is not None else None, clinical=clinical or [], nodes=nodes,
         generated_at=generated_at or datetime.now(UTC).isoformat(timespec="seconds"),
         required_sections=REQUIRED_SECTIONS, run_id=run_id, version=__version__,
     )
     check_report(html, expect_watermark=show_watermark)
     return html
+
+
+def _conn_for_page(matrix: np.ndarray, names: list[str], nodes: dict[str, Any] | None) -> tuple[np.ndarray, list[str]]:
+    if nodes and nodes.get("lobes") and len(names) > 40:
+        return lobe_matrix(np.asarray(matrix, float), names, nodes["lobes"])
+    return np.asarray(matrix, float), names
 
 
 def check_report(html: str, expect_watermark: bool | None = None) -> None:

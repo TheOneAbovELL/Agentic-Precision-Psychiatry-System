@@ -94,11 +94,47 @@ export function validSubjectId(sid) {
 }
 
 /** Route from location.hash: "#/runs/abc" -> {view: "runs", arg: "abc"}. Unknown views fall back to "run". */
-export const VIEWS = ["run", "result", "history", "pipeline", "experiments", "benchmark", "audit", "about"];
+export const VIEWS = ["run", "result", "history", "datasets", "dataset", "models", "pipeline", "experiments", "benchmark",
+  "audit", "about"];
+const ARG_RULE = { dataset: /^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/ };
 
 export function parseRoute(hash) {
   const parts = String(hash || "").replace(/^#\/?/, "").split("/").filter(Boolean);
   const view = VIEWS.includes(parts[0]) ? parts[0] : "run";
-  const arg = parts[1] && /^[a-f0-9]{1,24}$/.test(parts[1]) ? parts[1] : null;
+  const rule = ARG_RULE[view] || /^[a-f0-9]{1,24}$/;
+  const arg = parts[1] && rule.test(parts[1]) ? parts[1] : null;
   return { view, arg };
+}
+
+/** A rating-scale total as typed: "" (not entered) or a whole number 0..max (the server re-checks). */
+export function validScale(value, max) {
+  const v = String(value ?? "").trim();
+  return v === "" || (/^\d{1,2}$/.test(v) && Number(v) <= max);
+}
+
+export const SCALES = [{ key: "ham_a_total", title: "HAM-A", max: 56 }, { key: "madrs_total", title: "MADRS", max: 60 }];
+
+/** Data-set readiness verdict -> banner level and plain text (the verdict itself comes from the server). */
+export function verdictInfo(verdict) {
+  const map = {
+    READY_TO_TRAIN: { level: "ok", text: "Ready to train" },
+    READY_FOR_INFERENCE: { level: "warn", text: "Usable for analysis only - no usable labels for training yet" },
+    BLOCKED: { level: "bad", text: "Blocked - fix the listed items, then check again" },
+  };
+  return map[verdict] || { level: "warn", text: verdict ? String(verdict) : "Not checked yet" };
+}
+
+/** Valid data-set name (same rule as the server). */
+export function validDatasetName(name) {
+  return /^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/.test(String(name || ""));
+}
+
+export const JOB_STAGES = { "check:headers": "Reading recording headers", "check:montage": "Matching the montage",
+  "check:cortical": "Cortical operator", "check:validate": "Validating recordings and the participant sheet",
+  preprocess: "Preprocessing every recording", features: "Extracting features", experiments: "Training and evaluating models",
+  done: "Done", headers: "Reading recording headers", montage: "Matching the montage", cortical: "Cortical operator",
+  validate: "Validating recordings and the participant sheet" };
+
+export function jobStage(stage) {
+  return stage ? JOB_STAGES[stage] || stage : DASH;
 }

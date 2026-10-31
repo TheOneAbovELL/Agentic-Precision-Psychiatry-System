@@ -21,7 +21,7 @@ import pandas as pd
 from scipy.signal import welch
 
 from qeeg_pipeline.config.schema import ProjectConfig
-from qeeg_pipeline.data.loader import LoadError, align_to_montage, load_recording, validate_recording
+from qeeg_pipeline.data.loader import LoadError, align_to_montage, eog_signals, load_recording, validate_recording
 from qeeg_pipeline.montage import Montage
 from qeeg_pipeline.preprocessing.bad_channels import detect_bad_channels, interpolate_bad_channels
 from qeeg_pipeline.preprocessing.base import PreprocessingError
@@ -33,7 +33,7 @@ from qeeg_pipeline.utils.names import safe_name
 logger = logging.getLogger(__name__)
 
 PROCESSED_FORMAT_VERSION = 1
-PSD_FMAX_HZ = 45.0
+PSD_FMAX_HZ = 50.0
 
 
 @dataclass
@@ -60,6 +60,8 @@ class QCRecord:
     ica_n_components: int | None = None
     ica_removed: list[int] = field(default_factory=list)
     ica_iclabel_available: bool | None = None
+    eog_channels: list[str] = field(default_factory=list)   # recorded EOG / derivations available to ICA
+    ica_eog_source: str | None = None                        # recorded | proxy | none (what the EOG rule used)
     epochs_total: int | None = None
     epochs_kept: int | None = None
     epochs_dropped: int | None = None
@@ -85,7 +87,7 @@ class QCRecord:
             "interpolated": "|".join(self.channels_interpolated), "reference": self.reference or "",
             "ica_n_components": self.ica_n_components, "ica_n_removed": len(self.ica_removed),
             "ica_removed": "|".join(map(str, self.ica_removed)),
-            "ica_iclabel_available": self.ica_iclabel_available,
+            "ica_iclabel_available": self.ica_iclabel_available, "ica_eog_source": self.ica_eog_source or "",
             "epochs_total": self.epochs_total, "epochs_kept": self.epochs_kept, "epochs_dropped": self.epochs_dropped,
             "total_time_s": round(sum(self.timing_s.values()), 2), "output_path": self.output_path or "",
         }
@@ -161,11 +163,15 @@ def preprocess_recording(path: str | Path, cfg: ProjectConfig, montage: Montage,
         qc.validation_notes, qc.channel_reduction = res.warnings, res.reduced
         if not res.ok:
             return fail("validate", res.reason_text())
+        eog = eog_signals(raw, res)
+        qc.eog_channels = res.eog_names
         raw = align_to_montage(raw, res, montage)
         qc.timing_s["load_validate"] = round(time.perf_counter() - t0, 3)
 
         t0 = time.perf_counter()
         raw, log = filter_and_resample(raw, pre)
+        if eog is not None:
+            eog, _ = filter_and_resample(eog, pre)     # same filters and rate, so it stays sample-aligned
         qc.steps.append(log.to_dict())
         qc.sfreq_out = log.details["sfreq_out"]
         qc.psd_before = _mean_psd(raw)
@@ -186,11 +192,11 @@ def preprocess_recording(path: str | Path, cfg: ProjectConfig, montage: Montage,
 
         t0 = time.perf_counter()
         raw, log, dec = run_ica(raw, pre.ica, seed=seed, n_interpolated=len(qc.channels_interpolated),
-                                average_reference=(pre.reference.lower() == "average"))
+                                average_reference=(pre.reference.lower() == "average"), eog=eog)
         qc.steps.append(log.to_dict())
         if dec is not None:
             qc.ica_n_components, qc.ica_removed = dec.n_components, dec.removed
-            qc.ica_iclabel_available = dec.iclabel_available
+            qc.ica_iclabel_available, qc.ica_eog_source = dec.iclabel_available, dec.eog_source
             qc.ica_decisions = dec.to_dict()["decisions"]
         else:
             qc.ica_n_components, qc.ica_iclabel_available = 0, False

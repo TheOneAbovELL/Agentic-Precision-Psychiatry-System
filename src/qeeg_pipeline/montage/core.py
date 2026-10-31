@@ -1,4 +1,4 @@
-"""Montage registry: the single source of truth for channel names, aliases, pairs and regions.
+﻿"""Montage registry: the single source of truth for channel names, aliases, pairs and regions.
 
 Nothing else in the project may assume a channel count. Every shape is derived from
 ``len(montage.channels)``. See docs/montage_upgrade.md for how to add a montage.
@@ -16,7 +16,7 @@ import yaml
 
 from qeeg_pipeline.paths import MONTAGE_DIR  # noqa: E402
 
-VALID_STATUS = {"CONFIRMED", "ASSUMED", "TEST"}
+VALID_STATUS = {"CONFIRMED", "ASSUMED", "TEST", "TEMPLATE"}   # TEMPLATE: cortical node set (cortical.py)
 
 _PREFIX_RE = re.compile(r"^EEG[\s_\-]*", re.IGNORECASE)
 _SUFFIX_RE = re.compile(r"[\s_\-](REF|LE|AR|AVG|AV|A1|A2|M1|M2|LM|RM)$", re.IGNORECASE)
@@ -241,17 +241,26 @@ def reduce_montage(source: Montage, target: Montage) -> list[str]:
     return [source.canonical(c) for c in target.channels]  # type: ignore[misc]
 
 
-def dig_montage(montage: Montage):
-    """MNE DigMontage with 3-D positions for ``montage`` (needs only MNE's bundled templates)."""
+def dig_montage(montage: Montage, template_name: str | None = None):
+    """MNE DigMontage with 3-D positions for ``montage`` (needs only MNE's bundled templates).
+
+    Positions keep the template's own coordinate frame and fiducials, so ``info.set_montage`` places them in
+    head coordinates correctly (needed for a forward model; interpolation only uses the relative geometry).
+    ``template_name`` overrides ``montage.position_template`` (the cortical operator's ``colin27_1005``, MNE's
+    former ``standard_1005``, is aligned to the fsaverage template head)."""
     import mne
 
-    template = mne.channels.make_standard_montage(montage.position_template)
-    pos = template.get_positions()["ch_pos"]
+    name = template_name or montage.position_template
+    template = mne.channels.make_standard_montage(name)
+    tpos = template.get_positions()
+    pos = tpos["ch_pos"]
     ch_pos = {}
     for ch in montage.channels:
         key = montage.position_name(ch)
         match = next((k for k in pos if k.lower() == key.lower()), None)
         if match is None:
-            raise MontageError(f"no position for '{ch}' ('{key}') in template '{montage.position_template}'")
+            raise MontageError(f"no position for '{ch}' ('{key}') in template '{name}'")
         ch_pos[ch] = pos[match]
-    return mne.channels.make_dig_montage(ch_pos=ch_pos, coord_frame="head")
+    fid = {k: tpos[k] for k in ("nasion", "lpa", "rpa") if tpos.get(k) is not None}
+    return mne.channels.make_dig_montage(ch_pos=ch_pos, coord_frame=tpos["coord_frame"] or "head", **fid)
+

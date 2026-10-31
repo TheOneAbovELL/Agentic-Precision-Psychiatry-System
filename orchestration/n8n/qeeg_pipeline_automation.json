@@ -1,4 +1,5 @@
 {
+  "id": "qeegPipelineAuto1",
   "name": "qEEG pipeline - automation (UI/API run endpoint)",
   "nodes": [
     {

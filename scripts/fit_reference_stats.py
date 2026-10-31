@@ -15,6 +15,7 @@ from pathlib import Path
 import pandas as pd
 
 from qeeg_pipeline.config import load_config
+from qeeg_pipeline.cortical import node_space
 from qeeg_pipeline.montage import load_montage
 from qeeg_pipeline.recommendation.biomarkers import ReferenceStats
 from qeeg_pipeline.recommendation.knowledge_base import load_knowledge_base
@@ -41,7 +42,7 @@ def main(argv: list[str] | None = None) -> int:
     table = pd.read_csv(cfg.resolve(cfg.data.processed_dir) / args.cohort / "features" / "subject_table.csv")
     group = args.reference_group or cfg.agent.reference_group
     labels = table.set_index("subject_id")[cfg.train.label_column].astype(str) if group else None
-    stats = ReferenceStats().fit(table, spec.dev, kb, montage, labels=labels, group=group)
+    stats = ReferenceStats().fit(table, spec.dev, kb, node_space(montage, cfg.features), labels=labels, group=group)
     out = stats.save(Path(args.run) / "reference_stats.json")
     print(f"wrote {out}: {len(stats.stats)} biomarkers, reference = {stats.description} "
           f"(test subjects excluded: {len(spec.test)})")

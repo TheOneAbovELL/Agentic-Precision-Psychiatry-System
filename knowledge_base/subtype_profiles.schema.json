@@ -35,7 +35,7 @@
       "properties": {
         "feature": {"type": "string", "description": "feature name from docs/feature_dictionary.md with <band> filled in, e.g. rel_theta, asym_alpha, conn_global_wpli_alpha, conn_strength_wpli_alpha"},
         "direction": {"type": "string", "enum": ["increased", "decreased", "within_norm"], "description": "within_norm = |z| below threshold_z (default 1.0)"},
-        "region_or_pair": {"type": "string", "description": "montage region (frontal, ...), homologous pair as LEFT_RIGHT (F3_F4), a channel name, or global"},
+        "region_or_pair": {"type": "string", "description": "region or lobe of the feature node set (frontal, ...), homologous pair as LEFT_RIGHT (F3_F4, rostralmiddlefrontal-lh_rostralmiddlefrontal-rh), a node name, a bilateral cortical region (caudalanteriorcingulate), or global; alternatives separated by | are tried in order"},
         "band": {"type": ["string", "null"]},
         "threshold_z": {"type": ["number", "null"], "description": "|z| at which the finding counts as present (within_norm: below which it counts as normal); null = direction only"},
         "basis": {"type": "string", "enum": ["literature", "assumption"], "description": "literature requires a reference; assumption = this project's hypothesis"},

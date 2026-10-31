@@ -45,6 +45,8 @@ import pandas as pd  # noqa: E402
 from qeeg_pipeline.biotypes import class_names as registry_class_names  # noqa: E402
 from qeeg_pipeline.biotypes import load_registry  # noqa: E402
 from qeeg_pipeline.config import load_config  # noqa: E402
+from qeeg_pipeline.cortical import node_space  # noqa: E402
+from qeeg_pipeline.evaluation.clinical import associations_markdown, scale_associations  # noqa: E402
 from qeeg_pipeline.evaluation.compare import compare_pair, per_class_auc, shuffle_summary  # noqa: E402
 from qeeg_pipeline.evaluation.feasibility import feasibility_markdown, feasibility_summary  # noqa: E402
 from qeeg_pipeline.evaluation.metrics import chance_macro_f1  # noqa: E402
@@ -63,8 +65,8 @@ from qeeg_pipeline.training.splits import (  # noqa: E402
     shuffle_labels,
 )
 from qeeg_pipeline.training.trainer import run_cross_validation  # noqa: E402
-from qeeg_pipeline.utils.diskguard import check_disk_budget  # noqa: E402
-from qeeg_pipeline.utils.logging_utils import setup_logging  # noqa: E402
+from qeeg_pipeline.utils.diskguard import check_disk_budget, dir_size_mb  # noqa: E402
+from qeeg_pipeline.utils.logging_utils import close_log_files, setup_logging  # noqa: E402
 from qeeg_pipeline.utils.seeding import set_seed  # noqa: E402
 from qeeg_pipeline.utils.tracking import start_run  # noqa: E402
 
@@ -220,7 +222,8 @@ def results_markdown(b: dict[str, Any]) -> str:
              "", f"Cohort `{b['cohort']}` · profile `{b['profile']}` · montage `{b['montage']}` ({b['n_channels']} channels) · "
              f"{b['n_subjects']} subjects, {len(b['class_names'])} classes · labels: `{b['label_provenance']}` · "
              f"test {b['n_test']} subjects · {b['n_folds']} folds · config `{b['config_hash']}` · git `{(b['git'] or {}).get('commit', '')[:10]}` · "
-             f"{b['minutes']:.1f} min on CPU" + (" · **QUICK smoke run**" if b["quick"] else ""), ""]
+             f"{b['minutes']:.1f} min on CPU" + (" · **QUICK smoke run**" if b["quick"] else "")
+             + f" · nodes: {b.get('node_definition', 'electrode')}", ""]
     if b["class_policy_actions"]:
         lines += ["**Class changes (D-024):** " + "; ".join(
             f"{a['class']} {a['action']}" + (f" into {a['into']}" if a.get("into") else "") + f" ({a['n_subjects']} subjects)"
@@ -258,6 +261,8 @@ def results_markdown(b: dict[str, Any]) -> str:
         r = b["robustness"]
         lines += ["", f"Robustness: the fusion model on `{r['montage']}` ({r['n_subjects']} subjects): CV macro-F1 "
                   f"{f(r['cv_macro_f1'])} ± {f(r['cv_macro_f1_sd'])}" + (f", test {f(r['test_macro_f1'])}" if r.get("test_macro_f1") is not None else "")]
+    if b.get("clinical_scales") is not None:
+        lines += [""] + associations_markdown(b["clinical_scales"], dict(zip(b["class_names"], b["class_labels"])))
     lines += ["", f"Biomarker reference statistics: {b['reference_stats']['description']}.",
               "", "Figures: " + ", ".join(b["figures"]), "",
               "Model confidence is the classifier's probability for its predicted class. It is not clinical certainty."]
@@ -272,6 +277,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--shuffle-seeds", type=int, default=10, help="label-shuffle seeds for logistic regression")
     ap.add_argument("--fusion-shuffle-seeds", type=int, default=3, help="label-shuffle seeds for the fusion model")
     ap.add_argument("--skip-connectivity-ablation", action="store_true")
+    ap.add_argument("--scope", choices=("full", "core"), default="full",
+                    help="core: baselines, each branch, fusion and the controls (no branch pairs, no connectivity ablation)")
     ap.add_argument("--keep-ablation-features", action="store_true",
                     help="keep data/processed/<cohort>/features_<measure>/ after the ablation (disk budget: deleted by default)")
     ap.add_argument("--robustness-cohort", default=None, help="a cohort on another montage for the robustness row")
@@ -346,7 +353,7 @@ def main(argv: list[str] | None = None) -> int:
                          "cv_macro_f1_sd": e["cv"]["macro_f1"]["sd"]})
 
     # 4) deep: single branches, pairs (CV only), full fusion (CV + test)
-    for k in (1, 2, 3):
+    for k in ((1, 3) if args.scope == "core" else (1, 2, 3)):
         for subset in itertools.combinations(BRANCHES, k):
             name = "+".join(subset)
             res = run_cross_validation(cfg, montage, feat_dir, labels, spec, class_names, branches=list(subset),
@@ -374,7 +381,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # 6) connectivity-measure ablation (logistic regression + GCN branch, CV only)
     connectivity = []
-    if not (args.quick or args.skip_connectivity_ablation):
+    if not (args.quick or args.skip_connectivity_ablation or args.scope == "core"):
         groups = dict(zip(labels.index, labels))
         for measure in MEASURES:
             mdir = ensure_measure_features(cfg, montage, args.cohort, measure, groups)
@@ -409,6 +416,13 @@ def main(argv: list[str] | None = None) -> int:
                                np.array([models[best_base]["test_probabilities"][s] for s in spec.test]),
                                where="held-out test (pre-registered models only)", seed=cfg.train.random_seed))
 
+    # 7b) clinical rating scales (HAM-A, MADRS) vs out-of-sample fusion predictions
+    clin_path = cfg.resolve(cfg.data.metadata_dir) / args.cohort / "clinical.csv"
+    clinical = pd.read_csv(clin_path) if clin_path.exists() else pd.DataFrame()
+    oos = {**models[FUSION]["oof_probabilities"], **models[FUSION]["test_probabilities"]}
+    clinical_res = scale_associations(oos, class_names, clinical, labels=labels.to_dict(), synthetic=synthetic)
+    run.write_json("clinical_scales.json", clinical_res)
+
     # 8) robustness on another montage's cohort (optional)
     robustness = None
     if args.robustness_cohort:
@@ -432,7 +446,8 @@ def main(argv: list[str] | None = None) -> int:
     kb = load_knowledge_base(cfg.agent.knowledge_base_path, cfg.agent.knowledge_base_schema
                              or "knowledge_base/subtype_profiles.schema.json", cfg.agent.mode_literal, registry=registry)
     group = cfg.agent.reference_group if (cfg.agent.reference_group in class_names) else None
-    stats = ReferenceStats().fit(table, spec.dev, kb, montage, labels=labels if group else None, group=group)
+    stats = ReferenceStats().fit(table, spec.dev, kb, node_space(montage, cfg.features), labels=labels if group else None,
+                                 group=group)
     stats.save(run.path("reference_stats.json"))
 
     # 10) feasibility endpoints
@@ -450,7 +465,7 @@ def main(argv: list[str] | None = None) -> int:
     minutes = (time.perf_counter() - t_all) / 60
     bundle = {
         "bundle_version": 1, "run_id": run.run_id, "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "synthetic": synthetic, "quick": args.quick, "cohort": args.cohort, "profile": args.profile,
+        "synthetic": synthetic, "quick": args.quick, "scope": args.scope, "cohort": args.cohort, "profile": args.profile,
         "montage": montage.name, "n_channels": montage.n_channels, "config_hash": cfg.hash,
         "git": json.loads(run.path("git.json").read_text(encoding="utf-8")), "seed": cfg.train.random_seed,
         "label_source": cfg.train.label_source, "label_provenance": provenance,
@@ -459,7 +474,8 @@ def main(argv: list[str] | None = None) -> int:
         "n_subjects": int(len(labels)), "n_test": len(spec.test), "n_folds": spec.n_folds, "chance": chance,
         "comparison": comparison, "models": models, "shuffle_controls": shuffle_controls,
         "ablations": {"families": families, "connectivity": connectivity}, "paired": paired, "robustness": robustness,
-        "primary_endpoint": primary, "feasibility": feas,
+        "primary_endpoint": primary, "feasibility": feas, "clinical_scales": clinical_res,
+        "node_definition": cfg.features.node_definition,
         "reference_stats": {"description": stats.description, "group": stats.reference_group,
                             "n": len(stats.fitted_on_subjects), "path": "reference_stats.json"},
         "final_checkpoint": Path(models[FUSION]["final_checkpoint"]).name, "minutes": round(minutes, 2),
@@ -475,7 +491,9 @@ def main(argv: list[str] | None = None) -> int:
     run.log_metrics({"primary_test_macro_f1": primary["macro_f1"], "minutes": round(minutes, 2)})
     print(run.path("RESULTS.md").read_text(encoding="utf-8"))
     print("bundle:", run.dir)
-    log.info("repository data size now %.1f MB", check_disk_budget())
+    # the disk budget (D-031) guards the regenerable SYNTHETIC development data; real cohorts are only reported
+    log.info("repository data size now %.1f MB", check_disk_budget() if synthetic else dir_size_mb())
+    close_log_files(run.dir)
     return 0
 
 

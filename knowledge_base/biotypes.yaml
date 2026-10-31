@@ -16,9 +16,9 @@ source:
   key_limitation: >-
     In the source study, clustering on task-free circuit scores alone did not outperform the null hypothesis of
     no clusters; task-evoked scores were needed (p. 2082). A resting-state EEG adaptation can only approximate
-    the task-free half of the definitions, and only at sensor level.
+    the task-free half of the definitions, and only at the coarse spatial resolution of scalp EEG.
 eeg_adaptation:
-  nodes: "scalp electrodes or montage regions (features.node_definition); a sensor-level proxy for cortical circuits, no source localisation"
+  nodes: "cortical regions (Desikan-Killiany, 68) of a template-head eLORETA source estimate by default (features.node_definition: cortical, D-033); scalp electrodes or montage regions as alternatives. A template head, not the subject's anatomy"
   subcortical: "excluded - amygdala, striatum and other subcortical regions in the source circuits cannot be resolved by scalp EEG"
 recoverability_levels:
   resting_plausible: "defined by task-free connectivity; a resting-state EEG proxy is plausible but unvalidated"

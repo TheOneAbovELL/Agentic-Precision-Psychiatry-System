@@ -21,6 +21,8 @@
 <nav class="tabs" aria-label="Screens">
   <a href="#/run" data-view="run">Run</a>
   <a href="#/history" data-view="history">Results</a>
+  <a href="#/datasets" data-view="datasets">Datasets</a>
+  <a href="#/models" data-view="models">Models</a>
   <a href="#/pipeline" data-view="pipeline">Pipeline</a>
   <a href="#/experiments" data-view="experiments">Experiments</a>
   <a href="#/benchmark" data-view="benchmark">Benchmark</a>
@@ -39,11 +41,11 @@
           <label class="check"><input type="radio" name="source" value="path"> A file already on the server</label>
         </fieldset>
         <div id="drop" class="drop" tabindex="0" role="button" aria-describedby="drop-help">
-          <input id="file" type="file" accept=".edf,.bdf,.fif,.csv" hidden>
-          <span id="file-label">Drop an EEG file here, or press Enter to choose one (EDF, BDF, FIF, CSV)</span>
+          <input id="file" type="file" accept=".edf,.bdf,.gdf,.fif,.set,.csv" hidden>
+          <span id="file-label">Drop an EEG file here, or press Enter to choose one (EDF, BDF, GDF, FIF, EEGLAB .set, CSV)</span>
           <small id="drop-help" class="muted block">The file is stored under a random name, checksummed and deleted after the run. Its original name is not recorded.</small>
         </div>
-        <label for="server-path" id="path-box" hidden>Path on the server <small class="muted">inside the folders the server allows (api.allowed_input_roots)</small>
+        <label for="server-path" id="path-box" hidden>Path on the server <small class="muted">inside the folders the server allows (api.allowed_input_roots); BrainVision .vhdr files go here</small>
           <input id="server-path" maxlength="400" autocomplete="off" spellcheck="false" placeholder="data/raw/synthetic_protocol32/sub-001.edf">
         </label>
         <div class="fields">
@@ -56,6 +58,16 @@
           </label>
           <label class="check"><input id="synthetic" type="checkbox"> Mark the recording as synthetic test data</label>
         </div>
+        <fieldset class="fields scales">
+          <legend>Clinical rating scales <small class="muted">optional - shown in the report as entered, never used by the model</small></legend>
+          <label for="ham_a_total">HAM-A total <small class="muted">0-56</small>
+            <input id="ham_a_total" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="not entered">
+          </label>
+          <label for="madrs_total">MADRS total <small class="muted">0-60</small>
+            <input id="madrs_total" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="not entered">
+          </label>
+          <small id="scale-hint" class="field-error" hidden>Totals are whole numbers: HAM-A 0-56, MADRS 0-60.</small>
+        </fieldset>
         <div class="actions">
           <button id="go" type="submit" disabled>Run analysis</button>
           <span class="muted small">Validation, preprocessing, features, classification, recommendation and report run on this computer.</span>
@@ -74,6 +86,9 @@
   </section>
   <section id="view-result" data-view="result" hidden></section>
   <section id="view-history" data-view="history" hidden></section>
+  <section id="view-datasets" data-view="datasets" hidden></section>
+  <section id="view-dataset" data-view="dataset" hidden></section>
+  <section id="view-models" data-view="models" hidden></section>
   <section id="view-pipeline" data-view="pipeline" hidden></section>
   <section id="view-experiments" data-view="experiments" hidden></section>
   <section id="view-benchmark" data-view="benchmark" hidden></section>

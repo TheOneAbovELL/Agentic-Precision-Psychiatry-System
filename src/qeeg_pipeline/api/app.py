@@ -164,7 +164,9 @@ class ServiceState:
         self.stats = ReferenceStats.load(reference_stats_path) if reference_stats_path else None
         self.work_dir = cfg.resolve(cfg.api.work_dir)
         self.reports_dir = cfg.resolve(cfg.api.reports_dir) / "api"
-        self.agent = RecommendationAgent(cfg.agent, self.kb, montage, self.stats or ReferenceStats(montage=montage.name),
+        from qeeg_pipeline.cortical import node_space
+        self.space = node_space(montage, cfg.features)      # biomarkers live on the feature nodes (D-033)
+        self.agent = RecommendationAgent(cfg.agent, self.kb, self.space, self.stats or ReferenceStats(montage=self.space.name),
                                          registry=self.registry)
         self.checkpoint_meta: dict[str, Any] | None = None
         self.checkpoint_sha256: str | None = None
@@ -360,11 +362,22 @@ def create_app(cfg: ProjectConfig, montage: Montage, *, checkpoint_path: str | P
         synthetic = bool(pred.get("synthetic", True)) or rec.synthetic      # either flag marks it synthetic
         try:
             conn = np.array(pred["connectivity_mean"]) if pred.get("connectivity_mean") else None
+            nodes: dict[str, Any] | None = None
+            if pred.get("node_definition") == "cortical":
+                from qeeg_pipeline.cortical import get_operator
+                op = get_operator(montage, cfg.features.cortical)
+                nodes = {"definition": "cortical", "n_labels": op.n_labels, "method": op.method,
+                         "atlas_name": "Desikan-Killiany" if op.atlas == "aparc" else op.atlas,
+                         "template": op.meta.get("template", "fsaverage"), "lobes": op.meta.get("lobes", {}),
+                         "n_channels": len(op.channels)}
+            elif pred.get("node_definition"):
+                nodes = {"definition": pred["node_definition"]}
             html = render_report(rec, qc=pred.get("qc"), band_rel=pred.get("band_power_by_region"), conn_matrix=conn,
-                                 channels=pred.get("channels"), conn_label=pred.get("connectivity_label", "connectivity"),
+                                 channels=pred.get("connectivity_nodes") or pred.get("channels"),
+                                 conn_label=pred.get("connectivity_label", "connectivity"),
                                  montage_name=pred.get("montage", montage.name), data_source_real=not synthetic,
                                  kb_verified=not state.kb.watermark, kb_watermark=state.kb.watermark_text,
-                                 run_id=run_id)
+                                 run_id=run_id, clinical=pred.get("clinical_scales"), nodes=nodes)
             safe = safe_name(name or rec.subject_id, "output_name")
             out = write_report(html, state.reports_dir / f"{safe}_report.html")
         except Exception as exc:  # noqa: BLE001
@@ -396,6 +409,8 @@ def create_app(cfg: ProjectConfig, montage: Montage, *, checkpoint_path: str | P
     from qeeg_pipeline.api.ui import register_ui
     register_ui(app, state, cfg=cfg, montage=montage, request_model=PathRequest,
                 predict=_predict, recommend=_recommend, report=_report, errors=_errors)
+    from qeeg_pipeline.api.datasets import register_datasets
+    app.state.jobs = register_datasets(app, state, cfg)
 
     return app
 

@@ -160,7 +160,8 @@ for src, label, y in ((save_sum, "Notify success", 200), (save_fail, "Notify fai
     link(src, gate)
     link(gate, post, 0)
 
-doc = {"name": "qEEG pipeline - automation (UI/API run endpoint)", "nodes": nodes, "connections": conns,
+# a fixed id: n8n 2.x refuses an import without one, and re-importing the same id updates the workflow in place
+doc = {"id": "qeegPipelineAuto1", "name": "qEEG pipeline - automation (UI/API run endpoint)", "nodes": nodes, "connections": conns,
        "settings": {"executionOrder": "v1"}, "active": False,
        "meta": {"generator": "scripts/build_n8n_workflow.py",
                 "notes": "Disclaimer: AI-generated clinical decision support for qualified clinician review."}}

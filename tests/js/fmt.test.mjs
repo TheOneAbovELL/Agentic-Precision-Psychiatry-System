@@ -90,3 +90,18 @@ test("biotype titles do not repeat the label", () => {
   assert.equal(F.biotypeTitle("CA+", "Cognitive control", "ca_plus"), "CA+ - Cognitive control");
   assert.equal(F.biotypeTitle("", "", "ca_plus"), "ca_plus");
 });
+
+test("data-set routes, names, verdicts and rating scales", () => {
+  assert.deepEqual(F.parseRoute("#/dataset/aiims_2027"), { view: "dataset", arg: "aiims_2027" });
+  assert.deepEqual(F.parseRoute("#/dataset/../x"), { view: "dataset", arg: null });
+  assert.deepEqual(F.parseRoute("#/models"), { view: "models", arg: null });
+  assert.ok(F.validDatasetName("site-A_1") && !F.validDatasetName("-x") && !F.validDatasetName("a b") && !F.validDatasetName(""));
+  assert.equal(F.verdictInfo("READY_TO_TRAIN").level, "ok");
+  assert.equal(F.verdictInfo("BLOCKED").level, "bad");
+  assert.match(F.verdictInfo(null).text, /Not checked/);
+  for (const ok of ["", "0", "18", "56"]) assert.ok(F.validScale(ok, 56), ok);
+  for (const bad of ["57", "-1", "12.5", "abc", "100"]) assert.ok(!F.validScale(bad, 56), bad);
+  assert.ok(F.validScale("60", 60) && !F.validScale("61", 60));
+  assert.equal(F.jobStage("experiments"), "Training and evaluating models");
+  assert.equal(F.jobStage(null), F.DASH);
+});

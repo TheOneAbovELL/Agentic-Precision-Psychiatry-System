@@ -4,3 +4,6 @@
 mne-icalabel==0.10.0
 torch_geometric==2.8.0.post1
 onnxruntime
+# nibabel reads the fsaverage atlas when a cortical operator is BUILT for a new montage (D-033);
+# the committed operators and everything at run time work without it.
+nibabel==5.3.2

@@ -14,8 +14,11 @@ The rule (all thresholds from ``preprocess.ica``):
    chosen so that at most ``max_fit_samples`` samples are used (``decim`` is the minimum k). ICA needs
    roughly 20-30 x components² samples (a common EEGLAB rule of thumb); 40 000 samples cover 32 channels
    with a margin, and the fit time no longer grows with recording length (WU-41 benchmark).
-2. A component is flagged **eye** if |corr| between its time course and a frontal EOG proxy (mean of
-   the ``Fp*`` channels, or ``eog_proxy_channels``) is ≥ ``eog_corr_threshold``.
+2. A component is flagged **eye** if |corr| between its time course and an EOG reference is
+   ≥ ``eog_corr_threshold``. The reference is the **recorded EOG** when the file has it (``eog_source: auto``
+   or ``recorded``; EOG channels or bipolar derivations such as VEOG = VPVA - VNVB, filtered like the EEG; the
+   largest |corr| over them counts), otherwise a frontal proxy (mean of the ``Fp*`` channels, or
+   ``eog_proxy_channels``). Which one was used is logged.
 3. If ``mne-icalabel`` is importable and ``icalabel_reject_labels`` is set, ICLabel gives a second
    opinion: a component whose label is in that list with probability ≥ ``icalabel_min_probability``
    is flagged too. If ICLabel is unavailable this is logged loudly and the rule falls back to 2 only.
@@ -58,6 +61,7 @@ class IcaDecisionLog:
     eog_proxy: list[str]
     iclabel_available: bool
     decisions: list[ComponentDecision] = field(default_factory=list)
+    eog_source: str = "proxy"            # recorded | proxy | none
 
     @property
     def removed(self) -> list[int]:
@@ -132,9 +136,31 @@ def explained_variance_per_component(ica: mne.preprocessing.ICA, raw_fit: mne.io
     return out
 
 
+def eog_reference(raw_fit: mne.io.BaseRaw, cfg: IcaConfig, eog: mne.io.BaseRaw | None,
+                  ) -> tuple[str, list[str], np.ndarray | None]:
+    """``(source, names, signals (k, times))`` the EOG rule correlates components with (rule 2 of the module)."""
+    if eog is not None and cfg.eog_source in ("auto", "recorded"):
+        if eog.n_times != raw_fit.n_times:
+            raise PreprocessingError(f"recorded EOG has {eog.n_times} samples, EEG {raw_fit.n_times}")
+        e = eog.copy().load_data()
+        if cfg.fit_highpass_hz > 0:
+            e.filter(cfg.fit_highpass_hz, None, verbose="ERROR")
+        return "recorded", list(e.ch_names), e.get_data()
+    if cfg.eog_source == "recorded":
+        logger.warning("ica.eog_source=recorded but this recording has no recorded EOG: the EOG rule is DISABLED")
+        return "none", [], None
+    names = eog_proxy_names(raw_fit, cfg)
+    if not names:
+        return "none", [], None
+    return "proxy", names, raw_fit.get_data(picks=names).mean(axis=0, keepdims=True)
+
+
 def run_ica(raw: mne.io.BaseRaw, cfg: IcaConfig, *, seed: int, n_interpolated: int = 0,
-            average_reference: bool = True) -> tuple[mne.io.BaseRaw, StepLog, IcaDecisionLog | None]:
-    """Fit ICA on a high-passed copy, decide per component with the logged rule, apply to ``raw``."""
+            average_reference: bool = True, eog: mne.io.BaseRaw | None = None,
+            ) -> tuple[mne.io.BaseRaw, StepLog, IcaDecisionLog | None]:
+    """Fit ICA on a high-passed copy, decide per component with the logged rule, apply to ``raw``.
+
+    ``eog``: recorded EOG on the same time base as ``raw`` (``data.loader.eog_signals`` after the same filtering)."""
     if not cfg.enabled:
         log = StepLog("ica", params={"enabled": False}, details={"skipped": True})
         return raw.copy(), log, None
@@ -161,15 +187,14 @@ def run_ica(raw: mne.io.BaseRaw, cfg: IcaConfig, *, seed: int, n_interpolated: i
         raise PreprocessingError(f"ICA fit failed ({type(exc).__name__}: {exc})") from exc
     n_fitted = int(ica.n_components_)
 
-    # evidence 1: correlation with the frontal EOG proxy
-    proxy_names = eog_proxy_names(raw_fit, cfg)
+    # evidence 1: correlation with the recorded EOG, or the frontal proxy
+    eog_source, proxy_names, ref = eog_reference(raw_fit, cfg, eog)
     sources = ica.get_sources(raw_fit).get_data()
-    if proxy_names:
-        proxy = raw_fit.get_data(picks=proxy_names).mean(axis=0)
-        eog_corr = np.nan_to_num(np.array([abs(np.corrcoef(s, proxy)[0, 1]) for s in sources]))
+    if ref is not None:
+        eog_corr = np.nan_to_num(np.array([max(abs(np.corrcoef(s, r)[0, 1]) for r in ref) for s in sources]))
     else:
         eog_corr = np.zeros(n_fitted)
-    eog_rule_active = bool(proxy_names) and cfg.eog_corr_threshold is not None
+    eog_rule_active = ref is not None and cfg.eog_corr_threshold is not None
     if not eog_rule_active and not cfg.icalabel_reject_labels:
         logger.warning("ICA has no active removal criterion (EOG rule inactive, no ICLabel labels): "
                        "components are fitted but nothing can be removed")
@@ -209,7 +234,7 @@ def run_ica(raw: mne.io.BaseRaw, cfg: IcaConfig, *, seed: int, n_interpolated: i
 
     dec_log = IcaDecisionLog(method=cfg.method, n_components=n_fitted, rank_estimate=rank,
                              fit_highpass_hz=cfg.fit_highpass_hz, eog_proxy=proxy_names,
-                             iclabel_available=icl is not None)
+                             iclabel_available=icl is not None, eog_source=eog_source)
     for i in range(n_fitted):
         if i in remove:
             reason = "removed: " + "; ".join(flagged_by[i])
@@ -227,14 +252,16 @@ def run_ica(raw: mne.io.BaseRaw, cfg: IcaConfig, *, seed: int, n_interpolated: i
         params={"enabled": True, "method": cfg.method, "n_components_cfg": cfg.n_components,
                 "fit_highpass_hz": cfg.fit_highpass_hz, "decim": cfg.decim, "max_fit_samples": cfg.max_fit_samples,
                 "max_iter": cfg.max_iter,
-                "eog_corr_threshold": cfg.eog_corr_threshold, "icalabel_reject_labels": cfg.icalabel_reject_labels,
+                "eog_corr_threshold": cfg.eog_corr_threshold, "eog_source_cfg": cfg.eog_source,
+                "icalabel_reject_labels": cfg.icalabel_reject_labels,
                 "icalabel_min_probability": cfg.icalabel_min_probability,
                 "max_components_removed": cfg.max_components_removed, "seed": seed},
         details={"n_components_fitted": n_fitted, "rank_estimate": rank, "n_interpolated": n_interpolated,
                  "decim_effective": decim, "fit_samples": -(-raw_fit.n_times // decim), "n_iter": getattr(ica, "n_iter_", None),
                  "average_reference": average_reference, "removed": sorted(remove),
                  "n_removed": len(remove), "n_flagged": len(candidates), "iclabel_available": icl is not None,
-                 "eog_proxy": proxy_names, "total_explained_var": float(var.get("eeg", float("nan"))) if var else None},
+                 "eog_proxy": proxy_names, "eog_source": eog_source,
+                 "total_explained_var": float(var.get("eeg", float("nan"))) if var else None},
     )
     logger.info("ICA (%s, %d comps, rank %d): removed %s of %d flagged%s", cfg.method, n_fitted, rank,
                 sorted(remove), len(candidates), "" if icl is not None else " [ICLabel unavailable]")
