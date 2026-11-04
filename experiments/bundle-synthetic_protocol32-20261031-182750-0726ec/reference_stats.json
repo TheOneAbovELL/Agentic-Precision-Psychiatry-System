@@ -1,0 +1,61 @@
+{
+ "stats": {
+  "parietal:conn_strength_wpli_alpha": {
+   "mean": 0.4365719964106878,
+   "std": 0.0029093658511306214,
+   "n": 6
+  },
+  "frontal:conn_strength_wpli_alpha": {
+   "mean": 0.43435377334103437,
+   "std": 0.003782535905766215,
+   "n": 6
+  },
+  "conn_global_wpli_beta": {
+   "mean": 0.23042437682549158,
+   "std": 0.0037571529935092173,
+   "n": 6
+  },
+  "frontal:rel_gamma": {
+   "mean": 0.032650458019678294,
+   "std": 0.006290909801833196,
+   "n": 6
+  },
+  "asym_alpha_rostralmiddlefrontal-lh_rostralmiddlefrontal-rh": {
+   "mean": 0.5532474766174952,
+   "std": 0.08118217002052665,
+   "n": 6
+  },
+  "caudalanteriorcingulate:rel_theta": {
+   "mean": 0.20664574578404424,
+   "std": 0.007262840862049649,
+   "n": 6
+  },
+  "frontal:rel_theta": {
+   "mean": 0.19351350120974306,
+   "std": 0.005092158692814992,
+   "n": 6
+  },
+  "frontal:conn_strength_wpli_theta": {
+   "mean": 0.4188695236137419,
+   "std": 0.003975826948659788,
+   "n": 6
+  },
+  "conn_global_wpli_alpha": {
+   "mean": 0.4349333494901657,
+   "std": 0.0030850075147287677,
+   "n": 6
+  }
+ },
+ "fitted_on_subjects": [
+  "sub-041",
+  "sub-042",
+  "sub-043",
+  "sub-044",
+  "sub-047",
+  "sub-048"
+ ],
+ "montage": "std32_1010~aparc",
+ "kb_hash": "3d3db6e24b57",
+ "reference_group": "no_dysfunction",
+ "version": 2
+}

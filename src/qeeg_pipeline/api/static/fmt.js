@@ -55,7 +55,10 @@ export function runBanners(run, config) {
 export function appBanners(health, config) {
   const out = [];
   if (!health) return [{ level: "bad", code: "OFFLINE", text: "SERVER UNREACHABLE - the analysis service is not responding" }];
-  if (!health.checkpoint_loaded) out.push({ level: "bad", code: "NO_MODEL", text: "NO MODEL LOADED - analysis is unavailable" });
+  if (!health.checkpoint_loaded) {
+    const why = config && config.checkpoint_error ? ` (${config.checkpoint_error}) - choose or train another on the Models screen` : "";
+    out.push({ level: "bad", code: "NO_MODEL", text: "NO MODEL LOADED - analysis is unavailable" + why });
+  }
   if (config && config.kb_watermark) out.push({ level: "warn", code: "KB", text: config.kb_watermark_text || "KNOWLEDGE BASE NOT CLINICALLY VERIFIED" });
   const lp = config && config.provenance ? config.provenance.label_provenance : null;
   if (lp === "synthetic_generator") out.push({ level: "warn", code: "SYNTHETIC_MODEL", text: "SYNTHETIC DATA - the served model was trained on generated recordings" });

@@ -1,0 +1,117 @@
+{
+ "seed": 42,
+ "test_fraction": 0.25,
+ "n_folds": 2,
+ "class_names": [
+  "dc_sc_ac_plus",
+  "ac_minus",
+  "nsa_pa_plus",
+  "ca_plus",
+  "ntcc_ca_minus",
+  "no_dysfunction"
+ ],
+ "test": [
+  "sub-001",
+  "sub-008",
+  "sub-011",
+  "sub-014",
+  "sub-018",
+  "sub-024"
+ ],
+ "folds": [
+  {
+   "index": 0,
+   "train": [
+    "sub-004",
+    "sub-005",
+    "sub-006",
+    "sub-012",
+    "sub-013",
+    "sub-015",
+    "sub-020",
+    "sub-021",
+    "sub-023"
+   ],
+   "val": [
+    "sub-002",
+    "sub-003",
+    "sub-007",
+    "sub-009",
+    "sub-010",
+    "sub-016",
+    "sub-017",
+    "sub-019",
+    "sub-022"
+   ]
+  },
+  {
+   "index": 1,
+   "train": [
+    "sub-002",
+    "sub-003",
+    "sub-007",
+    "sub-009",
+    "sub-010",
+    "sub-016",
+    "sub-017",
+    "sub-019",
+    "sub-022"
+   ],
+   "val": [
+    "sub-004",
+    "sub-005",
+    "sub-006",
+    "sub-012",
+    "sub-013",
+    "sub-015",
+    "sub-020",
+    "sub-021",
+    "sub-023"
+   ]
+  }
+ ],
+ "stratified": true,
+ "notes": [],
+ "class_balance": {
+  "all": {
+   "dc_sc_ac_plus": 4,
+   "ac_minus": 4,
+   "nsa_pa_plus": 4,
+   "ca_plus": 4,
+   "ntcc_ca_minus": 4,
+   "no_dysfunction": 4
+  },
+  "test": {
+   "dc_sc_ac_plus": 1,
+   "ac_minus": 1,
+   "nsa_pa_plus": 1,
+   "ca_plus": 1,
+   "ntcc_ca_minus": 1,
+   "no_dysfunction": 1
+  },
+  "dev": {
+   "dc_sc_ac_plus": 3,
+   "ac_minus": 3,
+   "nsa_pa_plus": 3,
+   "ca_plus": 3,
+   "ntcc_ca_minus": 3,
+   "no_dysfunction": 3
+  },
+  "fold0_val": {
+   "dc_sc_ac_plus": 2,
+   "ac_minus": 1,
+   "nsa_pa_plus": 2,
+   "ca_plus": 1,
+   "ntcc_ca_minus": 2,
+   "no_dysfunction": 1
+  },
+  "fold1_val": {
+   "dc_sc_ac_plus": 1,
+   "ac_minus": 2,
+   "nsa_pa_plus": 1,
+   "ca_plus": 2,
+   "ntcc_ca_minus": 1,
+   "no_dysfunction": 2
+  }
+ }
+}

@@ -174,12 +174,18 @@ class BiomarkerFinding:
         return asdict(self)
 
 
+def resolved_target(bm: Biomarker, resolved_name: str) -> str:
+    """The alternative of ``region_or_pair`` that ``resolve_biomarker`` used (the first one if none resolved)."""
+    options = [t.strip() for t in bm.region_or_pair.split("|")]
+    return next((t for t in options if resolved_name in (f"{bm.feature}_{t}", f"{t}:{bm.feature}")), options[0])
+
+
 def compare_biomarkers(flat: Mapping[str, float], profile: SubtypeProfile, montage: Montage, stats: ReferenceStats,
                        ) -> list[BiomarkerFinding]:
     out: list[BiomarkerFinding] = []
     for bm in profile.characteristic_biomarkers:
         name, value, reason = resolve_biomarker(bm, flat, montage)
-        f = BiomarkerFinding(bm.feature, bm.region_or_pair, bm.band, bm.direction, name, "not_evaluable", note=bm.note,
+        f = BiomarkerFinding(bm.feature, resolved_target(bm, name), bm.band, bm.direction, name, "not_evaluable", note=bm.note,
                              basis=bm.basis, source_note=bm.source_note)
         if value is None:
             f.reason = reason

@@ -1,0 +1,1044 @@
+2026-10-31 23:57:50,537 | INFO    | qeeg_pipeline.utils.tracking | started run bundle-synthetic_protocol32-20261031-182750-0726ec in C:\Users\omjee\OneDrive\Desktop\Minor Project\experiments\bundle-synthetic_protocol32-20261031-182750-0726ec
+2026-10-31 23:57:50,566 | INFO    | qeeg_pipeline.training.splits | splits: 48 subjects -> test 12, dev 36 in 3 stratified folds (seed 42)
+2026-10-31 23:57:52,083 | INFO    | qeeg_pipeline.training.baselines | real logreg: CV macro-F1 0.678 ± 0.062, acc 0.694, test macro-F1 0.911
+2026-10-31 23:57:55,015 | INFO    | qeeg_pipeline.training.baselines | real rf: CV macro-F1 0.746 ± 0.152, acc 0.750, test macro-F1 1.000
+2026-10-31 23:58:36,384 | INFO    | qeeg_pipeline.training.baselines | real gb: CV macro-F1 0.711 ± 0.044, acc 0.750, test macro-F1 0.911
+2026-10-31 23:58:37,238 | INFO    | qeeg_pipeline.training.baselines | shuffled0 logreg: CV macro-F1 0.111 ± 0.102, acc 0.139
+2026-10-31 23:58:38,006 | INFO    | qeeg_pipeline.training.baselines | shuffled1 logreg: CV macro-F1 0.059 ± 0.006, acc 0.083
+2026-10-31 23:58:38,673 | INFO    | qeeg_pipeline.training.baselines | shuffled2 logreg: CV macro-F1 0.169 ± 0.083, acc 0.194
+2026-10-31 23:58:39,694 | INFO    | qeeg_pipeline.training.baselines | shuffled3 logreg: CV macro-F1 0.083 ± 0.083, acc 0.083
+2026-10-31 23:58:40,491 | INFO    | qeeg_pipeline.training.baselines | shuffled4 logreg: CV macro-F1 0.143 ± 0.080, acc 0.167
+2026-10-31 23:58:41,086 | INFO    | qeeg_pipeline.training.baselines | shuffled5 logreg: CV macro-F1 0.137 ± 0.045, acc 0.167
+2026-10-31 23:58:42,044 | INFO    | qeeg_pipeline.training.baselines | shuffled6 logreg: CV macro-F1 0.149 ± 0.072, acc 0.194
+2026-10-31 23:58:42,740 | INFO    | qeeg_pipeline.training.baselines | shuffled7 logreg: CV macro-F1 0.240 ± 0.046, acc 0.250
+2026-10-31 23:58:43,656 | INFO    | qeeg_pipeline.training.baselines | shuffled8 logreg: CV macro-F1 0.103 ± 0.049, acc 0.139
+2026-10-31 23:58:44,681 | INFO    | qeeg_pipeline.training.baselines | shuffled9 logreg: CV macro-F1 0.067 ± 0.115, acc 0.083
+2026-10-31 23:58:45,251 | INFO    | qeeg_pipeline.training.baselines | ablation_spectral logreg: CV macro-F1 0.678 ± 0.062, acc 0.694
+2026-10-31 23:58:46,038 | INFO    | qeeg_pipeline.training.baselines | ablation_spectral+connectivity logreg: CV macro-F1 0.707 ± 0.086, acc 0.722
+2026-10-31 23:58:47,204 | INFO    | qeeg_pipeline.training.baselines | ablation_spectral+connectivity+nonlinear logreg: CV macro-F1 0.678 ± 0.062, acc 0.694
+2026-10-31 23:58:50,541 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-10-31 23:58:50,702 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-10-31 23:58:52,278 | INFO    | qeeg_pipeline.training.trainer | cnn_fold0 epoch 0: loss 1.7045, val log_loss 1.691
+2026-10-31 23:58:53,543 | INFO    | qeeg_pipeline.training.trainer | cnn_fold0 epoch 1: loss 1.3921, val log_loss 1.368
+2026-10-31 23:58:54,853 | INFO    | qeeg_pipeline.training.trainer | cnn_fold0 epoch 2: loss 1.0179, val log_loss 1.324
+2026-10-31 23:58:56,204 | INFO    | qeeg_pipeline.training.trainer | cnn_fold0 epoch 3: loss 0.7819, val log_loss 0.904
+2026-10-31 23:58:57,542 | INFO    | qeeg_pipeline.training.trainer | cnn_fold0 epoch 4: loss 0.6163, val log_loss 0.766
+2026-10-31 23:58:58,938 | INFO    | qeeg_pipeline.training.trainer | cnn_fold0 epoch 5: loss 0.5210, val log_loss 0.613
+2026-10-31 23:59:00,434 | INFO    | qeeg_pipeline.training.trainer | cnn_fold0 epoch 6: loss 0.4884, val log_loss 0.771
+2026-10-31 23:59:01,945 | INFO    | qeeg_pipeline.training.trainer | cnn_fold0 epoch 7: loss 0.4425, val log_loss 0.853
+2026-10-31 23:59:03,623 | INFO    | qeeg_pipeline.training.trainer | cnn_fold0 epoch 8: loss 0.4374, val log_loss 0.701
+2026-10-31 23:59:05,434 | INFO    | qeeg_pipeline.training.trainer | cnn_fold0 epoch 9: loss 0.4276, val log_loss 0.710
+2026-10-31 23:59:07,832 | INFO    | qeeg_pipeline.training.trainer | cnn_fold0 epoch 10: loss 0.3934, val log_loss 0.924
+2026-10-31 23:59:10,341 | INFO    | qeeg_pipeline.training.trainer | cnn_fold0 epoch 11: loss 0.3762, val log_loss 0.806
+2026-10-31 23:59:10,342 | INFO    | qeeg_pipeline.training.trainer | cnn_fold0: early stopping at epoch 11 (best 5)
+2026-10-31 23:59:11,405 | INFO    | qeeg_pipeline.training.trainer | cnn fold 0: best epoch 5, val macro-F1 0.700 (20 s)
+2026-10-31 23:59:13,606 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-10-31 23:59:13,761 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-10-31 23:59:15,204 | INFO    | qeeg_pipeline.training.trainer | cnn_fold1 epoch 0: loss 1.6587, val log_loss 2.020
+2026-10-31 23:59:16,654 | INFO    | qeeg_pipeline.training.trainer | cnn_fold1 epoch 1: loss 1.3663, val log_loss 1.735
+2026-10-31 23:59:18,009 | INFO    | qeeg_pipeline.training.trainer | cnn_fold1 epoch 2: loss 1.2086, val log_loss 1.272
+2026-10-31 23:59:19,410 | INFO    | qeeg_pipeline.training.trainer | cnn_fold1 epoch 3: loss 1.0998, val log_loss 1.005
+2026-10-31 23:59:20,820 | INFO    | qeeg_pipeline.training.trainer | cnn_fold1 epoch 4: loss 0.9676, val log_loss 0.880
+2026-10-31 23:59:22,491 | INFO    | qeeg_pipeline.training.trainer | cnn_fold1 epoch 5: loss 0.8843, val log_loss 0.811
+2026-10-31 23:59:24,139 | INFO    | qeeg_pipeline.training.trainer | cnn_fold1 epoch 6: loss 0.8261, val log_loss 0.733
+2026-10-31 23:59:25,960 | INFO    | qeeg_pipeline.training.trainer | cnn_fold1 epoch 7: loss 0.7156, val log_loss 0.656
+2026-10-31 23:59:27,673 | INFO    | qeeg_pipeline.training.trainer | cnn_fold1 epoch 8: loss 0.6642, val log_loss 0.636
+2026-10-31 23:59:29,136 | INFO    | qeeg_pipeline.training.trainer | cnn_fold1 epoch 9: loss 0.5575, val log_loss 0.658
+2026-10-31 23:59:30,618 | INFO    | qeeg_pipeline.training.trainer | cnn_fold1 epoch 10: loss 0.5225, val log_loss 0.709
+2026-10-31 23:59:32,244 | INFO    | qeeg_pipeline.training.trainer | cnn_fold1 epoch 11: loss 0.5007, val log_loss 0.707
+2026-10-31 23:59:33,747 | INFO    | qeeg_pipeline.training.trainer | cnn_fold1 epoch 12: loss 0.4704, val log_loss 0.664
+2026-10-31 23:59:35,170 | INFO    | qeeg_pipeline.training.trainer | cnn_fold1 epoch 13: loss 0.4479, val log_loss 0.653
+2026-10-31 23:59:36,569 | INFO    | qeeg_pipeline.training.trainer | cnn_fold1 epoch 14: loss 0.4328, val log_loss 0.716
+2026-10-31 23:59:36,569 | INFO    | qeeg_pipeline.training.trainer | cnn_fold1: early stopping at epoch 14 (best 8)
+2026-10-31 23:59:37,384 | INFO    | qeeg_pipeline.training.trainer | cnn fold 1: best epoch 8, val macro-F1 0.828 (23 s)
+2026-10-31 23:59:39,292 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-10-31 23:59:39,423 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-10-31 23:59:41,228 | INFO    | qeeg_pipeline.training.trainer | cnn_fold2 epoch 0: loss 1.6859, val log_loss 1.705
+2026-10-31 23:59:43,103 | INFO    | qeeg_pipeline.training.trainer | cnn_fold2 epoch 1: loss 1.2094, val log_loss 1.594
+2026-10-31 23:59:44,456 | INFO    | qeeg_pipeline.training.trainer | cnn_fold2 epoch 2: loss 0.8867, val log_loss 0.913
+2026-10-31 23:59:45,820 | INFO    | qeeg_pipeline.training.trainer | cnn_fold2 epoch 3: loss 0.7625, val log_loss 0.950
+2026-10-31 23:59:47,149 | INFO    | qeeg_pipeline.training.trainer | cnn_fold2 epoch 4: loss 0.6763, val log_loss 0.740
+2026-10-31 23:59:48,454 | INFO    | qeeg_pipeline.training.trainer | cnn_fold2 epoch 5: loss 0.6534, val log_loss 0.723
+2026-10-31 23:59:49,762 | INFO    | qeeg_pipeline.training.trainer | cnn_fold2 epoch 6: loss 0.5591, val log_loss 0.806
+2026-10-31 23:59:51,067 | INFO    | qeeg_pipeline.training.trainer | cnn_fold2 epoch 7: loss 0.5048, val log_loss 0.647
+2026-10-31 23:59:52,387 | INFO    | qeeg_pipeline.training.trainer | cnn_fold2 epoch 8: loss 0.4854, val log_loss 0.711
+2026-10-31 23:59:53,739 | INFO    | qeeg_pipeline.training.trainer | cnn_fold2 epoch 9: loss 0.4494, val log_loss 0.742
+2026-10-31 23:59:55,053 | INFO    | qeeg_pipeline.training.trainer | cnn_fold2 epoch 10: loss 0.4367, val log_loss 0.607
+2026-10-31 23:59:56,393 | INFO    | qeeg_pipeline.training.trainer | cnn_fold2 epoch 11: loss 0.4607, val log_loss 0.618
+2026-10-31 23:59:57,672 | INFO    | qeeg_pipeline.training.trainer | cnn_fold2 epoch 12: loss 0.4035, val log_loss 0.630
+2026-10-31 23:59:58,958 | INFO    | qeeg_pipeline.training.trainer | cnn_fold2 epoch 13: loss 0.3675, val log_loss 0.710
+2026-11-01 00:00:00,316 | INFO    | qeeg_pipeline.training.trainer | cnn_fold2 epoch 14: loss 0.3767, val log_loss 0.703
+2026-11-01 00:00:01,648 | INFO    | qeeg_pipeline.training.trainer | cnn_fold2 epoch 15: loss 0.3846, val log_loss 0.635
+2026-11-01 00:00:03,105 | INFO    | qeeg_pipeline.training.trainer | cnn_fold2 epoch 16: loss 0.3151, val log_loss 0.754
+2026-11-01 00:00:03,105 | INFO    | qeeg_pipeline.training.trainer | cnn_fold2: early stopping at epoch 16 (best 10)
+2026-11-01 00:00:03,895 | INFO    | qeeg_pipeline.training.trainer | cnn fold 2: best epoch 10, val macro-F1 0.733 (24 s)
+2026-11-01 00:00:06,906 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:00:07,015 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:00:07,558 | INFO    | qeeg_pipeline.training.trainer | gcn_fold0 epoch 0: loss 1.6925, val log_loss 1.643
+2026-11-01 00:00:08,027 | INFO    | qeeg_pipeline.training.trainer | gcn_fold0 epoch 1: loss 1.3335, val log_loss 1.573
+2026-11-01 00:00:08,494 | INFO    | qeeg_pipeline.training.trainer | gcn_fold0 epoch 2: loss 1.1322, val log_loss 1.625
+2026-11-01 00:00:09,213 | INFO    | qeeg_pipeline.training.trainer | gcn_fold0 epoch 3: loss 1.0313, val log_loss 1.558
+2026-11-01 00:00:09,930 | INFO    | qeeg_pipeline.training.trainer | gcn_fold0 epoch 4: loss 0.9799, val log_loss 1.535
+2026-11-01 00:00:10,599 | INFO    | qeeg_pipeline.training.trainer | gcn_fold0 epoch 5: loss 0.9199, val log_loss 1.481
+2026-11-01 00:00:11,462 | INFO    | qeeg_pipeline.training.trainer | gcn_fold0 epoch 6: loss 0.8763, val log_loss 1.522
+2026-11-01 00:00:12,063 | INFO    | qeeg_pipeline.training.trainer | gcn_fold0 epoch 7: loss 0.8358, val log_loss 1.559
+2026-11-01 00:00:12,701 | INFO    | qeeg_pipeline.training.trainer | gcn_fold0 epoch 8: loss 0.8126, val log_loss 1.519
+2026-11-01 00:00:13,646 | INFO    | qeeg_pipeline.training.trainer | gcn_fold0 epoch 9: loss 0.7916, val log_loss 1.421
+2026-11-01 00:00:14,260 | INFO    | qeeg_pipeline.training.trainer | gcn_fold0 epoch 10: loss 0.7432, val log_loss 1.468
+2026-11-01 00:00:16,109 | INFO    | qeeg_pipeline.training.trainer | gcn_fold0 epoch 11: loss 0.7278, val log_loss 1.467
+2026-11-01 00:00:16,845 | INFO    | qeeg_pipeline.training.trainer | gcn_fold0 epoch 12: loss 0.7221, val log_loss 1.448
+2026-11-01 00:00:17,521 | INFO    | qeeg_pipeline.training.trainer | gcn_fold0 epoch 13: loss 0.7086, val log_loss 1.438
+2026-11-01 00:00:18,152 | INFO    | qeeg_pipeline.training.trainer | gcn_fold0 epoch 14: loss 0.6816, val log_loss 1.472
+2026-11-01 00:00:19,105 | INFO    | qeeg_pipeline.training.trainer | gcn_fold0 epoch 15: loss 0.6823, val log_loss 1.489
+2026-11-01 00:00:19,105 | INFO    | qeeg_pipeline.training.trainer | gcn_fold0: early stopping at epoch 15 (best 9)
+2026-11-01 00:00:20,118 | INFO    | qeeg_pipeline.training.trainer | gcn fold 0: best epoch 9, val macro-F1 0.409 (12 s)
+2026-11-01 00:00:22,614 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:00:22,729 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:00:23,183 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 0: loss 1.6505, val log_loss 1.680
+2026-11-01 00:00:23,727 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 1: loss 1.3128, val log_loss 1.564
+2026-11-01 00:00:24,168 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 2: loss 1.1771, val log_loss 1.523
+2026-11-01 00:00:24,578 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 3: loss 1.0910, val log_loss 1.440
+2026-11-01 00:00:25,023 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 4: loss 1.0041, val log_loss 1.365
+2026-11-01 00:00:25,449 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 5: loss 0.9416, val log_loss 1.316
+2026-11-01 00:00:25,928 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 6: loss 0.9236, val log_loss 1.303
+2026-11-01 00:00:26,512 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 7: loss 0.8951, val log_loss 1.211
+2026-11-01 00:00:27,007 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 8: loss 0.8346, val log_loss 1.180
+2026-11-01 00:00:27,484 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 9: loss 0.8184, val log_loss 1.173
+2026-11-01 00:00:27,945 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 10: loss 0.8148, val log_loss 1.139
+2026-11-01 00:00:28,453 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 11: loss 0.8024, val log_loss 1.168
+2026-11-01 00:00:28,899 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 12: loss 0.7771, val log_loss 1.023
+2026-11-01 00:00:29,331 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 13: loss 0.7800, val log_loss 1.056
+2026-11-01 00:00:29,717 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 14: loss 0.7575, val log_loss 1.106
+2026-11-01 00:00:30,109 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 15: loss 0.7433, val log_loss 1.019
+2026-11-01 00:00:30,544 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 16: loss 0.7209, val log_loss 0.997
+2026-11-01 00:00:31,020 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 17: loss 0.7318, val log_loss 1.053
+2026-11-01 00:00:31,515 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 18: loss 0.7186, val log_loss 1.004
+2026-11-01 00:00:31,985 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 19: loss 0.7173, val log_loss 0.996
+2026-11-01 00:00:32,748 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 20: loss 0.7067, val log_loss 1.034
+2026-11-01 00:00:33,176 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 21: loss 0.6910, val log_loss 1.020
+2026-11-01 00:00:33,595 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 22: loss 0.6767, val log_loss 1.033
+2026-11-01 00:00:34,038 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 23: loss 0.6979, val log_loss 1.008
+2026-11-01 00:00:34,465 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 24: loss 0.6825, val log_loss 1.008
+2026-11-01 00:00:34,844 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1 epoch 25: loss 0.6799, val log_loss 1.003
+2026-11-01 00:00:34,844 | INFO    | qeeg_pipeline.training.trainer | gcn_fold1: early stopping at epoch 25 (best 19)
+2026-11-01 00:00:35,454 | INFO    | qeeg_pipeline.training.trainer | gcn fold 1: best epoch 19, val macro-F1 0.717 (12 s)
+2026-11-01 00:00:37,277 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:00:37,373 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:00:37,772 | INFO    | qeeg_pipeline.training.trainer | gcn_fold2 epoch 0: loss 1.7192, val log_loss 1.568
+2026-11-01 00:00:38,184 | INFO    | qeeg_pipeline.training.trainer | gcn_fold2 epoch 1: loss 1.3939, val log_loss 1.246
+2026-11-01 00:00:38,648 | INFO    | qeeg_pipeline.training.trainer | gcn_fold2 epoch 2: loss 1.1769, val log_loss 1.099
+2026-11-01 00:00:39,084 | INFO    | qeeg_pipeline.training.trainer | gcn_fold2 epoch 3: loss 1.0809, val log_loss 1.054
+2026-11-01 00:00:39,600 | INFO    | qeeg_pipeline.training.trainer | gcn_fold2 epoch 4: loss 0.9962, val log_loss 0.982
+2026-11-01 00:00:40,381 | INFO    | qeeg_pipeline.training.trainer | gcn_fold2 epoch 5: loss 0.9314, val log_loss 0.949
+2026-11-01 00:00:40,831 | INFO    | qeeg_pipeline.training.trainer | gcn_fold2 epoch 6: loss 0.8830, val log_loss 0.940
+2026-11-01 00:00:41,325 | INFO    | qeeg_pipeline.training.trainer | gcn_fold2 epoch 7: loss 0.8305, val log_loss 0.986
+2026-11-01 00:00:41,781 | INFO    | qeeg_pipeline.training.trainer | gcn_fold2 epoch 8: loss 0.7987, val log_loss 0.903
+2026-11-01 00:00:42,212 | INFO    | qeeg_pipeline.training.trainer | gcn_fold2 epoch 9: loss 0.7628, val log_loss 0.903
+2026-11-01 00:00:42,639 | INFO    | qeeg_pipeline.training.trainer | gcn_fold2 epoch 10: loss 0.7449, val log_loss 0.900
+2026-11-01 00:00:43,061 | INFO    | qeeg_pipeline.training.trainer | gcn_fold2 epoch 11: loss 0.7157, val log_loss 0.863
+2026-11-01 00:00:43,475 | INFO    | qeeg_pipeline.training.trainer | gcn_fold2 epoch 12: loss 0.6970, val log_loss 0.905
+2026-11-01 00:00:43,988 | INFO    | qeeg_pipeline.training.trainer | gcn_fold2 epoch 13: loss 0.6805, val log_loss 0.917
+2026-11-01 00:00:44,445 | INFO    | qeeg_pipeline.training.trainer | gcn_fold2 epoch 14: loss 0.6740, val log_loss 0.897
+2026-11-01 00:00:44,968 | INFO    | qeeg_pipeline.training.trainer | gcn_fold2 epoch 15: loss 0.6554, val log_loss 0.868
+2026-11-01 00:00:45,414 | INFO    | qeeg_pipeline.training.trainer | gcn_fold2 epoch 16: loss 0.6538, val log_loss 0.905
+2026-11-01 00:00:45,851 | INFO    | qeeg_pipeline.training.trainer | gcn_fold2 epoch 17: loss 0.6317, val log_loss 0.892
+2026-11-01 00:00:45,851 | INFO    | qeeg_pipeline.training.trainer | gcn_fold2: early stopping at epoch 17 (best 11)
+2026-11-01 00:00:46,623 | INFO    | qeeg_pipeline.training.trainer | gcn fold 2: best epoch 11, val macro-F1 0.611 (8 s)
+2026-11-01 00:00:49,049 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:00:49,204 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:00:50,242 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 0: loss 1.7801, val log_loss 1.753
+2026-11-01 00:00:51,186 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 1: loss 1.5842, val log_loss 1.573
+2026-11-01 00:00:52,100 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 2: loss 1.2500, val log_loss 1.358
+2026-11-01 00:00:53,022 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 3: loss 1.0504, val log_loss 1.266
+2026-11-01 00:00:53,919 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 4: loss 0.9063, val log_loss 1.186
+2026-11-01 00:00:54,848 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 5: loss 0.7776, val log_loss 1.165
+2026-11-01 00:00:55,796 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 6: loss 0.6703, val log_loss 1.067
+2026-11-01 00:00:56,749 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 7: loss 0.5519, val log_loss 1.031
+2026-11-01 00:00:57,720 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 8: loss 0.4832, val log_loss 0.994
+2026-11-01 00:00:58,742 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 9: loss 0.4342, val log_loss 0.948
+2026-11-01 00:00:59,721 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 10: loss 0.3747, val log_loss 0.888
+2026-11-01 00:01:00,654 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 11: loss 0.3460, val log_loss 0.989
+2026-11-01 00:01:01,548 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 12: loss 0.2777, val log_loss 0.910
+2026-11-01 00:01:02,425 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 13: loss 0.2477, val log_loss 0.914
+2026-11-01 00:01:03,399 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 14: loss 0.2386, val log_loss 0.880
+2026-11-01 00:01:04,404 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 15: loss 0.1931, val log_loss 0.922
+2026-11-01 00:01:05,405 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 16: loss 0.1497, val log_loss 0.903
+2026-11-01 00:01:06,281 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 17: loss 0.1311, val log_loss 0.858
+2026-11-01 00:01:07,151 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 18: loss 0.1185, val log_loss 0.857
+2026-11-01 00:01:08,014 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 19: loss 0.0838, val log_loss 0.817
+2026-11-01 00:01:08,902 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 20: loss 0.0763, val log_loss 0.845
+2026-11-01 00:01:09,924 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 21: loss 0.0647, val log_loss 0.858
+2026-11-01 00:01:10,835 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 22: loss 0.0675, val log_loss 0.858
+2026-11-01 00:01:11,694 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 23: loss 0.0558, val log_loss 0.848
+2026-11-01 00:01:12,579 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 24: loss 0.0499, val log_loss 0.837
+2026-11-01 00:01:13,447 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0 epoch 25: loss 0.0482, val log_loss 0.856
+2026-11-01 00:01:13,447 | INFO    | qeeg_pipeline.training.trainer | transformer_fold0: early stopping at epoch 25 (best 19)
+2026-11-01 00:01:14,118 | INFO    | qeeg_pipeline.training.trainer | transformer fold 0: best epoch 19, val macro-F1 0.833 (24 s)
+2026-11-01 00:01:15,947 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:01:16,059 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:01:17,044 | INFO    | qeeg_pipeline.training.trainer | transformer_fold1 epoch 0: loss 1.7866, val log_loss 1.746
+2026-11-01 00:01:17,967 | INFO    | qeeg_pipeline.training.trainer | transformer_fold1 epoch 1: loss 1.6087, val log_loss 1.518
+2026-11-01 00:01:18,787 | INFO    | qeeg_pipeline.training.trainer | transformer_fold1 epoch 2: loss 1.3243, val log_loss 1.207
+2026-11-01 00:01:19,606 | INFO    | qeeg_pipeline.training.trainer | transformer_fold1 epoch 3: loss 1.0723, val log_loss 1.001
+2026-11-01 00:01:20,454 | INFO    | qeeg_pipeline.training.trainer | transformer_fold1 epoch 4: loss 0.8676, val log_loss 0.909
+2026-11-01 00:01:21,306 | INFO    | qeeg_pipeline.training.trainer | transformer_fold1 epoch 5: loss 0.7271, val log_loss 0.870
+2026-11-01 00:01:22,211 | INFO    | qeeg_pipeline.training.trainer | transformer_fold1 epoch 6: loss 0.6121, val log_loss 0.797
+2026-11-01 00:01:23,141 | INFO    | qeeg_pipeline.training.trainer | transformer_fold1 epoch 7: loss 0.5249, val log_loss 0.734
+2026-11-01 00:01:24,030 | INFO    | qeeg_pipeline.training.trainer | transformer_fold1 epoch 8: loss 0.4132, val log_loss 0.817
+2026-11-01 00:01:24,838 | INFO    | qeeg_pipeline.training.trainer | transformer_fold1 epoch 9: loss 0.3458, val log_loss 0.648
+2026-11-01 00:01:25,807 | INFO    | qeeg_pipeline.training.trainer | transformer_fold1 epoch 10: loss 0.2759, val log_loss 0.693
+2026-11-01 00:01:26,948 | INFO    | qeeg_pipeline.training.trainer | transformer_fold1 epoch 11: loss 0.2119, val log_loss 0.673
+2026-11-01 00:01:27,873 | INFO    | qeeg_pipeline.training.trainer | transformer_fold1 epoch 12: loss 0.1674, val log_loss 0.671
+2026-11-01 00:01:28,834 | INFO    | qeeg_pipeline.training.trainer | transformer_fold1 epoch 13: loss 0.1272, val log_loss 0.651
+2026-11-01 00:01:29,758 | INFO    | qeeg_pipeline.training.trainer | transformer_fold1 epoch 14: loss 0.1105, val log_loss 0.789
+2026-11-01 00:01:30,668 | INFO    | qeeg_pipeline.training.trainer | transformer_fold1 epoch 15: loss 0.1024, val log_loss 0.671
+2026-11-01 00:01:30,669 | INFO    | qeeg_pipeline.training.trainer | transformer_fold1: early stopping at epoch 15 (best 9)
+2026-11-01 00:01:31,321 | INFO    | qeeg_pipeline.training.trainer | transformer fold 1: best epoch 9, val macro-F1 0.733 (15 s)
+2026-11-01 00:01:33,117 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:01:33,231 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:01:34,131 | INFO    | qeeg_pipeline.training.trainer | transformer_fold2 epoch 0: loss 1.7792, val log_loss 1.731
+2026-11-01 00:01:35,043 | INFO    | qeeg_pipeline.training.trainer | transformer_fold2 epoch 1: loss 1.5716, val log_loss 1.439
+2026-11-01 00:01:35,921 | INFO    | qeeg_pipeline.training.trainer | transformer_fold2 epoch 2: loss 1.2577, val log_loss 1.273
+2026-11-01 00:01:36,750 | INFO    | qeeg_pipeline.training.trainer | transformer_fold2 epoch 3: loss 1.0388, val log_loss 1.160
+2026-11-01 00:01:37,664 | INFO    | qeeg_pipeline.training.trainer | transformer_fold2 epoch 4: loss 0.8877, val log_loss 0.994
+2026-11-01 00:01:38,542 | INFO    | qeeg_pipeline.training.trainer | transformer_fold2 epoch 5: loss 0.7431, val log_loss 0.942
+2026-11-01 00:01:39,515 | INFO    | qeeg_pipeline.training.trainer | transformer_fold2 epoch 6: loss 0.5759, val log_loss 0.782
+2026-11-01 00:01:40,426 | INFO    | qeeg_pipeline.training.trainer | transformer_fold2 epoch 7: loss 0.4798, val log_loss 0.776
+2026-11-01 00:01:41,313 | INFO    | qeeg_pipeline.training.trainer | transformer_fold2 epoch 8: loss 0.4111, val log_loss 0.761
+2026-11-01 00:01:42,362 | INFO    | qeeg_pipeline.training.trainer | transformer_fold2 epoch 9: loss 0.3090, val log_loss 0.709
+2026-11-01 00:01:43,376 | INFO    | qeeg_pipeline.training.trainer | transformer_fold2 epoch 10: loss 0.2764, val log_loss 0.700
+2026-11-01 00:01:44,645 | INFO    | qeeg_pipeline.training.trainer | transformer_fold2 epoch 11: loss 0.2296, val log_loss 0.712
+2026-11-01 00:01:45,962 | INFO    | qeeg_pipeline.training.trainer | transformer_fold2 epoch 12: loss 0.1857, val log_loss 0.717
+2026-11-01 00:01:47,241 | INFO    | qeeg_pipeline.training.trainer | transformer_fold2 epoch 13: loss 0.1561, val log_loss 0.719
+2026-11-01 00:01:48,388 | INFO    | qeeg_pipeline.training.trainer | transformer_fold2 epoch 14: loss 0.1477, val log_loss 0.710
+2026-11-01 00:01:49,350 | INFO    | qeeg_pipeline.training.trainer | transformer_fold2 epoch 15: loss 0.1161, val log_loss 0.706
+2026-11-01 00:01:50,276 | INFO    | qeeg_pipeline.training.trainer | transformer_fold2 epoch 16: loss 0.0934, val log_loss 0.711
+2026-11-01 00:01:50,276 | INFO    | qeeg_pipeline.training.trainer | transformer_fold2: early stopping at epoch 16 (best 10)
+2026-11-01 00:01:51,004 | INFO    | qeeg_pipeline.training.trainer | transformer fold 2: best epoch 10, val macro-F1 0.767 (17 s)
+2026-11-01 00:01:53,964 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:01:54,089 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:01:56,339 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 0: loss 1.6236, val log_loss 1.634
+2026-11-01 00:01:58,172 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 1: loss 1.1100, val log_loss 1.428
+2026-11-01 00:01:59,922 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 2: loss 0.8050, val log_loss 1.368
+2026-11-01 00:02:01,916 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 3: loss 0.6546, val log_loss 1.278
+2026-11-01 00:02:03,847 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 4: loss 0.5344, val log_loss 0.869
+2026-11-01 00:02:05,860 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 5: loss 0.4841, val log_loss 0.836
+2026-11-01 00:02:08,393 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 6: loss 0.4767, val log_loss 1.044
+2026-11-01 00:02:10,934 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 7: loss 0.4162, val log_loss 1.007
+2026-11-01 00:02:13,071 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 8: loss 0.4160, val log_loss 0.859
+2026-11-01 00:02:14,907 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 9: loss 0.3740, val log_loss 0.820
+2026-11-01 00:02:16,738 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 10: loss 0.3366, val log_loss 0.941
+2026-11-01 00:02:18,683 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 11: loss 0.3241, val log_loss 0.850
+2026-11-01 00:02:20,345 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 12: loss 0.3055, val log_loss 0.990
+2026-11-01 00:02:21,986 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 13: loss 0.3104, val log_loss 0.842
+2026-11-01 00:02:23,618 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 14: loss 0.2901, val log_loss 0.885
+2026-11-01 00:02:25,275 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 15: loss 0.2810, val log_loss 0.815
+2026-11-01 00:02:26,967 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 16: loss 0.2889, val log_loss 0.852
+2026-11-01 00:02:28,834 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 17: loss 0.2615, val log_loss 1.005
+2026-11-01 00:02:30,936 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 18: loss 0.2702, val log_loss 0.889
+2026-11-01 00:02:32,567 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 19: loss 0.2371, val log_loss 0.927
+2026-11-01 00:02:34,448 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 20: loss 0.2552, val log_loss 0.899
+2026-11-01 00:02:36,472 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0 epoch 21: loss 0.2329, val log_loss 0.937
+2026-11-01 00:02:36,472 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold0: early stopping at epoch 21 (best 15)
+2026-11-01 00:02:37,480 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn fold 0: best epoch 15, val macro-F1 0.911 (42 s)
+2026-11-01 00:02:39,613 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:02:39,728 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:02:41,348 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold1 epoch 0: loss 1.6130, val log_loss 1.742
+2026-11-01 00:02:42,876 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold1 epoch 1: loss 1.1277, val log_loss 1.186
+2026-11-01 00:02:44,391 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold1 epoch 2: loss 0.8795, val log_loss 0.843
+2026-11-01 00:02:45,973 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold1 epoch 3: loss 0.7624, val log_loss 0.742
+2026-11-01 00:02:47,556 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold1 epoch 4: loss 0.6820, val log_loss 0.698
+2026-11-01 00:02:49,150 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold1 epoch 5: loss 0.6325, val log_loss 0.768
+2026-11-01 00:02:50,682 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold1 epoch 6: loss 0.5766, val log_loss 0.667
+2026-11-01 00:02:52,252 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold1 epoch 7: loss 0.5287, val log_loss 0.664
+2026-11-01 00:02:53,775 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold1 epoch 8: loss 0.5153, val log_loss 0.684
+2026-11-01 00:02:55,270 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold1 epoch 9: loss 0.4391, val log_loss 0.714
+2026-11-01 00:02:56,805 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold1 epoch 10: loss 0.3972, val log_loss 0.765
+2026-11-01 00:02:58,346 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold1 epoch 11: loss 0.3882, val log_loss 0.706
+2026-11-01 00:02:59,885 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold1 epoch 12: loss 0.4084, val log_loss 0.707
+2026-11-01 00:03:01,387 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold1 epoch 13: loss 0.3783, val log_loss 0.801
+2026-11-01 00:03:01,387 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold1: early stopping at epoch 13 (best 7)
+2026-11-01 00:03:02,139 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn fold 1: best epoch 7, val macro-F1 0.767 (22 s)
+2026-11-01 00:03:04,021 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:03:04,121 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:03:05,691 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 0: loss 1.6670, val log_loss 1.667
+2026-11-01 00:03:07,230 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 1: loss 1.2494, val log_loss 1.801
+2026-11-01 00:03:08,857 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 2: loss 0.9114, val log_loss 0.976
+2026-11-01 00:03:10,503 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 3: loss 0.6954, val log_loss 0.895
+2026-11-01 00:03:12,059 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 4: loss 0.6090, val log_loss 0.946
+2026-11-01 00:03:13,574 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 5: loss 0.5455, val log_loss 0.762
+2026-11-01 00:03:15,171 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 6: loss 0.4751, val log_loss 0.567
+2026-11-01 00:03:16,712 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 7: loss 0.4552, val log_loss 0.678
+2026-11-01 00:03:18,315 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 8: loss 0.4381, val log_loss 0.561
+2026-11-01 00:03:19,903 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 9: loss 0.3981, val log_loss 0.553
+2026-11-01 00:03:21,479 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 10: loss 0.3462, val log_loss 0.567
+2026-11-01 00:03:23,082 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 11: loss 0.3674, val log_loss 0.657
+2026-11-01 00:03:24,645 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 12: loss 0.3524, val log_loss 0.559
+2026-11-01 00:03:26,255 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 13: loss 0.3232, val log_loss 0.624
+2026-11-01 00:03:27,856 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 14: loss 0.3255, val log_loss 0.640
+2026-11-01 00:03:29,459 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 15: loss 0.3128, val log_loss 0.528
+2026-11-01 00:03:31,146 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 16: loss 0.2761, val log_loss 0.671
+2026-11-01 00:03:32,690 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 17: loss 0.3053, val log_loss 0.667
+2026-11-01 00:03:34,256 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 18: loss 0.2615, val log_loss 0.567
+2026-11-01 00:03:35,761 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 19: loss 0.2522, val log_loss 0.614
+2026-11-01 00:03:37,308 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 20: loss 0.2772, val log_loss 0.602
+2026-11-01 00:03:38,856 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2 epoch 21: loss 0.2719, val log_loss 0.529
+2026-11-01 00:03:38,857 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn_fold2: early stopping at epoch 21 (best 15)
+2026-11-01 00:03:39,729 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn fold 2: best epoch 15, val macro-F1 0.761 (35 s)
+2026-11-01 00:03:42,695 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:03:42,799 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:03:44,913 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 0: loss 1.7122, val log_loss 1.589
+2026-11-01 00:03:46,994 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 1: loss 1.3829, val log_loss 1.395
+2026-11-01 00:03:48,991 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 2: loss 1.0166, val log_loss 1.031
+2026-11-01 00:03:50,927 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 3: loss 0.8624, val log_loss 0.995
+2026-11-01 00:03:52,871 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 4: loss 0.7381, val log_loss 1.128
+2026-11-01 00:03:54,823 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 5: loss 0.6583, val log_loss 1.079
+2026-11-01 00:03:56,800 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 6: loss 0.6153, val log_loss 0.975
+2026-11-01 00:03:58,776 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 7: loss 0.5284, val log_loss 0.817
+2026-11-01 00:04:00,765 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 8: loss 0.4839, val log_loss 0.779
+2026-11-01 00:04:02,720 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 9: loss 0.4383, val log_loss 0.805
+2026-11-01 00:04:04,781 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 10: loss 0.3697, val log_loss 0.967
+2026-11-01 00:04:06,753 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 11: loss 0.3396, val log_loss 0.796
+2026-11-01 00:04:08,709 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 12: loss 0.2807, val log_loss 0.786
+2026-11-01 00:04:10,848 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 13: loss 0.2588, val log_loss 0.701
+2026-11-01 00:04:12,839 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 14: loss 0.2134, val log_loss 0.693
+2026-11-01 00:04:14,787 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 15: loss 0.1873, val log_loss 1.010
+2026-11-01 00:04:16,825 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 16: loss 0.1572, val log_loss 0.714
+2026-11-01 00:04:18,807 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 17: loss 0.1321, val log_loss 0.762
+2026-11-01 00:04:20,770 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 18: loss 0.1330, val log_loss 0.810
+2026-11-01 00:04:22,716 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 19: loss 0.0990, val log_loss 0.750
+2026-11-01 00:04:24,730 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 20: loss 0.1149, val log_loss 0.670
+2026-11-01 00:04:26,662 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 21: loss 0.1269, val log_loss 0.742
+2026-11-01 00:04:28,638 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 22: loss 0.1054, val log_loss 0.707
+2026-11-01 00:04:30,635 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 23: loss 0.0950, val log_loss 0.750
+2026-11-01 00:04:32,621 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 24: loss 0.0903, val log_loss 0.731
+2026-11-01 00:04:34,569 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 25: loss 0.0887, val log_loss 0.696
+2026-11-01 00:04:36,572 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0 epoch 26: loss 0.0827, val log_loss 0.689
+2026-11-01 00:04:36,572 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold0: early stopping at epoch 26 (best 20)
+2026-11-01 00:04:37,344 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer fold 0: best epoch 20, val macro-F1 0.700 (54 s)
+2026-11-01 00:04:39,616 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:04:39,732 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:04:41,841 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold1 epoch 0: loss 1.6672, val log_loss 1.979
+2026-11-01 00:04:43,831 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold1 epoch 1: loss 1.3516, val log_loss 1.319
+2026-11-01 00:04:45,908 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold1 epoch 2: loss 1.0529, val log_loss 0.829
+2026-11-01 00:04:48,025 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold1 epoch 3: loss 0.8748, val log_loss 0.674
+2026-11-01 00:04:50,087 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold1 epoch 4: loss 0.7582, val log_loss 0.588
+2026-11-01 00:04:52,218 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold1 epoch 5: loss 0.6593, val log_loss 0.617
+2026-11-01 00:04:54,469 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold1 epoch 6: loss 0.6059, val log_loss 0.629
+2026-11-01 00:04:56,742 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold1 epoch 7: loss 0.5020, val log_loss 0.546
+2026-11-01 00:04:59,055 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold1 epoch 8: loss 0.4710, val log_loss 0.514
+2026-11-01 00:05:01,084 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold1 epoch 9: loss 0.4320, val log_loss 0.495
+2026-11-01 00:05:03,007 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold1 epoch 10: loss 0.3736, val log_loss 0.482
+2026-11-01 00:05:04,917 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold1 epoch 11: loss 0.3214, val log_loss 0.533
+2026-11-01 00:05:06,882 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold1 epoch 12: loss 0.2988, val log_loss 0.495
+2026-11-01 00:05:08,817 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold1 epoch 13: loss 0.2476, val log_loss 0.500
+2026-11-01 00:05:10,963 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold1 epoch 14: loss 0.2326, val log_loss 0.554
+2026-11-01 00:05:12,891 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold1 epoch 15: loss 0.2122, val log_loss 0.521
+2026-11-01 00:05:14,792 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold1 epoch 16: loss 0.1978, val log_loss 0.553
+2026-11-01 00:05:14,793 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold1: early stopping at epoch 16 (best 10)
+2026-11-01 00:05:15,639 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer fold 1: best epoch 10, val macro-F1 0.911 (35 s)
+2026-11-01 00:05:17,922 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:05:18,034 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:05:20,295 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold2 epoch 0: loss 1.7206, val log_loss 1.650
+2026-11-01 00:05:22,452 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold2 epoch 1: loss 1.2341, val log_loss 1.274
+2026-11-01 00:05:24,649 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold2 epoch 2: loss 0.8307, val log_loss 0.868
+2026-11-01 00:05:26,889 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold2 epoch 3: loss 0.6786, val log_loss 0.680
+2026-11-01 00:05:29,162 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold2 epoch 4: loss 0.5781, val log_loss 0.650
+2026-11-01 00:05:31,338 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold2 epoch 5: loss 0.4809, val log_loss 0.569
+2026-11-01 00:05:33,613 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold2 epoch 6: loss 0.4127, val log_loss 0.534
+2026-11-01 00:05:35,672 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold2 epoch 7: loss 0.3877, val log_loss 0.550
+2026-11-01 00:05:37,784 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold2 epoch 8: loss 0.2998, val log_loss 0.522
+2026-11-01 00:05:39,843 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold2 epoch 9: loss 0.2666, val log_loss 0.543
+2026-11-01 00:05:41,917 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold2 epoch 10: loss 0.2266, val log_loss 0.519
+2026-11-01 00:05:44,042 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold2 epoch 11: loss 0.2346, val log_loss 0.452
+2026-11-01 00:05:45,914 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold2 epoch 12: loss 0.1820, val log_loss 0.516
+2026-11-01 00:05:47,843 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold2 epoch 13: loss 0.1620, val log_loss 0.490
+2026-11-01 00:05:49,760 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold2 epoch 14: loss 0.1716, val log_loss 0.572
+2026-11-01 00:05:51,657 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold2 epoch 15: loss 0.1695, val log_loss 0.508
+2026-11-01 00:05:53,569 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold2 epoch 16: loss 0.1352, val log_loss 0.581
+2026-11-01 00:05:55,451 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold2 epoch 17: loss 0.1396, val log_loss 0.487
+2026-11-01 00:05:55,451 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer_fold2: early stopping at epoch 17 (best 11)
+2026-11-01 00:05:56,125 | INFO    | qeeg_pipeline.training.trainer | cnn+transformer fold 2: best epoch 11, val macro-F1 0.778 (37 s)
+2026-11-01 00:06:10,215 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:06:10,359 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:06:11,444 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold0 epoch 0: loss 1.7195, val log_loss 1.587
+2026-11-01 00:06:12,481 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold0 epoch 1: loss 1.2670, val log_loss 1.413
+2026-11-01 00:06:13,764 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold0 epoch 2: loss 0.9810, val log_loss 1.134
+2026-11-01 00:06:14,824 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold0 epoch 3: loss 0.7596, val log_loss 0.988
+2026-11-01 00:06:16,078 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold0 epoch 4: loss 0.6365, val log_loss 1.017
+2026-11-01 00:06:17,167 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold0 epoch 5: loss 0.5255, val log_loss 0.930
+2026-11-01 00:06:18,275 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold0 epoch 6: loss 0.4430, val log_loss 0.947
+2026-11-01 00:06:19,419 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold0 epoch 7: loss 0.4188, val log_loss 0.900
+2026-11-01 00:06:20,698 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold0 epoch 8: loss 0.3519, val log_loss 0.879
+2026-11-01 00:06:21,925 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold0 epoch 9: loss 0.3387, val log_loss 0.854
+2026-11-01 00:06:23,067 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold0 epoch 10: loss 0.3038, val log_loss 0.869
+2026-11-01 00:06:24,232 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold0 epoch 11: loss 0.2582, val log_loss 0.876
+2026-11-01 00:06:25,327 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold0 epoch 12: loss 0.2446, val log_loss 0.770
+2026-11-01 00:06:26,436 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold0 epoch 13: loss 0.2175, val log_loss 0.787
+2026-11-01 00:06:27,577 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold0 epoch 14: loss 0.1843, val log_loss 1.083
+2026-11-01 00:06:28,796 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold0 epoch 15: loss 0.1874, val log_loss 1.062
+2026-11-01 00:06:30,073 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold0 epoch 16: loss 0.1344, val log_loss 0.824
+2026-11-01 00:06:31,315 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold0 epoch 17: loss 0.1532, val log_loss 1.007
+2026-11-01 00:06:32,481 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold0 epoch 18: loss 0.1349, val log_loss 0.913
+2026-11-01 00:06:32,481 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold0: early stopping at epoch 18 (best 12)
+2026-11-01 00:06:33,262 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer fold 0: best epoch 12, val macro-F1 0.828 (22 s)
+2026-11-01 00:06:35,342 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:06:35,534 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:06:36,646 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold1 epoch 0: loss 1.7034, val log_loss 1.612
+2026-11-01 00:06:37,842 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold1 epoch 1: loss 1.2931, val log_loss 1.261
+2026-11-01 00:06:39,134 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold1 epoch 2: loss 1.0024, val log_loss 1.117
+2026-11-01 00:06:40,360 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold1 epoch 3: loss 0.8673, val log_loss 0.992
+2026-11-01 00:06:41,592 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold1 epoch 4: loss 0.6832, val log_loss 0.903
+2026-11-01 00:06:42,712 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold1 epoch 5: loss 0.6006, val log_loss 1.000
+2026-11-01 00:06:44,070 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold1 epoch 6: loss 0.5118, val log_loss 0.913
+2026-11-01 00:06:45,215 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold1 epoch 7: loss 0.4518, val log_loss 0.970
+2026-11-01 00:06:46,479 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold1 epoch 8: loss 0.3966, val log_loss 0.971
+2026-11-01 00:06:47,800 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold1 epoch 9: loss 0.3502, val log_loss 0.892
+2026-11-01 00:06:49,062 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold1 epoch 10: loss 0.3233, val log_loss 1.030
+2026-11-01 00:06:50,722 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold1 epoch 11: loss 0.2980, val log_loss 0.982
+2026-11-01 00:06:51,874 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold1 epoch 12: loss 0.2366, val log_loss 0.948
+2026-11-01 00:06:53,059 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold1 epoch 13: loss 0.2214, val log_loss 0.962
+2026-11-01 00:06:54,124 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold1 epoch 14: loss 0.1916, val log_loss 1.044
+2026-11-01 00:06:55,243 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold1 epoch 15: loss 0.1817, val log_loss 0.961
+2026-11-01 00:06:55,244 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold1: early stopping at epoch 15 (best 9)
+2026-11-01 00:06:55,898 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer fold 1: best epoch 9, val macro-F1 0.778 (20 s)
+2026-11-01 00:06:58,027 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:06:58,145 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:06:59,325 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 0: loss 1.7346, val log_loss 1.598
+2026-11-01 00:07:00,587 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 1: loss 1.3815, val log_loss 1.066
+2026-11-01 00:07:01,732 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 2: loss 1.0092, val log_loss 0.882
+2026-11-01 00:07:02,939 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 3: loss 0.7918, val log_loss 0.734
+2026-11-01 00:07:04,067 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 4: loss 0.6462, val log_loss 0.649
+2026-11-01 00:07:05,351 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 5: loss 0.5297, val log_loss 0.622
+2026-11-01 00:07:06,623 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 6: loss 0.4726, val log_loss 0.567
+2026-11-01 00:07:07,780 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 7: loss 0.3907, val log_loss 0.608
+2026-11-01 00:07:08,884 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 8: loss 0.3327, val log_loss 0.560
+2026-11-01 00:07:10,042 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 9: loss 0.2901, val log_loss 0.561
+2026-11-01 00:07:11,325 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 10: loss 0.2581, val log_loss 0.557
+2026-11-01 00:07:12,553 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 11: loss 0.1946, val log_loss 0.535
+2026-11-01 00:07:13,884 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 12: loss 0.1957, val log_loss 0.523
+2026-11-01 00:07:14,991 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 13: loss 0.1756, val log_loss 0.548
+2026-11-01 00:07:16,526 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 14: loss 0.1508, val log_loss 0.526
+2026-11-01 00:07:17,842 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 15: loss 0.1546, val log_loss 0.515
+2026-11-01 00:07:19,346 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 16: loss 0.1548, val log_loss 0.580
+2026-11-01 00:07:21,020 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 17: loss 0.1530, val log_loss 0.529
+2026-11-01 00:07:22,233 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 18: loss 0.1363, val log_loss 0.597
+2026-11-01 00:07:23,326 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 19: loss 0.1213, val log_loss 0.555
+2026-11-01 00:07:24,441 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 20: loss 0.1347, val log_loss 0.544
+2026-11-01 00:07:25,653 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2 epoch 21: loss 0.1383, val log_loss 0.561
+2026-11-01 00:07:25,653 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer_fold2: early stopping at epoch 21 (best 15)
+2026-11-01 00:07:26,362 | INFO    | qeeg_pipeline.training.trainer | gcn+transformer fold 2: best epoch 15, val macro-F1 0.833 (28 s)
+2026-11-01 00:07:28,786 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:07:28,910 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:07:31,282 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0 epoch 0: loss 1.6768, val log_loss 1.595
+2026-11-01 00:07:33,710 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0 epoch 1: loss 1.0909, val log_loss 1.322
+2026-11-01 00:07:35,926 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0 epoch 2: loss 0.7888, val log_loss 1.127
+2026-11-01 00:07:38,234 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0 epoch 3: loss 0.6394, val log_loss 1.023
+2026-11-01 00:07:40,479 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0 epoch 4: loss 0.5559, val log_loss 1.081
+2026-11-01 00:07:42,807 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0 epoch 5: loss 0.4279, val log_loss 1.106
+2026-11-01 00:07:45,066 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0 epoch 6: loss 0.3830, val log_loss 1.084
+2026-11-01 00:07:47,497 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0 epoch 7: loss 0.3482, val log_loss 1.049
+2026-11-01 00:07:49,768 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0 epoch 8: loss 0.3188, val log_loss 0.804
+2026-11-01 00:07:52,092 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0 epoch 9: loss 0.2672, val log_loss 1.004
+2026-11-01 00:07:54,468 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0 epoch 10: loss 0.2248, val log_loss 0.954
+2026-11-01 00:07:56,857 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0 epoch 11: loss 0.2375, val log_loss 0.783
+2026-11-01 00:08:03,200 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0 epoch 12: loss 0.2105, val log_loss 0.838
+2026-11-01 00:08:06,155 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0 epoch 13: loss 0.2099, val log_loss 0.913
+2026-11-01 00:08:08,404 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0 epoch 14: loss 0.1536, val log_loss 0.780
+2026-11-01 00:08:10,696 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0 epoch 15: loss 0.1684, val log_loss 1.062
+2026-11-01 00:08:12,967 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0 epoch 16: loss 0.1452, val log_loss 0.943
+2026-11-01 00:08:15,263 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0 epoch 17: loss 0.1444, val log_loss 0.796
+2026-11-01 00:08:17,552 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0 epoch 18: loss 0.1203, val log_loss 0.844
+2026-11-01 00:08:25,565 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0 epoch 19: loss 0.1168, val log_loss 0.868
+2026-11-01 00:08:29,247 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0 epoch 20: loss 0.1084, val log_loss 0.923
+2026-11-01 00:08:29,247 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold0: early stopping at epoch 20 (best 14)
+2026-11-01 00:08:29,906 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer fold 0: best epoch 14, val macro-F1 0.828 (60 s)
+2026-11-01 00:08:44,894 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:08:45,181 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:08:47,739 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold1 epoch 0: loss 1.6292, val log_loss 1.781
+2026-11-01 00:08:50,447 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold1 epoch 1: loss 1.1287, val log_loss 1.074
+2026-11-01 00:08:53,198 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold1 epoch 2: loss 0.7937, val log_loss 0.773
+2026-11-01 00:08:56,013 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold1 epoch 3: loss 0.6234, val log_loss 0.705
+2026-11-01 00:08:58,840 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold1 epoch 4: loss 0.4973, val log_loss 0.600
+2026-11-01 00:09:01,504 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold1 epoch 5: loss 0.4183, val log_loss 0.671
+2026-11-01 00:09:04,637 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold1 epoch 6: loss 0.3382, val log_loss 0.526
+2026-11-01 00:09:07,086 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold1 epoch 7: loss 0.3044, val log_loss 0.480
+2026-11-01 00:09:09,847 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold1 epoch 8: loss 0.3181, val log_loss 0.607
+2026-11-01 00:09:12,652 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold1 epoch 9: loss 0.2610, val log_loss 0.587
+2026-11-01 00:09:15,408 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold1 epoch 10: loss 0.2117, val log_loss 0.522
+2026-11-01 00:09:18,088 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold1 epoch 11: loss 0.2259, val log_loss 0.506
+2026-11-01 00:09:20,925 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold1 epoch 12: loss 0.1907, val log_loss 0.491
+2026-11-01 00:09:23,819 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold1 epoch 13: loss 0.1782, val log_loss 0.571
+2026-11-01 00:09:23,819 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold1: early stopping at epoch 13 (best 7)
+2026-11-01 00:09:24,873 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer fold 1: best epoch 7, val macro-F1 0.778 (39 s)
+2026-11-01 00:09:27,460 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:09:27,622 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:09:31,036 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold2 epoch 0: loss 1.6764, val log_loss 1.566
+2026-11-01 00:09:34,114 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold2 epoch 1: loss 1.1232, val log_loss 1.152
+2026-11-01 00:09:37,171 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold2 epoch 2: loss 0.7492, val log_loss 0.714
+2026-11-01 00:09:40,743 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold2 epoch 3: loss 0.5920, val log_loss 0.660
+2026-11-01 00:09:44,443 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold2 epoch 4: loss 0.4467, val log_loss 0.514
+2026-11-01 00:09:47,383 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold2 epoch 5: loss 0.3607, val log_loss 0.485
+2026-11-01 00:09:50,230 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold2 epoch 6: loss 0.3363, val log_loss 0.549
+2026-11-01 00:09:53,017 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold2 epoch 7: loss 0.2810, val log_loss 0.492
+2026-11-01 00:09:55,830 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold2 epoch 8: loss 0.2535, val log_loss 0.448
+2026-11-01 00:09:58,662 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold2 epoch 9: loss 0.2085, val log_loss 0.470
+2026-11-01 00:10:01,442 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold2 epoch 10: loss 0.1907, val log_loss 0.456
+2026-11-01 00:10:04,188 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold2 epoch 11: loss 0.1904, val log_loss 0.461
+2026-11-01 00:10:07,027 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold2 epoch 12: loss 0.1403, val log_loss 0.434
+2026-11-01 00:10:09,798 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold2 epoch 13: loss 0.1492, val log_loss 0.536
+2026-11-01 00:10:12,414 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold2 epoch 14: loss 0.1359, val log_loss 0.523
+2026-11-01 00:10:15,199 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold2 epoch 15: loss 0.1245, val log_loss 0.495
+2026-11-01 00:10:17,826 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold2 epoch 16: loss 0.1223, val log_loss 0.541
+2026-11-01 00:10:20,404 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold2 epoch 17: loss 0.1094, val log_loss 0.519
+2026-11-01 00:10:22,962 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold2 epoch 18: loss 0.1117, val log_loss 0.506
+2026-11-01 00:10:22,962 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_fold2: early stopping at epoch 18 (best 12)
+2026-11-01 00:10:23,885 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer fold 2: best epoch 12, val macro-F1 0.833 (55 s)
+2026-11-01 00:10:28,973 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:10:29,107 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:10:32,499 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_final epoch 0: loss 1.5767
+2026-11-01 00:10:35,869 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_final epoch 1: loss 1.0028
+2026-11-01 00:10:39,257 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_final epoch 2: loss 0.7103
+2026-11-01 00:10:42,622 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_final epoch 3: loss 0.5416
+2026-11-01 00:10:46,201 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_final epoch 4: loss 0.4395
+2026-11-01 00:10:49,540 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_final epoch 5: loss 0.3948
+2026-11-01 00:10:52,797 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_final epoch 6: loss 0.3036
+2026-11-01 00:10:56,076 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_final epoch 7: loss 0.2781
+2026-11-01 00:10:59,141 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_final epoch 8: loss 0.2513
+2026-11-01 00:11:02,183 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_final epoch 9: loss 0.1982
+2026-11-01 00:11:05,410 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_final epoch 10: loss 0.1853
+2026-11-01 00:11:08,864 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_final epoch 11: loss 0.1572
+2026-11-01 00:11:11,975 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer_final epoch 12: loss 0.1559
+2026-11-01 00:11:13,431 | INFO    | qeeg_pipeline.training.trainer | cnn+gcn+transformer test: macro-F1 1.000 (acc 1.000, ECE 0.134 -> 0.214 after temperature 2.56, pooled)
+2026-11-01 00:11:15,455 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:11:15,583 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:11:18,022 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold0 epoch 0: loss 1.7257, val log_loss 1.826
+2026-11-01 00:11:20,524 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold0 epoch 1: loss 1.4096, val log_loss 2.432
+2026-11-01 00:11:22,893 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold0 epoch 2: loss 1.2232, val log_loss 2.562
+2026-11-01 00:11:25,393 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold0 epoch 3: loss 1.1146, val log_loss 2.826
+2026-11-01 00:11:27,867 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold0 epoch 4: loss 1.0199, val log_loss 3.258
+2026-11-01 00:11:30,295 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold0 epoch 5: loss 0.9004, val log_loss 3.356
+2026-11-01 00:11:32,801 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold0 epoch 6: loss 0.8335, val log_loss 4.042
+2026-11-01 00:11:32,802 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold0: early stopping at epoch 6 (best 0)
+2026-11-01 00:11:33,629 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0 fold 0: best epoch 0, val macro-F1 0.170 (17 s)
+2026-11-01 00:11:35,860 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:11:35,982 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:11:38,575 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold1 epoch 0: loss 1.6953, val log_loss 1.916
+2026-11-01 00:11:41,099 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold1 epoch 1: loss 1.4761, val log_loss 2.217
+2026-11-01 00:11:43,596 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold1 epoch 2: loss 1.3351, val log_loss 2.418
+2026-11-01 00:11:46,313 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold1 epoch 3: loss 1.2061, val log_loss 2.729
+2026-11-01 00:11:48,979 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold1 epoch 4: loss 1.0729, val log_loss 2.814
+2026-11-01 00:11:51,594 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold1 epoch 5: loss 0.9763, val log_loss 2.977
+2026-11-01 00:11:54,282 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold1 epoch 6: loss 0.8733, val log_loss 3.150
+2026-11-01 00:11:54,282 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold1: early stopping at epoch 6 (best 0)
+2026-11-01 00:11:55,191 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0 fold 1: best epoch 0, val macro-F1 0.037 (18 s)
+2026-11-01 00:11:57,275 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:11:57,414 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:11:59,948 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold2 epoch 0: loss 1.7272, val log_loss 1.757
+2026-11-01 00:12:02,719 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold2 epoch 1: loss 1.5058, val log_loss 1.948
+2026-11-01 00:12:05,617 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold2 epoch 2: loss 1.3028, val log_loss 1.993
+2026-11-01 00:12:08,838 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold2 epoch 3: loss 1.1216, val log_loss 2.178
+2026-11-01 00:12:11,159 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold2 epoch 4: loss 0.9867, val log_loss 2.608
+2026-11-01 00:12:13,597 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold2 epoch 5: loss 0.8734, val log_loss 2.658
+2026-11-01 00:12:16,158 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold2 epoch 6: loss 0.7883, val log_loss 2.645
+2026-11-01 00:12:16,158 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0_fold2: early stopping at epoch 6 (best 0)
+2026-11-01 00:12:17,052 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled0 fold 2: best epoch 0, val macro-F1 0.208 (19 s)
+2026-11-01 00:12:20,316 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:12:20,436 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:12:22,983 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold0 epoch 0: loss 1.7169, val log_loss 1.737
+2026-11-01 00:12:25,510 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold0 epoch 1: loss 1.4204, val log_loss 1.990
+2026-11-01 00:12:28,051 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold0 epoch 2: loss 1.2858, val log_loss 2.347
+2026-11-01 00:12:30,368 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold0 epoch 3: loss 1.1576, val log_loss 2.506
+2026-11-01 00:12:32,871 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold0 epoch 4: loss 0.9906, val log_loss 2.936
+2026-11-01 00:12:35,631 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold0 epoch 5: loss 0.8735, val log_loss 3.148
+2026-11-01 00:12:38,172 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold0 epoch 6: loss 0.7500, val log_loss 2.815
+2026-11-01 00:12:38,172 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold0: early stopping at epoch 6 (best 0)
+2026-11-01 00:12:39,045 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1 fold 0: best epoch 0, val macro-F1 0.125 (18 s)
+2026-11-01 00:12:41,278 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:12:41,395 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:12:43,757 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold1 epoch 0: loss 1.6931, val log_loss 1.757
+2026-11-01 00:12:46,387 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold1 epoch 1: loss 1.4615, val log_loss 1.840
+2026-11-01 00:12:49,397 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold1 epoch 2: loss 1.3283, val log_loss 1.919
+2026-11-01 00:12:52,914 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold1 epoch 3: loss 1.2245, val log_loss 1.989
+2026-11-01 00:12:56,058 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold1 epoch 4: loss 1.0926, val log_loss 1.982
+2026-11-01 00:12:59,519 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold1 epoch 5: loss 0.9664, val log_loss 2.048
+2026-11-01 00:13:01,944 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold1 epoch 6: loss 0.8730, val log_loss 2.265
+2026-11-01 00:13:01,944 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold1: early stopping at epoch 6 (best 0)
+2026-11-01 00:13:02,839 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1 fold 1: best epoch 0, val macro-F1 0.194 (20 s)
+2026-11-01 00:13:05,042 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:13:05,172 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:13:07,867 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold2 epoch 0: loss 1.7117, val log_loss 1.914
+2026-11-01 00:13:10,767 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold2 epoch 1: loss 1.5129, val log_loss 1.983
+2026-11-01 00:13:13,374 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold2 epoch 2: loss 1.3153, val log_loss 2.204
+2026-11-01 00:13:16,116 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold2 epoch 3: loss 1.1626, val log_loss 2.124
+2026-11-01 00:13:19,142 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold2 epoch 4: loss 1.0114, val log_loss 2.218
+2026-11-01 00:13:22,536 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold2 epoch 5: loss 0.8579, val log_loss 2.384
+2026-11-01 00:13:25,228 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold2 epoch 6: loss 0.8198, val log_loss 2.463
+2026-11-01 00:13:25,228 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1_fold2: early stopping at epoch 6 (best 0)
+2026-11-01 00:13:26,221 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled1 fold 2: best epoch 0, val macro-F1 0.056 (20 s)
+2026-11-01 00:13:29,260 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:13:29,373 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:13:31,850 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold0 epoch 0: loss 1.7464, val log_loss 2.101
+2026-11-01 00:13:34,172 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold0 epoch 1: loss 1.5324, val log_loss 2.701
+2026-11-01 00:13:36,576 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold0 epoch 2: loss 1.3579, val log_loss 3.163
+2026-11-01 00:13:39,118 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold0 epoch 3: loss 1.2266, val log_loss 2.935
+2026-11-01 00:13:41,609 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold0 epoch 4: loss 1.1267, val log_loss 3.286
+2026-11-01 00:13:44,153 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold0 epoch 5: loss 1.0479, val log_loss 3.217
+2026-11-01 00:13:46,713 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold0 epoch 6: loss 0.9092, val log_loss 3.616
+2026-11-01 00:13:46,714 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold0: early stopping at epoch 6 (best 0)
+2026-11-01 00:13:47,499 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2 fold 0: best epoch 0, val macro-F1 0.033 (17 s)
+2026-11-01 00:13:49,538 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:13:49,650 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:13:51,986 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold1 epoch 0: loss 1.7654, val log_loss 1.854
+2026-11-01 00:13:54,337 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold1 epoch 1: loss 1.6335, val log_loss 2.010
+2026-11-01 00:13:56,859 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold1 epoch 2: loss 1.4926, val log_loss 2.165
+2026-11-01 00:13:59,340 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold1 epoch 3: loss 1.3825, val log_loss 2.170
+2026-11-01 00:14:01,876 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold1 epoch 4: loss 1.2344, val log_loss 2.202
+2026-11-01 00:14:04,364 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold1 epoch 5: loss 1.1474, val log_loss 2.375
+2026-11-01 00:14:06,809 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold1 epoch 6: loss 1.0392, val log_loss 2.382
+2026-11-01 00:14:06,809 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold1: early stopping at epoch 6 (best 0)
+2026-11-01 00:14:07,629 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2 fold 1: best epoch 0, val macro-F1 0.000 (17 s)
+2026-11-01 00:14:09,685 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:14:09,809 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:14:12,275 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold2 epoch 0: loss 1.7302, val log_loss 1.967
+2026-11-01 00:14:14,760 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold2 epoch 1: loss 1.5874, val log_loss 2.357
+2026-11-01 00:14:17,311 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold2 epoch 2: loss 1.5073, val log_loss 2.394
+2026-11-01 00:14:19,782 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold2 epoch 3: loss 1.3808, val log_loss 2.445
+2026-11-01 00:14:22,257 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold2 epoch 4: loss 1.2677, val log_loss 2.543
+2026-11-01 00:14:24,879 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold2 epoch 5: loss 1.1187, val log_loss 2.554
+2026-11-01 00:14:27,688 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold2 epoch 6: loss 1.0149, val log_loss 2.700
+2026-11-01 00:14:27,688 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2_fold2: early stopping at epoch 6 (best 0)
+2026-11-01 00:14:28,779 | INFO    | qeeg_pipeline.training.trainer | fusion_shuffled2 fold 2: best epoch 0, val macro-F1 0.000 (18 s)
+2026-11-01 00:14:31,160 | INFO    | qeeg_pipeline.training.baselines | conn_wpli logreg: CV macro-F1 0.678 ± 0.062, acc 0.694
+2026-11-01 00:14:33,289 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:14:33,392 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:14:33,831 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold0 epoch 0: loss 1.6925, val log_loss 1.643
+2026-11-01 00:14:34,361 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold0 epoch 1: loss 1.3335, val log_loss 1.573
+2026-11-01 00:14:34,792 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold0 epoch 2: loss 1.1322, val log_loss 1.625
+2026-11-01 00:14:35,234 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold0 epoch 3: loss 1.0313, val log_loss 1.558
+2026-11-01 00:14:35,670 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold0 epoch 4: loss 0.9799, val log_loss 1.535
+2026-11-01 00:14:36,129 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold0 epoch 5: loss 0.9199, val log_loss 1.481
+2026-11-01 00:14:36,568 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold0 epoch 6: loss 0.8763, val log_loss 1.522
+2026-11-01 00:14:37,008 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold0 epoch 7: loss 0.8358, val log_loss 1.559
+2026-11-01 00:14:37,448 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold0 epoch 8: loss 0.8126, val log_loss 1.519
+2026-11-01 00:14:37,859 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold0 epoch 9: loss 0.7916, val log_loss 1.421
+2026-11-01 00:14:38,300 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold0 epoch 10: loss 0.7432, val log_loss 1.468
+2026-11-01 00:14:38,731 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold0 epoch 11: loss 0.7278, val log_loss 1.467
+2026-11-01 00:14:39,188 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold0 epoch 12: loss 0.7221, val log_loss 1.448
+2026-11-01 00:14:39,609 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold0 epoch 13: loss 0.7086, val log_loss 1.438
+2026-11-01 00:14:40,078 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold0 epoch 14: loss 0.6816, val log_loss 1.472
+2026-11-01 00:14:40,529 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold0 epoch 15: loss 0.6823, val log_loss 1.489
+2026-11-01 00:14:40,529 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold0: early stopping at epoch 15 (best 9)
+2026-11-01 00:14:41,342 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli fold 0: best epoch 9, val macro-F1 0.409 (7 s)
+2026-11-01 00:14:43,500 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:14:43,608 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:14:44,030 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 0: loss 1.6505, val log_loss 1.680
+2026-11-01 00:14:44,472 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 1: loss 1.3128, val log_loss 1.564
+2026-11-01 00:14:44,903 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 2: loss 1.1771, val log_loss 1.523
+2026-11-01 00:14:45,434 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 3: loss 1.0910, val log_loss 1.440
+2026-11-01 00:14:45,952 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 4: loss 1.0041, val log_loss 1.365
+2026-11-01 00:14:46,383 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 5: loss 0.9416, val log_loss 1.316
+2026-11-01 00:14:46,840 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 6: loss 0.9236, val log_loss 1.303
+2026-11-01 00:14:47,295 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 7: loss 0.8951, val log_loss 1.211
+2026-11-01 00:14:47,736 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 8: loss 0.8346, val log_loss 1.180
+2026-11-01 00:14:48,181 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 9: loss 0.8184, val log_loss 1.173
+2026-11-01 00:14:48,621 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 10: loss 0.8148, val log_loss 1.139
+2026-11-01 00:14:49,055 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 11: loss 0.8024, val log_loss 1.168
+2026-11-01 00:14:49,478 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 12: loss 0.7771, val log_loss 1.023
+2026-11-01 00:14:49,923 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 13: loss 0.7800, val log_loss 1.056
+2026-11-01 00:14:50,357 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 14: loss 0.7575, val log_loss 1.106
+2026-11-01 00:14:50,803 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 15: loss 0.7433, val log_loss 1.019
+2026-11-01 00:14:51,243 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 16: loss 0.7209, val log_loss 0.997
+2026-11-01 00:14:51,678 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 17: loss 0.7318, val log_loss 1.053
+2026-11-01 00:14:52,135 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 18: loss 0.7186, val log_loss 1.004
+2026-11-01 00:14:52,568 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 19: loss 0.7173, val log_loss 0.996
+2026-11-01 00:14:52,991 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 20: loss 0.7067, val log_loss 1.034
+2026-11-01 00:14:53,431 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 21: loss 0.6910, val log_loss 1.020
+2026-11-01 00:14:53,859 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 22: loss 0.6767, val log_loss 1.033
+2026-11-01 00:14:54,305 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 23: loss 0.6979, val log_loss 1.008
+2026-11-01 00:14:54,750 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 24: loss 0.6825, val log_loss 1.008
+2026-11-01 00:14:55,190 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1 epoch 25: loss 0.6799, val log_loss 1.003
+2026-11-01 00:14:55,190 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold1: early stopping at epoch 25 (best 19)
+2026-11-01 00:14:56,074 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli fold 1: best epoch 19, val macro-F1 0.717 (12 s)
+2026-11-01 00:14:58,454 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:14:58,557 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:14:58,996 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold2 epoch 0: loss 1.7192, val log_loss 1.568
+2026-11-01 00:14:59,442 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold2 epoch 1: loss 1.3939, val log_loss 1.246
+2026-11-01 00:14:59,878 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold2 epoch 2: loss 1.1769, val log_loss 1.099
+2026-11-01 00:15:00,347 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold2 epoch 3: loss 1.0809, val log_loss 1.054
+2026-11-01 00:15:00,823 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold2 epoch 4: loss 0.9962, val log_loss 0.982
+2026-11-01 00:15:01,268 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold2 epoch 5: loss 0.9314, val log_loss 0.949
+2026-11-01 00:15:01,685 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold2 epoch 6: loss 0.8830, val log_loss 0.940
+2026-11-01 00:15:02,137 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold2 epoch 7: loss 0.8305, val log_loss 0.986
+2026-11-01 00:15:02,575 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold2 epoch 8: loss 0.7987, val log_loss 0.903
+2026-11-01 00:15:03,056 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold2 epoch 9: loss 0.7628, val log_loss 0.903
+2026-11-01 00:15:03,591 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold2 epoch 10: loss 0.7449, val log_loss 0.900
+2026-11-01 00:15:04,024 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold2 epoch 11: loss 0.7157, val log_loss 0.863
+2026-11-01 00:15:04,465 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold2 epoch 12: loss 0.6970, val log_loss 0.905
+2026-11-01 00:15:04,888 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold2 epoch 13: loss 0.6805, val log_loss 0.917
+2026-11-01 00:15:05,315 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold2 epoch 14: loss 0.6740, val log_loss 0.897
+2026-11-01 00:15:05,742 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold2 epoch 15: loss 0.6554, val log_loss 0.868
+2026-11-01 00:15:06,187 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold2 epoch 16: loss 0.6538, val log_loss 0.905
+2026-11-01 00:15:06,630 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold2 epoch 17: loss 0.6317, val log_loss 0.892
+2026-11-01 00:15:06,630 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli_fold2: early stopping at epoch 17 (best 11)
+2026-11-01 00:15:07,444 | INFO    | qeeg_pipeline.training.trainer | gcn_wpli fold 2: best epoch 11, val macro-F1 0.611 (8 s)
+2026-11-01 00:15:11,231 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (8.3 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:12,152 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.92 s (18.4 ms/epoch)
+2026-11-01 00:15:12,646 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.7 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:13,666 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 1.02 s (20.4 ms/epoch)
+2026-11-01 00:15:14,228 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.8 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:15,054 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.83 s (16.5 ms/epoch)
+2026-11-01 00:15:15,576 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.4 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:16,456 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.88 s (17.6 ms/epoch)
+2026-11-01 00:15:16,932 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.6 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:17,793 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.86 s (17.2 ms/epoch)
+2026-11-01 00:15:18,315 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.2 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:19,074 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.76 s (15.2 ms/epoch)
+2026-11-01 00:15:19,545 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.8 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:20,316 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.77 s (15.4 ms/epoch)
+2026-11-01 00:15:20,778 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.6 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:21,633 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.85 s (17.1 ms/epoch)
+2026-11-01 00:15:22,166 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.6 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:22,915 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.75 s (14.9 ms/epoch)
+2026-11-01 00:15:23,389 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.7 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:24,158 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.77 s (15.4 ms/epoch)
+2026-11-01 00:15:24,611 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.4 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:25,471 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.86 s (17.2 ms/epoch)
+2026-11-01 00:15:25,957 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.8 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:26,743 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.78 s (15.7 ms/epoch)
+2026-11-01 00:15:27,201 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.4 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:27,957 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.75 s (15.1 ms/epoch)
+2026-11-01 00:15:28,483 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.7 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:29,331 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.85 s (16.9 ms/epoch)
+2026-11-01 00:15:29,836 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.1 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:30,604 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.77 s (15.3 ms/epoch)
+2026-11-01 00:15:31,046 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.2 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:31,844 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.80 s (15.9 ms/epoch)
+2026-11-01 00:15:32,288 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.3 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:33,156 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.87 s (17.3 ms/epoch)
+2026-11-01 00:15:33,676 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.5 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:34,429 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.75 s (15.0 ms/epoch)
+2026-11-01 00:15:34,902 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.6 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:35,755 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.85 s (17.0 ms/epoch)
+2026-11-01 00:15:36,285 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.7 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:36,964 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.68 s (13.5 ms/epoch)
+2026-11-01 00:15:37,384 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (5.9 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:38,104 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.72 s (14.4 ms/epoch)
+2026-11-01 00:15:38,548 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.4 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:39,225 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.68 s (13.5 ms/epoch)
+2026-11-01 00:15:39,664 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.4 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:40,361 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.70 s (13.9 ms/epoch)
+2026-11-01 00:15:40,851 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.8 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:41,572 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.72 s (14.4 ms/epoch)
+2026-11-01 00:15:41,985 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (5.8 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:42,664 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.68 s (13.6 ms/epoch)
+2026-11-01 00:15:43,117 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.4 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:43,903 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.78 s (15.7 ms/epoch)
+2026-11-01 00:15:44,399 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (7.0 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:45,199 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.80 s (16.0 ms/epoch)
+2026-11-01 00:15:45,722 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.6 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:46,455 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.73 s (14.6 ms/epoch)
+2026-11-01 00:15:46,963 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.5 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:47,684 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.72 s (14.4 ms/epoch)
+2026-11-01 00:15:48,182 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.2 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:48,904 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.72 s (14.4 ms/epoch)
+2026-11-01 00:15:49,380 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.7 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:50,107 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.73 s (14.5 ms/epoch)
+2026-11-01 00:15:50,570 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.5 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:51,249 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.68 s (13.5 ms/epoch)
+2026-11-01 00:15:51,732 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.5 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:52,439 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.71 s (14.1 ms/epoch)
+2026-11-01 00:15:52,925 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.8 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:53,670 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.74 s (14.9 ms/epoch)
+2026-11-01 00:15:54,134 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.5 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:54,856 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.72 s (14.4 ms/epoch)
+2026-11-01 00:15:55,346 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.0 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:56,050 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.70 s (14.1 ms/epoch)
+2026-11-01 00:15:56,540 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.8 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:57,265 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.72 s (14.5 ms/epoch)
+2026-11-01 00:15:57,777 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.5 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:58,520 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.74 s (14.8 ms/epoch)
+2026-11-01 00:15:59,001 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.8 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:15:59,789 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.79 s (15.7 ms/epoch)
+2026-11-01 00:16:00,321 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.3 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:16:01,073 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.75 s (15.0 ms/epoch)
+2026-11-01 00:16:01,525 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.5 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:16:02,344 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.82 s (16.3 ms/epoch)
+2026-11-01 00:16:02,836 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.7 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:16:03,608 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.77 s (15.4 ms/epoch)
+2026-11-01 00:16:04,060 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.1 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:16:04,743 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.68 s (13.6 ms/epoch)
+2026-11-01 00:16:05,164 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (5.9 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:16:05,881 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.72 s (14.3 ms/epoch)
+2026-11-01 00:16:06,313 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.1 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:16:07,042 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.73 s (14.6 ms/epoch)
+2026-11-01 00:16:07,480 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.1 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:16:08,209 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.73 s (14.6 ms/epoch)
+2026-11-01 00:16:08,706 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.3 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:16:09,470 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.76 s (15.3 ms/epoch)
+2026-11-01 00:16:09,986 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.5 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:16:10,770 | INFO    | qeeg_pipeline.features.connectivity | connectivity coh [fft]: 50 epochs x 5 bands x 68x68 in 0.78 s (15.7 ms/epoch)
+2026-11-01 00:16:10,942 | INFO    | qeeg_pipeline.features.assembly | features: 48 ok, 0 failed, 62.4 s (1.3 s/subject)
+2026-11-01 00:16:11,848 | INFO    | qeeg_pipeline.training.baselines | conn_coh logreg: CV macro-F1 0.641 ± 0.089, acc 0.639
+2026-11-01 00:16:13,983 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:16:14,082 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:16:14,473 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold0 epoch 0: loss 1.6970, val log_loss 1.632
+2026-11-01 00:16:14,926 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold0 epoch 1: loss 1.3141, val log_loss 1.477
+2026-11-01 00:16:15,345 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold0 epoch 2: loss 1.0970, val log_loss 1.576
+2026-11-01 00:16:15,741 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold0 epoch 3: loss 1.0107, val log_loss 1.568
+2026-11-01 00:16:16,189 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold0 epoch 4: loss 0.9586, val log_loss 1.588
+2026-11-01 00:16:16,609 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold0 epoch 5: loss 0.8833, val log_loss 1.500
+2026-11-01 00:16:16,987 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold0 epoch 6: loss 0.8167, val log_loss 1.531
+2026-11-01 00:16:17,400 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold0 epoch 7: loss 0.7615, val log_loss 1.543
+2026-11-01 00:16:17,401 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold0: early stopping at epoch 7 (best 1)
+2026-11-01 00:16:18,240 | INFO    | qeeg_pipeline.training.trainer | gcn_coh fold 0: best epoch 1, val macro-F1 0.439 (3 s)
+2026-11-01 00:16:20,062 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:16:20,162 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:16:20,581 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold1 epoch 0: loss 1.6684, val log_loss 1.691
+2026-11-01 00:16:21,041 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold1 epoch 1: loss 1.3418, val log_loss 1.536
+2026-11-01 00:16:21,498 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold1 epoch 2: loss 1.1424, val log_loss 1.396
+2026-11-01 00:16:21,942 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold1 epoch 3: loss 1.0135, val log_loss 1.239
+2026-11-01 00:16:22,363 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold1 epoch 4: loss 0.9143, val log_loss 1.201
+2026-11-01 00:16:22,783 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold1 epoch 5: loss 0.8566, val log_loss 1.097
+2026-11-01 00:16:23,232 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold1 epoch 6: loss 0.8477, val log_loss 1.072
+2026-11-01 00:16:23,650 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold1 epoch 7: loss 0.8161, val log_loss 1.037
+2026-11-01 00:16:24,129 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold1 epoch 8: loss 0.7527, val log_loss 0.974
+2026-11-01 00:16:24,540 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold1 epoch 9: loss 0.7425, val log_loss 0.983
+2026-11-01 00:16:24,971 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold1 epoch 10: loss 0.7268, val log_loss 0.962
+2026-11-01 00:16:25,407 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold1 epoch 11: loss 0.7220, val log_loss 0.957
+2026-11-01 00:16:25,837 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold1 epoch 12: loss 0.7200, val log_loss 0.844
+2026-11-01 00:16:26,266 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold1 epoch 13: loss 0.7041, val log_loss 0.958
+2026-11-01 00:16:26,669 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold1 epoch 14: loss 0.6882, val log_loss 0.979
+2026-11-01 00:16:27,140 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold1 epoch 15: loss 0.6810, val log_loss 0.903
+2026-11-01 00:16:27,562 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold1 epoch 16: loss 0.6641, val log_loss 0.890
+2026-11-01 00:16:27,974 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold1 epoch 17: loss 0.6755, val log_loss 0.916
+2026-11-01 00:16:28,393 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold1 epoch 18: loss 0.6630, val log_loss 0.880
+2026-11-01 00:16:28,393 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold1: early stopping at epoch 18 (best 12)
+2026-11-01 00:16:29,225 | INFO    | qeeg_pipeline.training.trainer | gcn_coh fold 1: best epoch 12, val macro-F1 0.733 (8 s)
+2026-11-01 00:16:31,087 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:16:31,189 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:16:31,629 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 0: loss 1.7176, val log_loss 1.571
+2026-11-01 00:16:32,106 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 1: loss 1.3656, val log_loss 1.191
+2026-11-01 00:16:32,572 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 2: loss 1.1112, val log_loss 1.046
+2026-11-01 00:16:33,036 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 3: loss 0.9999, val log_loss 0.998
+2026-11-01 00:16:33,499 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 4: loss 0.8879, val log_loss 0.917
+2026-11-01 00:16:33,927 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 5: loss 0.8153, val log_loss 0.858
+2026-11-01 00:16:34,380 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 6: loss 0.7613, val log_loss 0.855
+2026-11-01 00:16:34,815 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 7: loss 0.7230, val log_loss 0.885
+2026-11-01 00:16:35,376 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 8: loss 0.7065, val log_loss 0.836
+2026-11-01 00:16:35,822 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 9: loss 0.6958, val log_loss 0.789
+2026-11-01 00:16:36,314 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 10: loss 0.6496, val log_loss 0.809
+2026-11-01 00:16:36,773 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 11: loss 0.6489, val log_loss 0.798
+2026-11-01 00:16:37,285 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 12: loss 0.6251, val log_loss 0.785
+2026-11-01 00:16:37,789 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 13: loss 0.6152, val log_loss 0.792
+2026-11-01 00:16:38,307 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 14: loss 0.6188, val log_loss 0.818
+2026-11-01 00:16:38,814 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 15: loss 0.5920, val log_loss 0.763
+2026-11-01 00:16:39,354 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 16: loss 0.5913, val log_loss 0.783
+2026-11-01 00:16:39,904 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 17: loss 0.5828, val log_loss 0.788
+2026-11-01 00:16:40,416 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 18: loss 0.5673, val log_loss 0.784
+2026-11-01 00:16:40,848 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 19: loss 0.5611, val log_loss 0.766
+2026-11-01 00:16:41,294 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 20: loss 0.5556, val log_loss 0.768
+2026-11-01 00:16:41,772 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2 epoch 21: loss 0.5554, val log_loss 0.771
+2026-11-01 00:16:41,772 | INFO    | qeeg_pipeline.training.trainer | gcn_coh_fold2: early stopping at epoch 21 (best 15)
+2026-11-01 00:16:42,596 | INFO    | qeeg_pipeline.training.trainer | gcn_coh fold 2: best epoch 15, val macro-F1 0.567 (11 s)
+2026-11-01 00:16:44,191 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.4 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:16:45,335 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.14 s (22.9 ms/epoch)
+2026-11-01 00:16:45,965 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (9.0 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:16:47,031 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.06 s (21.3 ms/epoch)
+2026-11-01 00:16:47,609 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (8.6 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:16:48,960 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.35 s (27.0 ms/epoch)
+2026-11-01 00:16:49,657 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.5 s (9.6 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:16:50,909 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.25 s (25.0 ms/epoch)
+2026-11-01 00:16:51,450 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.7 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:16:52,551 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.10 s (22.0 ms/epoch)
+2026-11-01 00:16:53,064 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.6 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:16:54,098 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.03 s (20.7 ms/epoch)
+2026-11-01 00:16:54,615 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.8 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:16:55,743 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.13 s (22.5 ms/epoch)
+2026-11-01 00:16:56,313 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (8.0 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:16:57,364 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.05 s (21.0 ms/epoch)
+2026-11-01 00:16:57,877 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.6 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:16:58,964 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.09 s (21.7 ms/epoch)
+2026-11-01 00:16:59,442 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.7 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:00,422 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 0.98 s (19.6 ms/epoch)
+2026-11-01 00:17:00,885 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.6 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:01,842 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 0.96 s (19.1 ms/epoch)
+2026-11-01 00:17:02,362 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.7 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:03,402 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.04 s (20.8 ms/epoch)
+2026-11-01 00:17:03,904 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.3 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:04,882 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 0.98 s (19.5 ms/epoch)
+2026-11-01 00:17:05,408 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.5 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:06,372 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 0.96 s (19.3 ms/epoch)
+2026-11-01 00:17:06,858 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.7 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:08,027 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.17 s (23.4 ms/epoch)
+2026-11-01 00:17:08,497 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.5 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:09,633 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.13 s (22.7 ms/epoch)
+2026-11-01 00:17:10,214 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (8.3 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:11,260 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.04 s (20.9 ms/epoch)
+2026-11-01 00:17:11,726 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.7 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:12,733 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.01 s (20.1 ms/epoch)
+2026-11-01 00:17:13,193 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.5 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:14,278 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.08 s (21.7 ms/epoch)
+2026-11-01 00:17:14,777 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.2 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:15,715 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 0.94 s (18.7 ms/epoch)
+2026-11-01 00:17:16,254 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.7 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:17,295 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.04 s (20.8 ms/epoch)
+2026-11-01 00:17:17,840 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.7 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:18,828 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 0.99 s (19.8 ms/epoch)
+2026-11-01 00:17:19,311 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.1 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:20,309 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.00 s (19.9 ms/epoch)
+2026-11-01 00:17:20,769 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.5 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:21,767 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.00 s (19.9 ms/epoch)
+2026-11-01 00:17:22,269 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.5 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:23,269 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.00 s (20.0 ms/epoch)
+2026-11-01 00:17:23,743 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.4 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:24,740 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.00 s (19.9 ms/epoch)
+2026-11-01 00:17:25,201 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.3 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:26,234 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.03 s (20.6 ms/epoch)
+2026-11-01 00:17:26,740 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (7.0 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:27,779 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.04 s (20.8 ms/epoch)
+2026-11-01 00:17:28,238 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.5 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:29,207 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 0.97 s (19.4 ms/epoch)
+2026-11-01 00:17:29,677 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.5 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:30,725 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.05 s (20.9 ms/epoch)
+2026-11-01 00:17:31,213 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.8 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:32,201 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 0.99 s (19.8 ms/epoch)
+2026-11-01 00:17:32,689 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.2 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:33,720 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.03 s (20.6 ms/epoch)
+2026-11-01 00:17:34,173 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.1 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:35,195 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.02 s (20.4 ms/epoch)
+2026-11-01 00:17:35,642 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.4 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:36,674 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.03 s (20.6 ms/epoch)
+2026-11-01 00:17:37,162 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.0 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:38,170 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.01 s (20.1 ms/epoch)
+2026-11-01 00:17:38,656 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.7 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:39,693 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.04 s (20.7 ms/epoch)
+2026-11-01 00:17:40,179 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.7 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:41,250 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.07 s (21.4 ms/epoch)
+2026-11-01 00:17:41,773 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.1 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:42,735 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 0.96 s (19.2 ms/epoch)
+2026-11-01 00:17:43,239 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.1 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:44,392 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.15 s (23.0 ms/epoch)
+2026-11-01 00:17:44,890 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.4 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:45,952 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.06 s (21.2 ms/epoch)
+2026-11-01 00:17:46,503 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.7 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:47,669 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.16 s (23.3 ms/epoch)
+2026-11-01 00:17:48,181 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.2 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:49,172 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 0.99 s (19.8 ms/epoch)
+2026-11-01 00:17:49,673 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.4 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:50,851 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.18 s (23.5 ms/epoch)
+2026-11-01 00:17:51,383 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (7.9 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:53,290 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.91 s (38.1 ms/epoch)
+2026-11-01 00:17:53,853 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (8.1 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:54,939 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.09 s (21.7 ms/epoch)
+2026-11-01 00:17:55,397 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.6 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:56,436 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.04 s (20.8 ms/epoch)
+2026-11-01 00:17:56,981 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.4 s (8.3 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:58,016 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.03 s (20.7 ms/epoch)
+2026-11-01 00:17:58,497 | INFO    | qeeg_pipeline.features.nonlinear | nonlinear: 50 epochs x 68 ch in 0.3 s (6.7 ms/epoch), 0 undefined values defaulted
+2026-11-01 00:17:59,589 | INFO    | qeeg_pipeline.features.connectivity | connectivity plv [fft]: 50 epochs x 5 bands x 68x68 in 1.09 s (21.8 ms/epoch)
+2026-11-01 00:17:59,802 | INFO    | qeeg_pipeline.features.assembly | features: 48 ok, 0 failed, 75.9 s (1.6 s/subject)
+2026-11-01 00:18:00,410 | INFO    | qeeg_pipeline.training.baselines | conn_plv logreg: CV macro-F1 0.641 ± 0.089, acc 0.639
+2026-11-01 00:18:02,569 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:18:02,671 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:18:03,126 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold0 epoch 0: loss 1.6817, val log_loss 1.612
+2026-11-01 00:18:03,567 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold0 epoch 1: loss 1.2829, val log_loss 1.448
+2026-11-01 00:18:04,021 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold0 epoch 2: loss 1.0797, val log_loss 1.551
+2026-11-01 00:18:04,441 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold0 epoch 3: loss 1.0003, val log_loss 1.550
+2026-11-01 00:18:04,854 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold0 epoch 4: loss 0.9490, val log_loss 1.569
+2026-11-01 00:18:05,273 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold0 epoch 5: loss 0.8809, val log_loss 1.486
+2026-11-01 00:18:05,706 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold0 epoch 6: loss 0.8363, val log_loss 1.559
+2026-11-01 00:18:06,179 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold0 epoch 7: loss 0.7831, val log_loss 1.585
+2026-11-01 00:18:06,179 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold0: early stopping at epoch 7 (best 1)
+2026-11-01 00:18:06,951 | INFO    | qeeg_pipeline.training.trainer | gcn_plv fold 0: best epoch 1, val macro-F1 0.467 (4 s)
+2026-11-01 00:18:08,755 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:18:08,851 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:18:09,300 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold1 epoch 0: loss 1.6565, val log_loss 1.678
+2026-11-01 00:18:09,738 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold1 epoch 1: loss 1.3234, val log_loss 1.527
+2026-11-01 00:18:10,200 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold1 epoch 2: loss 1.1433, val log_loss 1.402
+2026-11-01 00:18:10,697 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold1 epoch 3: loss 1.0200, val log_loss 1.224
+2026-11-01 00:18:11,112 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold1 epoch 4: loss 0.9189, val log_loss 1.184
+2026-11-01 00:18:11,539 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold1 epoch 5: loss 0.8681, val log_loss 1.076
+2026-11-01 00:18:11,984 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold1 epoch 6: loss 0.8502, val log_loss 1.077
+2026-11-01 00:18:12,436 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold1 epoch 7: loss 0.8234, val log_loss 1.010
+2026-11-01 00:18:12,848 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold1 epoch 8: loss 0.7591, val log_loss 0.967
+2026-11-01 00:18:13,313 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold1 epoch 9: loss 0.7500, val log_loss 0.954
+2026-11-01 00:18:13,829 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold1 epoch 10: loss 0.7205, val log_loss 0.955
+2026-11-01 00:18:14,316 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold1 epoch 11: loss 0.7178, val log_loss 0.962
+2026-11-01 00:18:14,735 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold1 epoch 12: loss 0.7165, val log_loss 0.844
+2026-11-01 00:18:15,149 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold1 epoch 13: loss 0.6895, val log_loss 0.961
+2026-11-01 00:18:15,591 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold1 epoch 14: loss 0.6699, val log_loss 1.013
+2026-11-01 00:18:16,012 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold1 epoch 15: loss 0.6590, val log_loss 0.920
+2026-11-01 00:18:16,484 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold1 epoch 16: loss 0.6558, val log_loss 0.898
+2026-11-01 00:18:16,933 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold1 epoch 17: loss 0.6562, val log_loss 0.967
+2026-11-01 00:18:17,333 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold1 epoch 18: loss 0.6475, val log_loss 0.899
+2026-11-01 00:18:17,333 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold1: early stopping at epoch 18 (best 12)
+2026-11-01 00:18:18,132 | INFO    | qeeg_pipeline.training.trainer | gcn_plv fold 1: best epoch 12, val macro-F1 0.717 (8 s)
+2026-11-01 00:18:19,940 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:18:20,041 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 44
+2026-11-01 00:18:20,436 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 0: loss 1.7056, val log_loss 1.536
+2026-11-01 00:18:20,863 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 1: loss 1.3186, val log_loss 1.145
+2026-11-01 00:18:21,300 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 2: loss 1.0681, val log_loss 1.067
+2026-11-01 00:18:21,754 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 3: loss 0.9666, val log_loss 0.992
+2026-11-01 00:18:22,187 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 4: loss 0.8565, val log_loss 0.936
+2026-11-01 00:18:22,631 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 5: loss 0.8003, val log_loss 0.880
+2026-11-01 00:18:23,113 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 6: loss 0.7609, val log_loss 0.895
+2026-11-01 00:18:23,547 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 7: loss 0.7238, val log_loss 0.901
+2026-11-01 00:18:23,971 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 8: loss 0.7080, val log_loss 0.871
+2026-11-01 00:18:24,392 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 9: loss 0.6909, val log_loss 0.848
+2026-11-01 00:18:24,867 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 10: loss 0.6414, val log_loss 0.834
+2026-11-01 00:18:25,294 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 11: loss 0.6403, val log_loss 0.813
+2026-11-01 00:18:25,692 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 12: loss 0.6243, val log_loss 0.820
+2026-11-01 00:18:26,099 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 13: loss 0.6061, val log_loss 0.841
+2026-11-01 00:18:26,511 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 14: loss 0.6168, val log_loss 0.851
+2026-11-01 00:18:26,963 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 15: loss 0.5938, val log_loss 0.790
+2026-11-01 00:18:27,386 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 16: loss 0.5864, val log_loss 0.800
+2026-11-01 00:18:27,824 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 17: loss 0.5854, val log_loss 0.833
+2026-11-01 00:18:28,254 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 18: loss 0.5752, val log_loss 0.812
+2026-11-01 00:18:28,658 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 19: loss 0.5610, val log_loss 0.797
+2026-11-01 00:18:29,130 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 20: loss 0.5472, val log_loss 0.808
+2026-11-01 00:18:29,559 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2 epoch 21: loss 0.5513, val log_loss 0.794
+2026-11-01 00:18:29,559 | INFO    | qeeg_pipeline.training.trainer | gcn_plv_fold2: early stopping at epoch 21 (best 15)
+2026-11-01 00:18:30,400 | INFO    | qeeg_pipeline.training.trainer | gcn_plv fold 2: best epoch 15, val macro-F1 0.667 (10 s)
+2026-11-01 00:18:47,712 | INFO    | qeeg_pipeline.training.splits | splits: 24 subjects -> test 6, dev 18 in 2 stratified folds (seed 42)
+2026-11-01 00:18:48,333 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:18:48,439 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:18:48,969 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold0 epoch 0: loss 1.7698, val macro_f1 0.033
+2026-11-01 00:18:49,495 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold0 epoch 1: loss 1.6212, val macro_f1 0.325
+2026-11-01 00:18:50,021 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold0 epoch 2: loss 1.4204, val macro_f1 0.478
+2026-11-01 00:18:50,553 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold0 epoch 3: loss 1.1361, val macro_f1 0.319
+2026-11-01 00:18:51,087 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold0 epoch 4: loss 0.8467, val macro_f1 0.319
+2026-11-01 00:18:51,659 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold0 epoch 5: loss 0.6333, val macro_f1 0.494
+2026-11-01 00:18:52,272 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold0 epoch 6: loss 0.4864, val macro_f1 0.417
+2026-11-01 00:18:52,859 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold0 epoch 7: loss 0.3839, val macro_f1 0.678
+2026-11-01 00:18:53,379 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold0 epoch 8: loss 0.3246, val macro_f1 0.494
+2026-11-01 00:18:53,924 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold0 epoch 9: loss 0.2941, val macro_f1 0.611
+2026-11-01 00:18:54,486 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold0 epoch 10: loss 0.3006, val macro_f1 0.750
+2026-11-01 00:18:55,008 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold0 epoch 11: loss 0.1891, val macro_f1 0.750
+2026-11-01 00:18:55,552 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold0 epoch 12: loss 0.1876, val macro_f1 0.750
+2026-11-01 00:18:56,081 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold0 epoch 13: loss 0.1246, val macro_f1 0.678
+2026-11-01 00:18:56,617 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold0 epoch 14: loss 0.1278, val macro_f1 0.611
+2026-11-01 00:18:57,154 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold0 epoch 15: loss 0.0829, val macro_f1 0.678
+2026-11-01 00:18:57,154 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold0: early stopping at epoch 15 (best 10)
+2026-11-01 00:18:57,935 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020 fold 0: best epoch 10, val macro-F1 0.750 (9 s)
+2026-11-01 00:18:58,129 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:18:58,237 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 43
+2026-11-01 00:18:58,758 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold1 epoch 0: loss 1.7863, val macro_f1 0.381
+2026-11-01 00:18:59,283 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold1 epoch 1: loss 1.7020, val macro_f1 0.208
+2026-11-01 00:18:59,805 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold1 epoch 2: loss 1.5788, val macro_f1 0.381
+2026-11-01 00:19:00,422 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold1 epoch 3: loss 1.3907, val macro_f1 0.208
+2026-11-01 00:19:00,967 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold1 epoch 4: loss 1.2176, val macro_f1 0.381
+2026-11-01 00:19:01,511 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold1 epoch 5: loss 1.0460, val macro_f1 0.381
+2026-11-01 00:19:01,511 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_fold1: early stopping at epoch 5 (best 0)
+2026-11-01 00:19:02,277 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020 fold 1: best epoch 0, val macro-F1 0.381 (3 s)
+2026-11-01 00:19:03,495 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:19:03,603 | INFO    | qeeg_pipeline.utils.seeding | Seeded all RNGs with 42
+2026-11-01 00:19:04,422 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_final epoch 0: loss 1.7664
+2026-11-01 00:19:05,275 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_final epoch 1: loss 1.5842
+2026-11-01 00:19:06,302 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_final epoch 2: loss 1.2169
+2026-11-01 00:19:07,177 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_final epoch 3: loss 0.9289
+2026-11-01 00:19:08,157 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_final epoch 4: loss 0.7534
+2026-11-01 00:19:09,152 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020_final epoch 5: loss 0.5738
+2026-11-01 00:19:10,364 | INFO    | qeeg_pipeline.training.trainer | fusion_std19_1020 test: macro-F1 0.778 (acc 0.833, ECE 0.217 -> 0.429 after temperature 2.63, pooled)
+2026-11-01 00:19:10,398 | WARNING | qeeg_pipeline.recommendation.knowledge_base | KNOWLEDGE BASE IS NOT VERIFIED (29 items, e.g. root status DRAFT): development mode, every output will be watermarked 'DRAFT KNOWLEDGE BASE - NOT CLINICALLY VERIFIED'
+2026-11-01 00:19:12,853 | INFO    | run_experiments | repository data size now 228.7 MB

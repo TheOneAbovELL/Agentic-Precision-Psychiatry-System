@@ -42,7 +42,7 @@ def sanitise(expr: str) -> str:
             ".replace(/^[^A-Za-z0-9]+/, '').slice(0, 64) || 'subject')")
 
 t1 = node("Watch folder", "n8n-nodes-base.localFileTrigger",
-          {"path": "={{ $env.QEEG_WATCHED_FOLDER || 'data/watched' }}", "events": ["add"],
+          {"triggerOn": "folder", "path": "={{ $env.QEEG_WATCHED_FOLDER || 'data/watched' }}", "events": ["add"],
            "options": {"awaitWriteFinish": True, "ignoreInitial": True}}, (0, 120))
 t2 = node("Webhook", "n8n-nodes-base.webhook",
           {"httpMethod": "POST", "path": "qeeg-analyze", "responseMode": "onReceived",

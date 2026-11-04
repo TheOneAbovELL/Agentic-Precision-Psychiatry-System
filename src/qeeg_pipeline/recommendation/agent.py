@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 DISCLAIMER = "AI-generated clinical decision support for qualified clinician review."
 SYNTHETIC_MARK = "SYNTHETIC DATA"
 TASK_DEPENDENT_NOTE = ("EEG-adapted biotype: this class is defined by task-evoked activity in the source fMRI study, which "
-                       "resting-state EEG cannot recover. Treat the prediction as a sensor-level proxy only.")
+                       "resting-state EEG cannot recover. Treat the prediction as an unvalidated proxy only.")
 # Words that would signal the LLM is naming a treatment of its own; the rationale may not contain a
 # treatment-class noun that is not part of the record. Kept deliberately broad. v1 (D-019) added the drug and
 # therapy names of the source study and of the common antidepressant classes: once the knowledge base names a

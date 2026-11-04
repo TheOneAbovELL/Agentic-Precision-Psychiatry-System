@@ -147,8 +147,22 @@ def _bundle_summary(d: Path, active: Path | None, served: Path | None) -> dict[s
             "montage": b.get("montage"), "n_channels": b.get("n_channels"), "node_definition": b.get("node_definition", "electrode"),
             "n_subjects": b.get("n_subjects"), "class_names": b.get("class_names"), "label_provenance": b.get("label_provenance"),
             "primary_macro_f1": pe.get("macro_f1"), "primary_ci": [pe.get("ci_low"), pe.get("ci_high")],
-            "chance": pe.get("chance"), "active": active is not None and d.resolve() == active.resolve(),
+            "chance": pe.get("chance"), "problem": bundle_problem(d), "active": active is not None and d.resolve() == active.resolve(),
             "served": served is not None and d.resolve() == served.resolve()}
+
+
+def bundle_problem(d: Path) -> str | None:
+    """Why the current code and configuration cannot serve this bundle, or None."""
+    from qeeg_pipeline.config import load_config
+    from qeeg_pipeline.config.schema import ConfigError
+    from qeeg_pipeline.montage import MontageError, load_montage
+    from qeeg_pipeline.training.trainer import checkpoint_problem
+    try:
+        b = json.loads((d / "bundle.json").read_text(encoding="utf-8"))
+        cfg = load_config(profile=b["profile"], overrides={"data.montage": b["montage"]})
+        return checkpoint_problem(d / b["final_checkpoint"], cfg, load_montage(b["montage"]))
+    except (OSError, ValueError, KeyError, ConfigError, MontageError) as exc:
+        return f"{d.name}: {exc}"
 
 
 def register_datasets(app: FastAPI, state: Any, cfg: Any) -> JobManager:
@@ -234,6 +248,8 @@ def register_datasets(app: FastAPI, state: Any, cfg: Any) -> JobManager:
         if not BUNDLE_NAME.match(name or "") or ".." in name:
             raise HTTPException(400, "invalid bundle name")
         d = REPO_ROOT / "experiments" / name
+        if (d / "bundle.json").exists() and (problem := bundle_problem(d)):
+            raise HTTPException(409, f"this model cannot be served: {problem}")
         try:
             ob.set_active(d)
         except ob.OnboardingError as exc:

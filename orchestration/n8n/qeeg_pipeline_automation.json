@@ -12,6 +12,7 @@
         120
       ],
       "parameters": {
+        "triggerOn": "folder",
         "path": "={{ $env.QEEG_WATCHED_FOLDER || 'data/watched' }}",
         "events": [
           "add"

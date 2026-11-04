@@ -79,7 +79,7 @@
           "band": "alpha",
           "threshold_z": 0.5,
           "basis": "assumption",
-          "source_note": "Direct sensor-level analogue of the fMRI definition (reduced fronto-parietal attention-circuit connectivity); no EEG literature reference has been supplied.",
+          "source_note": "Direct EEG analogue of the fMRI definition (reduced fronto-parietal attention-circuit connectivity); no EEG literature reference has been supplied.",
           "note": "proxy (cortical region of a template source estimate, or electrode region) for attention-circuit connectivity"
         },
         {

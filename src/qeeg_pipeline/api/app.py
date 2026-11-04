@@ -161,6 +161,13 @@ class ServiceState:
         self.kb = kb or load_knowledge_base(cfg.agent.knowledge_base_path, cfg.agent.knowledge_base_schema or
                                             "knowledge_base/subtype_profiles.schema.json", cfg.agent.mode_literal,
                                             registry=self.registry)
+        self.checkpoint_error: str | None = None
+        if self.checkpoint and self.checkpoint.exists():   # an incompatible model must not stop the application
+            from qeeg_pipeline.training.trainer import checkpoint_problem
+            self.checkpoint_error = checkpoint_problem(self.checkpoint, cfg, montage)
+            if self.checkpoint_error:
+                logger.error("no model served: %s", self.checkpoint_error)
+                self.checkpoint, reference_stats_path = None, None
         self.stats = ReferenceStats.load(reference_stats_path) if reference_stats_path else None
         self.work_dir = cfg.resolve(cfg.api.work_dir)
         self.reports_dir = cfg.resolve(cfg.api.reports_dir) / "api"

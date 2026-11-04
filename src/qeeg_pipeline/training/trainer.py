@@ -268,6 +268,28 @@ class Trainer:
                            seconds=round(time.perf_counter() - t_start, 1), stopped_early=stopped_early, metrics=m)
 
 
+def checkpoint_problem(path: str | Path, cfg: ProjectConfig, montage: Montage) -> str | None:
+    """Why this checkpoint cannot be served with this configuration (montage, feature set, feature config,
+    preprocessing, cortical operator), or None. Inference would refuse the same things run by run."""
+    try:
+        _, meta, _ = load_checkpoint(path, cfg, montage)
+    except CheckpointError as exc:
+        return str(exc)
+    if meta["preprocess_config_hash"] != cfg.preprocess_hash_for(montage):
+        return (f"{Path(path).name} was trained on differently preprocessed data (hash {meta['preprocess_config_hash']}, "
+                f"current {cfg.preprocess_hash_for(montage)}); retrain it")
+    from qeeg_pipeline.cortical import CorticalError, get_operator
+    wanted = (meta.get("cortical") or {}).get("operator_hash")
+    if cfg.features.node_definition == "cortical":
+        try:
+            current = get_operator(montage, cfg.features.cortical).content_hash
+        except CorticalError as exc:
+            return str(exc)
+        if wanted != current:
+            return f"{Path(path).name} was trained with cortical operator {wanted}, the current one is {current}; retrain it"
+    return None
+
+
 # ---- cross-validation runner ------------------------------------------------------------------------------
 def prepare_fold(features_dir: str | Path, train_ids: list[str], eval_ids: list[str], labels_int: dict[str, int],
                  *, max_epochs_train: int | None = None, seed: int = 0, band_mode: str | None = None,

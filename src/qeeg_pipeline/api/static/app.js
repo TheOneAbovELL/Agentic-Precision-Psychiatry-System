@@ -490,7 +490,7 @@ async function viewModels() {
     { label: "Labels", get: (m) => m.label_provenance },
     { label: "Held-out macro-F1 [95 % CI]", get: (m) => `${F.num(m.primary_macro_f1)} ${F.ci(m.primary_ci[0], m.primary_ci[1])}`, cls: "num" },
     { label: "Created", get: (m) => F.utc(m.created_utc) },
-    { label: "", get: (m) => m.served ? h("span", { class: "status ok" }, "served now") : (() => {
+    { label: "", get: (m) => m.served ? h("span", { class: "status ok" }, "served now") : m.problem ? h("span", { class: "status warn", title: m.problem }, "needs retraining") : (() => {
       const b = h("button", { type: "button", class: "secondary" }, m.active ? "Active (restart to serve)" : "Serve this model");
       b.addEventListener("click", () => activate(m.name));
       return b;

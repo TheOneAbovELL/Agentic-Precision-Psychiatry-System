@@ -1,0 +1,25 @@
+subject_id,recording_file,recording_condition,age_years,sex,ham_a_total,madrs_total,biotype_label,label_source,label_source_other,remarks,biotype_id
+sub-001,sub-001.edf,resting_eyes_closed,37.0,male,27,19,dc_sc_ac_plus,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",dc_sc_ac_plus
+sub-002,sub-002.edf,resting_eyes_closed,54.0,male,4,12,dc_sc_ac_plus,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",dc_sc_ac_plus
+sub-003,sub-003.edf,resting_eyes_closed,41.0,male,23,13,dc_sc_ac_plus,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",dc_sc_ac_plus
+sub-004,sub-004.edf,resting_eyes_closed,36.0,male,9,10,dc_sc_ac_plus,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",dc_sc_ac_plus
+sub-005,sub-005.edf,resting_eyes_closed,31.0,male,8,28,ac_minus,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",ac_minus
+sub-006,sub-006.edf,resting_eyes_closed,38.0,male,35,15,ac_minus,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",ac_minus
+sub-007,sub-007.edf,resting_eyes_closed,53.0,female,32,38,ac_minus,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",ac_minus
+sub-008,sub-008.edf,resting_eyes_closed,44.0,male,13,5,ac_minus,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",ac_minus
+sub-009,sub-009.edf,resting_eyes_closed,40.0,male,32,17,nsa_pa_plus,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",nsa_pa_plus
+sub-010,sub-010.edf,resting_eyes_closed,28.0,male,26,27,nsa_pa_plus,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",nsa_pa_plus
+sub-011,sub-011.edf,resting_eyes_closed,58.0,male,11,29,nsa_pa_plus,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",nsa_pa_plus
+sub-012,sub-012.edf,resting_eyes_closed,49.0,female,11,37,nsa_pa_plus,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",nsa_pa_plus
+sub-013,sub-013.edf,resting_eyes_closed,43.0,female,12,26,ca_plus,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",ca_plus
+sub-014,sub-014.edf,resting_eyes_closed,47.0,male,5,21,ca_plus,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",ca_plus
+sub-015,sub-015.edf,resting_eyes_closed,42.0,female,19,8,ca_plus,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",ca_plus
+sub-016,sub-016.edf,resting_eyes_closed,33.0,female,10,11,ca_plus,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",ca_plus
+sub-017,sub-017.edf,resting_eyes_closed,19.0,male,35,39,ntcc_ca_minus,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",ntcc_ca_minus
+sub-018,sub-018.edf,resting_eyes_closed,55.0,male,11,11,ntcc_ca_minus,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",ntcc_ca_minus
+sub-019,sub-019.edf,resting_eyes_closed,60.0,female,7,25,ntcc_ca_minus,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",ntcc_ca_minus
+sub-020,sub-020.edf,resting_eyes_closed,24.0,female,30,7,ntcc_ca_minus,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",ntcc_ca_minus
+sub-021,sub-021.edf,resting_eyes_closed,52.0,male,10,7,no_dysfunction,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",no_dysfunction
+sub-022,sub-022.edf,resting_eyes_closed,56.0,male,10,23,no_dysfunction,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",no_dysfunction
+sub-023,sub-023.edf,resting_eyes_closed,30.0,male,9,30,no_dysfunction,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",no_dysfunction
+sub-024,sub-024.edf,resting_eyes_closed,26.0,female,20,8,no_dysfunction,other,synthetic generator (SYNTHETIC DATA),"SYNTHETIC - generated recording, not a person; scales drawn at random",no_dysfunction

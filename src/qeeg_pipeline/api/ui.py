@@ -378,6 +378,7 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
         registry = getattr(state, "registry", None)
         return {"montage": montage.name, "n_channels": montage.n_channels,
                 "checkpoint_loaded": state.checkpoint_meta is not None,
+                "checkpoint_error": getattr(state, "checkpoint_error", None),
                 "knowledge_base_status": kb.status, "knowledge_base_mode": kb.mode,
                 "kb_watermark": bool(getattr(kb, "watermark", False)),
                 "kb_watermark_text": getattr(kb, "watermark_text", None),
