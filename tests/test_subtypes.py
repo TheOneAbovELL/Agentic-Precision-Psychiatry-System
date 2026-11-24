@@ -66,3 +66,15 @@ def test_cluster_description_and_independent_measure_tests() -> None:
     clin = pd.DataFrame({"subject_id": ids, "stroop_interference_ms": [100 + 80 * (i < 15) + rng.normal(0, 10) for i in range(30)]})
     a = association_tests(labels, clin, ["stroop_interference_ms", "absent"])[0]
     assert a["measure"] == "stroop_interference_ms" and a["p_value"] < 0.001 and len(association_tests(labels, clin, ["absent"])) == 0
+
+
+def test_an_all_nan_meta_column_cannot_collapse_every_subject_into_one_cluster() -> None:
+    """Regression: the empty `group` column made every correlation NaN and every subject 'cluster_0'."""
+    from qeeg_pipeline.training.clustering import HierarchicalClusterLabels
+    rng = np.random.default_rng(1)
+    ids = [f"s{i}" for i in range(40)]
+    x = rng.normal(size=(40, 30))
+    x[:20, :10] += 2.5
+    t = pd.DataFrame(x, columns=[f"f{i}" for i in range(30)]).assign(subject_id=ids, group=np.nan)
+    prov = HierarchicalClusterLabels(k=2).fit(t, ids, feature_columns=[f"f{i}" for i in range(30)])
+    assert prov.labels(ids, t).nunique() == 2

@@ -61,3 +61,7 @@ reports/coverage/
 # generated per-dataset subtype registries / KBs
 configs/subtypes/
 configs/profiles/*_subtypes.yaml
+
+# Real-data results bundles (per-subject predictions derive from patient recordings): local only
+experiments/bundle-ds_*/
+configs/subtypes/

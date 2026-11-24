@@ -584,3 +584,49 @@ With a cap of 4 removed components, the cap was binding in 86 % of pilot recordi
 calls need a probability of at least 0.99 (other classes keep the protocol threshold). After this, 8 of 157 recordings
 (5 %) still reach the cap. Eye artefacts use the frontal-channel proxy for every recording because no EOG channel was
 recorded.
+
+## D-038 — At most the first 150 clean epochs per recording (`epoch.max_kept`) — **ASSUMED** (agent)
+*2026-11-24, ICMR integration*
+
+ICMR recordings are 5–18 minutes (median 12) at 1000 Hz, giving 130–540 two-second epochs. Features, storage and the
+training time grow with the epoch count while the subject-level information saturates, so the protocol profile keeps the
+first 150 clean epochs (5 minutes of clean signal). The cap is applied after artefact rejection, so it never keeps an
+artefact epoch, and the QC record states how many clean epochs were not used (`n_not_used_cap`). The collaborators'
+script `qeeg_all.py` instead analyses the first 2 and the last 1 minute of each recording; both are windows of the
+same resting recording, and the difference is recorded here, not hidden.
+
+## D-039 — Data sets without diagnostic labels: exploratory subtype discovery, not supervised six-class classification — **DECIDED** (data)
+*2026-11-24, ICMR integration*
+
+The ICMR recordings carry no diagnosis, group or rating-scale information (headers are anonymised, the participant
+fields empty, no annotations; the only independent measure is a Stroop task recorded on other days). Six validated
+labels do not exist and are not invented. The data set therefore uses the AIIMS protocol's own biotyping method
+(`training/clustering.py`): hierarchical clustering on 1 − r with Ward linkage over z-scored cortical features, k chosen
+by the protocol's three checks (silhouette against a multivariate-normal null, split-half reliability, elbow data). The
+held-out test subjects are drawn BEFORE clustering and assigned to development centroids; a k is "validated" only if it
+passes both checks, and when none does the artefacts say so. The fusion model then learns to recover these data-derived
+subtypes (circular by construction, D-001); the independent Stroop measures are the only external check and are
+reported as exploratory. The registry and knowledge base generated for them contain no treatment statements, because no
+evidence exists for data-derived groups.
+
+## D-040 — Recording plausibility is judged after the pipeline's own 0.5 Hz high-pass — **ASSUMED** (agent)
+*2026-11-24, ICMR integration*
+
+All ICMR recordings carry DC offsets and drift of ±10–40 mV (probably the unfiltered EDF export), so the v1 rule
+"max |x| < 5000 µV" rejected every file. Removing only the median still rejected 52 %, because slow drift of several mV
+remains. The check now measures the 99.9th percentile of |x| after the median is removed and a 0.5 Hz zero-phase
+high-pass (`data.validation.amplitude_highpass_hz`, `amplitude_percentile`; defaults unchanged for other data). 160 of
+163 recordings pass; the 3 that do not (99.9th percentile 5 018–19 614 µV) are listed with the reason. Noisy recordings
+that pass are still removed later by the epoch rule (< 40 clean epochs).
+
+## D-041 — ICMR preprocessing: ICLabel "muscle" at p ≥ 0.99 and up to 8 removed components — **ASSUMED** (agent)
+*2026-11-24, ICMR integration*
+
+First ICMR pass with the protocol defaults (all classes at p ≥ 0.8, at most 4 removed): the cap was reached in 144 of
+154 recordings, 133 recordings had more than 4 flagged components (median 7, max 17) and a median of 3 flagged
+artefact components stayed in the data. Most flags were "muscle" calls, ICLabel's least reliable class. A dataset-level
+override (not the shared protocol profile, so the synthetic bundle is unaffected) requires p ≥ 0.99 for muscle (as the
+collaborators' `qeeg_all.py` does) and allows 8 removals. Re-run: the cap binds in 4 of 157 recordings, a median of 0
+flagged components remains, 157 recordings pass QC. Blink / heart / line / channel-noise stay at p ≥ 0.8. Cz was the
+recording reference and is not in the files (31 channels); the average reference over 31 channels is a minor deviation
+from a full-cap average.

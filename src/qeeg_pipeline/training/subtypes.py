@@ -159,6 +159,24 @@ def association_tests(labels: pd.Series, clinical: pd.DataFrame, measures: list[
     return out
 
 
+def _cached_solutions(out_dir: Path, z: np.ndarray, dev: list[str], cols: list[str], ks: list[int], seed: int, n_null: int,
+                      ) -> list[dict[str, Any]]:
+    """``evaluate_solutions`` (the null test takes ~40 min on 1565 features), reused when the inputs are identical."""
+    import hashlib
+    key = hashlib.sha256(np.ascontiguousarray(z, np.float64).tobytes() + "|".join(dev + cols).encode()
+                         + f"{ks}{seed}{n_null}".encode()).hexdigest()[:16]
+    cache = out_dir / "solutions_cache.json"
+    if cache.exists():
+        saved = json.loads(cache.read_text(encoding="utf-8"))
+        if saved.get("key") == key:
+            logger.info("subtype discovery: reusing the cached cluster-validity results")
+            return saved["solutions"]
+    sols = evaluate_solutions(z, ks, n_null=n_null, seed=seed)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps({"key": key, "solutions": sols}, default=float), encoding="utf-8")
+    return sols
+
+
 def discover_for_dataset(root: Path, spec: Any, rd: Any) -> Discovery:
     """Run discovery on the extracted features of ``spec``'s data set and write everything training needs."""
     cfg = load_config(profile=rd.profile)
@@ -177,9 +195,9 @@ def discover_for_dataset(root: Path, spec: Any, rd: Any) -> Discovery:
     ks = [k for k in spec.cluster_k if 2 <= k <= len(dev) // (2 * cfg.train.split.min_subjects_per_class)]
     if not ks:
         raise ValueError(f"{len(dev)} development subjects are too few to compare k = {spec.cluster_k}")
-    solutions = evaluate_solutions(z_dev, ks, n_null=100, seed=seed)
+    solutions = _cached_solutions(proc / "subtypes", z_dev, dev, keep, ks, seed, n_null=100)
     k, validated = choose_k(solutions)
-    prov = HierarchicalClusterLabels(k=k).fit(table, dev)
+    prov = HierarchicalClusterLabels(k=k).fit(table, dev, feature_columns=keep)
     labels = prov.labels(ids, table)
     class_ids = prov.class_names
     sizes = labels.value_counts().to_dict()
