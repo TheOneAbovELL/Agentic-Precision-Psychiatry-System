@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from qeeg_pipeline.api.app import create_app
 from qeeg_pipeline.biotypes import load_registry
 from qeeg_pipeline.config import load_config
+from qeeg_pipeline.cortical import node_space
 from qeeg_pipeline.data.loader import build_subjects_table
 from qeeg_pipeline.data.synthetic import generate_cohort, generate_subject, subject_seed, to_raw, write_recording
 from qeeg_pipeline.features.assembly import extract_cohort_features
@@ -34,7 +35,7 @@ CLASSES = ["dc_sc_ac_plus", "ca_plus", "no_dysfunction"]
 def test_protocol_32ch_end_to_end(tmp_path: Path) -> None:
     base = load_config(profile="synthetic_protocol32")
     m = load_montage(base.data.montage)
-    assert m.name == "std32_1010" and base.preprocess.bandpass_hz == [0.5, 45.0] and base.preprocess.notch_hz == 50.0
+    assert m.name == "std32_1010" and base.preprocess.bandpass_hz == [0.5, 50.0] and base.preprocess.notch_hz == 50.0
     syn = base.synthetic.model_copy(update={
         "archetypes": [a for a in base.synthetic.archetypes if a.name in CLASSES], "subjects_per_archetype": 3,
         "artifacts": base.synthetic.artifacts.model_copy(update={"bad_channel_prob": 0.0})})
@@ -64,7 +65,7 @@ def test_protocol_32ch_end_to_end(tmp_path: Path) -> None:
     reg = load_registry()
     kb = load_knowledge_base(cfg.agent.knowledge_base_path, cfg.agent.knowledge_base_schema, "development", registry=reg)
     table = pd.read_csv(feat / "subject_table.csv")
-    stats = ReferenceStats().fit(table, spec.dev, kb, m, labels=labels, group="no_dysfunction")
+    stats = ReferenceStats().fit(table, spec.dev, kb, node_space(m, cfg.features), labels=labels, group="no_dysfunction")
     stats_path = stats.save(run_dir / "reference_stats.json")
     client = TestClient(create_app(cfg, m, checkpoint_path=run_dir / "p32_final_best.pt", reference_stats_path=stats_path))
 

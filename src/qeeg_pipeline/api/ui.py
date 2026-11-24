@@ -597,10 +597,10 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
         if root not in p.parents or not p.is_file():
             raise HTTPException(404, "report file not available")
         pdf = p.with_suffix(".pdf")
-        if not pdf.is_file() or pdf.stat().st_mtime < p.stat().st_mtime:
-            if html_to_pdf_browser(p, pdf) is None:
-                raise HTTPException(501, "PDF export needs a locally installed Edge, Chrome or Chromium (or set "
-                                         "QEEG_PDF_BROWSER); alternatively open the HTML report and print it to PDF")
+        stale = not pdf.is_file() or pdf.stat().st_mtime < p.stat().st_mtime
+        if stale and html_to_pdf_browser(p, pdf) is None:
+            raise HTTPException(501, "PDF export needs a locally installed Edge, Chrome or Chromium (or set "
+                                     "QEEG_PDF_BROWSER); alternatively open the HTML report and print it to PDF")
         return Response(pdf.read_bytes(), media_type="application/pdf",
                         headers={"Content-Disposition": f'attachment; filename="qeeg_report_{run_id}.pdf"'})
 

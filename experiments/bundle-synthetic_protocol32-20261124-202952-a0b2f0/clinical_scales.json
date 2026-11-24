@@ -1,0 +1,301 @@
+{
+  "available": true,
+  "caveat": "Exploratory associations on out-of-sample predictions, no correction for multiple testing; an association is not evidence that a subtype explains symptom severity, and no association does not show its absence.",
+  "scales": {
+    "ham_a_total": {
+      "by_predicted": {
+        "groups": {
+          "ac_minus": {
+            "mean": 16.77777777777778,
+            "median": 15.0,
+            "n": 9,
+            "q1": 12.0,
+            "q3": 20.0
+          },
+          "ca_plus": {
+            "mean": 22.875,
+            "median": 22.5,
+            "n": 8,
+            "q1": 16.25,
+            "q3": 28.75
+          },
+          "dc_sc_ac_plus": {
+            "mean": 17.625,
+            "median": 18.0,
+            "n": 8,
+            "q1": 13.5,
+            "q3": 21.5
+          },
+          "no_dysfunction": {
+            "mean": 17.4,
+            "median": 17.0,
+            "n": 5,
+            "q1": 13.0,
+            "q3": 22.0
+          },
+          "nsa_pa_plus": {
+            "mean": 19.125,
+            "median": 16.5,
+            "n": 8,
+            "q1": 12.75,
+            "q3": 26.5
+          },
+          "ntcc_ca_minus": {
+            "mean": 17.0,
+            "median": 12.0,
+            "n": 10,
+            "q1": 10.25,
+            "q3": 25.0
+          }
+        },
+        "kruskal_wallis": {
+          "H": 3.5499285091780473,
+          "epsilon_squared": 0.0,
+          "k_groups": 6,
+          "n": 48,
+          "p_value": 0.6158466436041842
+        }
+      },
+      "by_reference_label": {
+        "groups": {
+          "ac_minus": {
+            "mean": 17.0,
+            "median": 16.0,
+            "n": 8,
+            "q1": 10.5,
+            "q3": 22.25
+          },
+          "ca_plus": {
+            "mean": 22.875,
+            "median": 22.5,
+            "n": 8,
+            "q1": 16.25,
+            "q3": 28.75
+          },
+          "dc_sc_ac_plus": {
+            "mean": 17.625,
+            "median": 18.0,
+            "n": 8,
+            "q1": 13.5,
+            "q3": 21.5
+          },
+          "no_dysfunction": {
+            "mean": 18.0,
+            "median": 15.0,
+            "n": 8,
+            "q1": 12.75,
+            "q3": 23.0
+          },
+          "nsa_pa_plus": {
+            "mean": 19.125,
+            "median": 16.5,
+            "n": 8,
+            "q1": 12.75,
+            "q3": 26.5
+          },
+          "ntcc_ca_minus": {
+            "mean": 16.0,
+            "median": 13.5,
+            "n": 8,
+            "q1": 10.75,
+            "q3": 22.0
+          }
+        },
+        "kruskal_wallis": {
+          "H": 3.5149517947600626,
+          "epsilon_squared": 0.0,
+          "k_groups": 6,
+          "n": 48,
+          "p_value": 0.6211264484802814
+        }
+      },
+      "n": 48,
+      "overall": {
+        "mean": 18.4375,
+        "median": 17.0,
+        "n": 48,
+        "q1": 12.0,
+        "q3": 25.0
+      },
+      "range": [
+        0,
+        56
+      ],
+      "spearman_probability": {
+        "ac_minus": {
+          "p_value": 0.589600321302055,
+          "rho": -0.07983793325325952
+        },
+        "ca_plus": {
+          "p_value": 0.1372832979377824,
+          "rho": 0.21763986141365832
+        },
+        "dc_sc_ac_plus": {
+          "p_value": 0.43491973693456215,
+          "rho": 0.11536276974742572
+        },
+        "no_dysfunction": {
+          "p_value": 0.19646964689157861,
+          "rho": -0.18973983373959247
+        },
+        "nsa_pa_plus": {
+          "p_value": 0.6492296539063805,
+          "rho": -0.06735013584950005
+        },
+        "ntcc_ca_minus": {
+          "p_value": 0.17205851835379835,
+          "rho": -0.2003863655003689
+        }
+      },
+      "title": "HAM-A"
+    },
+    "madrs_total": {
+      "by_predicted": {
+        "groups": {
+          "ac_minus": {
+            "mean": 25.77777777777778,
+            "median": 27.0,
+            "n": 9,
+            "q1": 19.0,
+            "q3": 36.0
+          },
+          "ca_plus": {
+            "mean": 27.375,
+            "median": 25.5,
+            "n": 8,
+            "q1": 22.0,
+            "q3": 32.75
+          },
+          "dc_sc_ac_plus": {
+            "mean": 24.75,
+            "median": 24.0,
+            "n": 8,
+            "q1": 20.5,
+            "q3": 31.5
+          },
+          "no_dysfunction": {
+            "mean": 34.4,
+            "median": 39.0,
+            "n": 5,
+            "q1": 28.0,
+            "q3": 40.0
+          },
+          "nsa_pa_plus": {
+            "mean": 24.75,
+            "median": 26.5,
+            "n": 8,
+            "q1": 20.0,
+            "q3": 29.25
+          },
+          "ntcc_ca_minus": {
+            "mean": 27.3,
+            "median": 30.0,
+            "n": 10,
+            "q1": 14.75,
+            "q3": 39.5
+          }
+        },
+        "kruskal_wallis": {
+          "H": 2.703534735812138,
+          "epsilon_squared": 0.0,
+          "k_groups": 6,
+          "n": 48,
+          "p_value": 0.7455777624252204
+        }
+      },
+      "by_reference_label": {
+        "groups": {
+          "ac_minus": {
+            "mean": 27.5,
+            "median": 27.5,
+            "n": 8,
+            "q1": 20.5,
+            "q3": 36.75
+          },
+          "ca_plus": {
+            "mean": 27.375,
+            "median": 25.5,
+            "n": 8,
+            "q1": 22.0,
+            "q3": 32.75
+          },
+          "dc_sc_ac_plus": {
+            "mean": 24.75,
+            "median": 24.0,
+            "n": 8,
+            "q1": 20.5,
+            "q3": 31.5
+          },
+          "no_dysfunction": {
+            "mean": 28.375,
+            "median": 30.0,
+            "n": 8,
+            "q1": 24.25,
+            "q3": 39.25
+          },
+          "nsa_pa_plus": {
+            "mean": 24.75,
+            "median": 26.5,
+            "n": 8,
+            "q1": 20.0,
+            "q3": 29.25
+          },
+          "ntcc_ca_minus": {
+            "mean": 28.75,
+            "median": 31.0,
+            "n": 8,
+            "q1": 18.0,
+            "q3": 40.25
+          }
+        },
+        "kruskal_wallis": {
+          "H": 0.8041557947379674,
+          "epsilon_squared": 0.0,
+          "k_groups": 6,
+          "n": 48,
+          "p_value": 0.9767675170699357
+        }
+      },
+      "n": 48,
+      "overall": {
+        "mean": 26.916666666666668,
+        "median": 27.5,
+        "n": 48,
+        "q1": 20.75,
+        "q3": 36.5
+      },
+      "range": [
+        0,
+        60
+      ],
+      "spearman_probability": {
+        "ac_minus": {
+          "p_value": 0.9252215250345248,
+          "rho": 0.01391342181209445
+        },
+        "ca_plus": {
+          "p_value": 0.45447309849869566,
+          "rho": -0.11054378333490042
+        },
+        "dc_sc_ac_plus": {
+          "p_value": 0.6491004712319091,
+          "rho": 0.06737666361396132
+        },
+        "no_dysfunction": {
+          "p_value": 0.3328072900520318,
+          "rho": 0.14283390135594098
+        },
+        "nsa_pa_plus": {
+          "p_value": 0.470538392279379,
+          "rho": 0.10666849833946836
+        },
+        "ntcc_ca_minus": {
+          "p_value": 0.42316438537012396,
+          "rho": 0.11831814769572445
+        }
+      },
+      "title": "MADRS"
+    }
+  },
+  "synthetic": true
+}

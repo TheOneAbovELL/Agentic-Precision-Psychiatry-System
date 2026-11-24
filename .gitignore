@@ -65,3 +65,6 @@ configs/profiles/*_subtypes.yaml
 # Real-data results bundles (per-subject predictions derive from patient recordings): local only
 experiments/bundle-ds_*/
 configs/subtypes/
+
+# Generated demo recording (reproduce with scripts/make_demo_recording.py)
+data/demo/

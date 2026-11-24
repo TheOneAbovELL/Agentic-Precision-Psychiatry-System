@@ -1,0 +1,525 @@
+{
+  "agent": {
+    "disclaimer": "AI-generated clinical decision support for qualified clinician review.",
+    "knowledge_base_path": "knowledge_base/subtype_profiles.json",
+    "knowledge_base_schema": "knowledge_base/subtype_profiles.schema.json",
+    "llm": {
+      "effort": "low",
+      "max_tokens": 2000,
+      "model": null,
+      "provider": "offline",
+      "temperature": 0.0,
+      "timeout_s": 60.0
+    },
+    "log_dir": "reports/agent_logs",
+    "low_confidence_text": "low confidence - clinician review required",
+    "low_confidence_threshold": 0.5,
+    "mode": "development",
+    "reference_group": "no_dysfunction",
+    "reference_stats_path": null
+  },
+  "api": {
+    "allowed_input_roots": [
+      "data"
+    ],
+    "checkpoint_path": null,
+    "host": "127.0.0.1",
+    "keep_uploads": false,
+    "max_concurrent_runs": 1,
+    "max_runs": 500,
+    "max_upload_mb": 50.0,
+    "port": 8000,
+    "reference_stats_path": null,
+    "reports_dir": "reports",
+    "results_dir": null,
+    "watched_folder": null,
+    "work_dir": "data/interim/api"
+  },
+  "data": {
+    "conditions": [
+      "eyes_closed"
+    ],
+    "dataset_name": "synthetic_protocol32",
+    "eog_bipolar": {},
+    "eog_channels": null,
+    "expected_channels": null,
+    "file_format": "edf",
+    "file_glob": null,
+    "ignore_channels": [],
+    "interim_dir": "data/interim",
+    "metadata_dir": "data/metadata",
+    "min_duration_s": 90.0,
+    "montage": "std32_1010",
+    "processed_dir": "data/processed",
+    "raw_dir": "data/raw",
+    "rejected_table": "data/metadata/rejected_files.csv",
+    "sampling_rate_hz": null,
+    "subjects_table": "data/metadata/subjects.csv",
+    "validation": {
+      "allow_channel_reduction": false,
+      "amplitude_highpass_hz": null,
+      "amplitude_percentile": null,
+      "flat_std_uv": 0.1,
+      "max_abs_amplitude_uv": 5000.0,
+      "max_flat_channel_fraction": 0.2,
+      "max_missing_channels": 0,
+      "min_median_std_uv": 0.5,
+      "reject_duplicate_content": true,
+      "sampling_rate_tolerance_hz": 0.5
+    }
+  },
+  "features": {
+    "bands_hz": {
+      "alpha": [
+        8.0,
+        13.0
+      ],
+      "beta": [
+        13.0,
+        30.0
+      ],
+      "delta": [
+        1.0,
+        4.0
+      ],
+      "gamma": [
+        30.0,
+        45.0
+      ],
+      "theta": [
+        4.0,
+        8.0
+      ]
+    },
+    "connectivity": {
+      "backend": "fft",
+      "diagonal": 0.0,
+      "freq_step_hz": 1.0,
+      "measure": "wpli",
+      "mode": "multitaper",
+      "n_cycles_factor": 0.5,
+      "segment_overlap": 0.5,
+      "segment_s": 1.0
+    },
+    "cortical": {
+      "atlas": "aparc",
+      "auto_build": true,
+      "exclude_labels": [
+        "unknown",
+        "corpuscallosum"
+      ],
+      "method": "eLORETA",
+      "operator_dir": "configs/cortical",
+      "position_template": "colin27_1005",
+      "snr": 3.0
+    },
+    "families_enabled": [
+      "spectral",
+      "connectivity",
+      "nonlinear"
+    ],
+    "graph": {
+      "self_loops": false,
+      "sparsify": "topk",
+      "threshold": 0.0,
+      "top_k": 6
+    },
+    "node_connectivity_strength": true,
+    "node_definition": "cortical",
+    "nonlinear": {
+      "fractal_dimension": "higuchi",
+      "higuchi_kmax": 10,
+      "hjorth": true,
+      "sample_entropy": true,
+      "sample_entropy_order": 2
+    },
+    "psd": {
+      "method": "welch",
+      "overlap": 0.5,
+      "window_s": 2.0
+    },
+    "spectral": {
+      "absolute_power": true,
+      "asymmetry_bands": [
+        "alpha"
+      ],
+      "asymmetry_pairs": null,
+      "peak_frequency_name": "alpha",
+      "peak_frequency_range_hz": [
+        7.0,
+        13.0
+      ],
+      "ratios": [
+        "theta_beta"
+      ],
+      "regional": true,
+      "relative_power": true
+    }
+  },
+  "model": {
+    "branches": {
+      "cnn": {
+        "band_mode": "mean",
+        "base_filters": 16,
+        "channel_mix": true,
+        "d_model": 32,
+        "depth": null,
+        "dropout": 0.25,
+        "edge_sparsification": null,
+        "embedding_dim": 32,
+        "enabled": true,
+        "heads": null,
+        "hidden": 32,
+        "implementation": "dense",
+        "kernel_size": 7,
+        "n_blocks": 3,
+        "n_layers": 2,
+        "patch_len": 25,
+        "pool": 2,
+        "pooling": "attention",
+        "positional": "sinusoidal",
+        "token_type": null
+      },
+      "gcn": {
+        "band_mode": "mean",
+        "base_filters": 16,
+        "channel_mix": true,
+        "d_model": 32,
+        "depth": null,
+        "dropout": 0.25,
+        "edge_sparsification": "topk",
+        "embedding_dim": 32,
+        "enabled": true,
+        "heads": null,
+        "hidden": 32,
+        "implementation": "dense",
+        "kernel_size": 7,
+        "n_blocks": 3,
+        "n_layers": 2,
+        "patch_len": 25,
+        "pool": 2,
+        "pooling": "attention",
+        "positional": "sinusoidal",
+        "token_type": null
+      },
+      "transformer": {
+        "band_mode": "mean",
+        "base_filters": 16,
+        "channel_mix": true,
+        "d_model": 32,
+        "depth": 2,
+        "dropout": 0.25,
+        "edge_sparsification": null,
+        "embedding_dim": 32,
+        "enabled": true,
+        "heads": 2,
+        "hidden": 32,
+        "implementation": "dense",
+        "kernel_size": 7,
+        "n_blocks": 3,
+        "n_layers": 2,
+        "patch_len": 25,
+        "pool": 2,
+        "pooling": "attention",
+        "positional": "sinusoidal",
+        "token_type": "patch"
+      }
+    },
+    "class_names": null,
+    "class_registry": "knowledge_base/biotypes.yaml",
+    "fusion": {
+      "branch_dropout": 0.1,
+      "dropout": 0.3,
+      "hidden": 64,
+      "rule": "concat_mlp"
+    },
+    "n_classes": 6,
+    "subject_aggregation": "mean_probability"
+  },
+  "preprocess": {
+    "bad_channels": {
+      "flat_std_uv": 0.1,
+      "hf_cut_hz": 25.0,
+      "hf_min_ratio": 2.0,
+      "hf_noise_z": 5.0,
+      "interpolate": true,
+      "max_interpolate": 4,
+      "method": "robust_stats",
+      "metric_window_s": 2.0,
+      "min_neighbour_corr": 0.1,
+      "neighbour_k": 4,
+      "noisy_min_ratio": 3.0,
+      "noisy_z": 5.0
+    },
+    "bandpass_hz": [
+      0.5,
+      50.0
+    ],
+    "epoch": {
+      "flat_uv": 0.1,
+      "length_s": 2.0,
+      "max_kept": 150,
+      "overlap_s": 0.0,
+      "reject_peak_to_peak_uv": 200.0
+    },
+    "filter_design": "firwin",
+    "ica": {
+      "decim": 2,
+      "enabled": true,
+      "eog_corr_threshold": 0.5,
+      "eog_proxy_channels": null,
+      "eog_source": "auto",
+      "fit_highpass_hz": 1.0,
+      "icalabel_class_min_probability": {},
+      "icalabel_min_probability": 0.8,
+      "icalabel_reject_labels": [
+        "eye blink",
+        "muscle artifact",
+        "heart beat",
+        "channel noise",
+        "line noise"
+      ],
+      "max_components_removed": 4,
+      "max_fit_samples": 40000,
+      "max_iter": 500,
+      "method": "picard",
+      "n_components": null
+    },
+    "min_clean_epochs_per_subject": 40,
+    "notch_harmonics": true,
+    "notch_hz": 50.0,
+    "random_seed": 42,
+    "reference": "average",
+    "target_fs": 250.0
+  },
+  "profile": "synthetic_protocol32",
+  "synthetic": {
+    "archetypes": [
+      {
+        "band_gain": {},
+        "channel_band_gain": {},
+        "coupling": [
+          {
+            "band": "alpha",
+            "lag_ms": 12.0,
+            "regions": [
+              "frontal",
+              "parietal"
+            ],
+            "strength": 1.8
+          },
+          {
+            "band": "beta",
+            "lag_ms": 8.0,
+            "regions": [
+              "central",
+              "parietal"
+            ],
+            "strength": 1.4
+          }
+        ],
+        "lateralisation": {},
+        "name": "dc_sc_ac_plus",
+        "region_band_gain": {}
+      },
+      {
+        "band_gain": {},
+        "channel_band_gain": {},
+        "coupling": [
+          {
+            "band": "alpha",
+            "lag_ms": 12.0,
+            "regions": [
+              "frontal",
+              "parietal"
+            ],
+            "strength": 0.1
+          }
+        ],
+        "lateralisation": {},
+        "name": "ac_minus",
+        "region_band_gain": {}
+      },
+      {
+        "band_gain": {},
+        "channel_band_gain": {},
+        "coupling": [],
+        "lateralisation": {
+          "alpha": 0.5
+        },
+        "name": "nsa_pa_plus",
+        "region_band_gain": {
+          "frontal": {
+            "gamma": 1.9
+          }
+        }
+      },
+      {
+        "band_gain": {},
+        "channel_band_gain": {
+          "Fz": {
+            "theta": 2.2
+          }
+        },
+        "coupling": [],
+        "lateralisation": {},
+        "name": "ca_plus",
+        "region_band_gain": {
+          "frontal": {
+            "theta": 1.5
+          }
+        }
+      },
+      {
+        "band_gain": {},
+        "channel_band_gain": {
+          "Fz": {
+            "theta": 0.45
+          }
+        },
+        "coupling": [
+          {
+            "band": "theta",
+            "lag_ms": 15.0,
+            "regions": [
+              "frontal",
+              "temporal"
+            ],
+            "strength": 0.1
+          }
+        ],
+        "lateralisation": {},
+        "name": "ntcc_ca_minus",
+        "region_band_gain": {
+          "frontal": {
+            "theta": 0.7
+          }
+        }
+      },
+      {
+        "band_gain": {},
+        "channel_band_gain": {},
+        "coupling": [],
+        "lateralisation": {},
+        "name": "no_dysfunction",
+        "region_band_gain": {}
+      }
+    ],
+    "artifacts": {
+      "bad_channel_prob": 0.25,
+      "blink_amp_uv": 120.0,
+      "blink_duration_s": 0.3,
+      "blink_rate_per_min": 8.0,
+      "line_noise_uv": 2.0,
+      "mains_hz": 50.0,
+      "muscle_amp_uv": 25.0,
+      "muscle_band_hz": [
+        20.0,
+        45.0
+      ],
+      "muscle_rate_per_min": 2.0
+    },
+    "background_amp_uv": 6.0,
+    "background_exponent": 1.0,
+    "band_amp_uv": {
+      "alpha": 5.0,
+      "beta": 2.0,
+      "delta": 4.0,
+      "gamma": 0.8,
+      "theta": 3.0
+    },
+    "band_centers_hz": {
+      "alpha": 10.0,
+      "beta": 20.0,
+      "delta": 2.5,
+      "gamma": 36.0,
+      "theta": 6.0
+    },
+    "band_width_hz": {
+      "alpha": 3.0,
+      "beta": 10.0,
+      "delta": 2.0,
+      "gamma": 10.0,
+      "theta": 3.0
+    },
+    "baseline_coupling": [
+      {
+        "band": "alpha",
+        "lag_ms": 12.0,
+        "regions": [
+          "frontal",
+          "parietal"
+        ],
+        "strength": 0.8
+      },
+      {
+        "band": "theta",
+        "lag_ms": 15.0,
+        "regions": [
+          "frontal",
+          "temporal"
+        ],
+        "strength": 0.8
+      }
+    ],
+    "common_fraction": 0.3,
+    "duration_s": 100.0,
+    "effect_jitter": 0.35,
+    "file_format": "edf",
+    "fs_hz": 250.0,
+    "meas_date": "2000-01-01T00:00:00",
+    "region_profile": {
+      "alpha": {
+        "occipital": 2.0,
+        "parietal": 1.5
+      },
+      "beta": {
+        "central": 1.3
+      },
+      "delta": {
+        "frontal": 1.2
+      },
+      "theta": {
+        "frontal": 1.3
+      }
+    },
+    "seed": 7,
+    "subject_variability": 0.15,
+    "subjects_per_archetype": 8,
+    "subjects_per_class": {}
+  },
+  "train": {
+    "batch_size": 32,
+    "class_imbalance": "class_weights",
+    "cluster_k": null,
+    "device": "cpu",
+    "early_stopping_patience": 6,
+    "experiments_dir": "experiments",
+    "grad_clip": 1.0,
+    "label_column": "group",
+    "label_provenance": "synthetic_generator",
+    "label_rules_path": null,
+    "label_source": "file",
+    "max_epochs": 30,
+    "max_epochs_per_subject": 60,
+    "monitor": "log_loss",
+    "num_workers": 0,
+    "optimizer": {
+      "lr": 0.001,
+      "name": "adamw",
+      "weight_decay": 0.0001
+    },
+    "random_seed": 42,
+    "scheduler": "cosine",
+    "split": {
+      "group_key": "subject_id",
+      "min_subjects_per_class": 3,
+      "n_cv_folds": 3,
+      "shuffle_control_seed": 1234,
+      "small_class_policy": "refuse",
+      "test_fraction": 0.25
+    },
+    "temperature_rule": "pooled",
+    "test_epochs": "median_best"
+  }
+}

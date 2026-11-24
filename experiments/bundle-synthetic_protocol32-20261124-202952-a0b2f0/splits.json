@@ -1,0 +1,210 @@
+{
+ "seed": 42,
+ "test_fraction": 0.25,
+ "n_folds": 3,
+ "class_names": [
+  "dc_sc_ac_plus",
+  "ac_minus",
+  "nsa_pa_plus",
+  "ca_plus",
+  "ntcc_ca_minus",
+  "no_dysfunction"
+ ],
+ "test": [
+  "sub-001",
+  "sub-007",
+  "sub-012",
+  "sub-016",
+  "sub-017",
+  "sub-022",
+  "sub-025",
+  "sub-029",
+  "sub-038",
+  "sub-039",
+  "sub-045",
+  "sub-046"
+ ],
+ "folds": [
+  {
+   "index": 0,
+   "train": [
+    "sub-004",
+    "sub-005",
+    "sub-006",
+    "sub-008",
+    "sub-009",
+    "sub-013",
+    "sub-014",
+    "sub-015",
+    "sub-018",
+    "sub-021",
+    "sub-023",
+    "sub-024",
+    "sub-027",
+    "sub-028",
+    "sub-031",
+    "sub-032",
+    "sub-033",
+    "sub-034",
+    "sub-035",
+    "sub-037",
+    "sub-041",
+    "sub-042",
+    "sub-044",
+    "sub-047"
+   ],
+   "val": [
+    "sub-002",
+    "sub-003",
+    "sub-010",
+    "sub-011",
+    "sub-019",
+    "sub-020",
+    "sub-026",
+    "sub-030",
+    "sub-036",
+    "sub-040",
+    "sub-043",
+    "sub-048"
+   ]
+  },
+  {
+   "index": 1,
+   "train": [
+    "sub-002",
+    "sub-003",
+    "sub-004",
+    "sub-006",
+    "sub-010",
+    "sub-011",
+    "sub-014",
+    "sub-015",
+    "sub-018",
+    "sub-019",
+    "sub-020",
+    "sub-023",
+    "sub-026",
+    "sub-027",
+    "sub-030",
+    "sub-031",
+    "sub-034",
+    "sub-035",
+    "sub-036",
+    "sub-040",
+    "sub-041",
+    "sub-043",
+    "sub-047",
+    "sub-048"
+   ],
+   "val": [
+    "sub-005",
+    "sub-008",
+    "sub-009",
+    "sub-013",
+    "sub-021",
+    "sub-024",
+    "sub-028",
+    "sub-032",
+    "sub-033",
+    "sub-037",
+    "sub-042",
+    "sub-044"
+   ]
+  },
+  {
+   "index": 2,
+   "train": [
+    "sub-002",
+    "sub-003",
+    "sub-005",
+    "sub-008",
+    "sub-009",
+    "sub-010",
+    "sub-011",
+    "sub-013",
+    "sub-019",
+    "sub-020",
+    "sub-021",
+    "sub-024",
+    "sub-026",
+    "sub-028",
+    "sub-030",
+    "sub-032",
+    "sub-033",
+    "sub-036",
+    "sub-037",
+    "sub-040",
+    "sub-042",
+    "sub-043",
+    "sub-044",
+    "sub-048"
+   ],
+   "val": [
+    "sub-004",
+    "sub-006",
+    "sub-014",
+    "sub-015",
+    "sub-018",
+    "sub-023",
+    "sub-027",
+    "sub-031",
+    "sub-034",
+    "sub-035",
+    "sub-041",
+    "sub-047"
+   ]
+  }
+ ],
+ "stratified": true,
+ "notes": [],
+ "class_balance": {
+  "all": {
+   "dc_sc_ac_plus": 8,
+   "ac_minus": 8,
+   "nsa_pa_plus": 8,
+   "ca_plus": 8,
+   "ntcc_ca_minus": 8,
+   "no_dysfunction": 8
+  },
+  "test": {
+   "dc_sc_ac_plus": 2,
+   "ac_minus": 2,
+   "nsa_pa_plus": 2,
+   "ca_plus": 2,
+   "ntcc_ca_minus": 2,
+   "no_dysfunction": 2
+  },
+  "dev": {
+   "dc_sc_ac_plus": 6,
+   "ac_minus": 6,
+   "nsa_pa_plus": 6,
+   "ca_plus": 6,
+   "ntcc_ca_minus": 6,
+   "no_dysfunction": 6
+  },
+  "fold0_val": {
+   "dc_sc_ac_plus": 2,
+   "ac_minus": 2,
+   "nsa_pa_plus": 2,
+   "ca_plus": 2,
+   "ntcc_ca_minus": 2,
+   "no_dysfunction": 2
+  },
+  "fold1_val": {
+   "dc_sc_ac_plus": 2,
+   "ac_minus": 2,
+   "nsa_pa_plus": 2,
+   "ca_plus": 2,
+   "ntcc_ca_minus": 2,
+   "no_dysfunction": 2
+  },
+  "fold2_val": {
+   "dc_sc_ac_plus": 2,
+   "ac_minus": 2,
+   "nsa_pa_plus": 2,
+   "ca_plus": 2,
+   "ntcc_ca_minus": 2,
+   "no_dysfunction": 2
+  }
+ }
+}
