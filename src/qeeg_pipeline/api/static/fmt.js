@@ -97,7 +97,7 @@ export function validSubjectId(sid) {
 }
 
 /** Route from location.hash: "#/runs/abc" -> {view: "runs", arg: "abc"}. Unknown views fall back to "run". */
-export const VIEWS = ["run", "result", "history", "datasets", "dataset", "models", "pipeline", "experiments", "benchmark",
+export const VIEWS = ["overview", "run", "result", "history", "datasets", "dataset", "models", "pipeline", "experiments", "benchmark",
   "audit", "about"];
 const ARG_RULE = { dataset: /^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/ };
 

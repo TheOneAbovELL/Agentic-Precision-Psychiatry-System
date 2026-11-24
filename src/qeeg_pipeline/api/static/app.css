@@ -170,3 +170,10 @@ label.inline { display: inline-flex; gap: 8px; align-items: center; margin: 4px 
 .brain-outline { fill: none; stroke: var(--line); stroke-width: 1.5; }
 .brain-midline { stroke: var(--line); stroke-dasharray: 3 3; }
 .brain-node { fill: var(--chart-hi); stroke: var(--surface); stroke-width: 1; }
+
+/* spectrum and matrix charts */
+.chart-line { stroke-width: 1.8; }
+.chart-line.a { stroke: var(--muted); }
+.chart-line.b { stroke: var(--chart-hi); stroke-dasharray: 5 3; }
+.chart-grid { stroke: var(--line); stroke-width: 1; }
+.chart.heat { max-width: 520px; height: auto; border: 1px solid var(--line); border-radius: var(--radius); }

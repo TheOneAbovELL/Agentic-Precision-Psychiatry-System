@@ -437,6 +437,90 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
     analyze_path.__annotations__["request"] = Request
     app.post("/api/analyze_path")(analyze_path)
 
+    def _dataset_context() -> dict[str, Any] | None:
+        """The served bundle plus the data set it was trained on (None when the model is not from a data set)."""
+        from qeeg_pipeline.paths import REPO_ROOT
+        d = _bundle_dir(state, cfg)
+        if d is None:
+            return None
+        b = json.loads((d / "bundle.json").read_text(encoding="utf-8"))
+        name = str(b.get("cohort", "")).removeprefix("ds_")
+        folder = REPO_ROOT / "data" / "datasets" / name
+        return {"bundle": b, "bundle_dir": d, "name": name, "folder": folder,
+                "processed": cfg.resolve(cfg.data.processed_dir) / str(b.get("cohort", ""))}
+
+    def _read_json(p: Path) -> Any:
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+
+    @app.get("/api/overview")
+    def overview() -> dict[str, Any]:
+        ctx = _dataset_context()
+        if ctx is None:
+            return {"available": False, "reason": "the served model has no results bundle"}
+        b = ctx["bundle"]
+        disc = _read_json(ctx["processed"] / "subtypes" / "discovery.json")
+        inv = _read_json(ctx["folder"] / "source_inventory.json")
+        feat = _read_json(ctx["processed"] / "features" / "features_summary.json")
+        rows = []
+        for c in b.get("comparison") or []:
+            t = ((b.get("models") or {}).get(c.get("model")) or {}).get("test") or {}
+            rows.append({"model": c.get("model"), "kind": c.get("kind"), "cv_macro_f1": c.get("cv_macro_f1"),
+                         "cv_macro_f1_sd": c.get("cv_macro_f1_sd"), "test_macro_f1": t.get("macro_f1")})
+        return {"available": True, "dataset": ctx["name"], "cohort": b.get("cohort"), "n_subjects": b.get("n_subjects"),
+                "n_test": b.get("n_test"), "class_names": b.get("class_names"), "label_provenance": b.get("label_provenance"),
+                "montage": b.get("montage"), "n_channels": b.get("n_channels"), "synthetic": b.get("synthetic"),
+                "minutes": b.get("minutes"), "primary_endpoint": b.get("primary_endpoint"), "chance": b.get("chance"),
+                "shuffle_controls": b.get("shuffle_controls"), "models": rows,
+                "inventory": None if inv is None else {k: v for k, v in inv.items() if k not in ("issues", "channels")},
+                "n_inventory_issues": None if inv is None else len(inv.get("issues", [])),
+                "features": feat,
+                "discovery": None if disc is None else {k: disc.get(k) for k in (
+                    "chosen_k", "structure_validated", "criteria", "cluster_sizes", "solutions", "associations",
+                    "n_development", "n_test", "caveat")},
+                "bundle": ctx["bundle_dir"].name}
+
+    @app.get("/api/samples")
+    def samples() -> dict[str, Any]:
+        """Participants of the served model's data set, by pseudonymous id only (file names can carry personal names)."""
+        import pandas as pd
+
+        from qeeg_pipeline.training.splits import load_splits
+        ctx = _dataset_context()
+        sheet = None if ctx is None else ctx["folder"] / "participants.csv"
+        if ctx is None or sheet is None or not sheet.is_file() or not (ctx["bundle_dir"] / "splits.json").is_file():
+            return {"available": False, "items": []}
+        spec = load_splits(ctx["bundle_dir"] / "splits.json")
+        test, dev = set(map(str, spec.test)), set(map(str, spec.dev))
+        table = pd.read_csv(sheet, keep_default_na=False)
+        items = [{"id": str(r["participant_id"]), "split": "held-out test" if str(r["participant_id"]) in test
+                  else "development" if str(r["participant_id"]) in dev else "not used (rejected at preprocessing)"}
+                 for _, r in table.iterrows()]
+        return {"available": True, "dataset": ctx["name"], "items": items}
+
+    @app.post("/api/samples/{sample_id}/analyze")
+    def analyze_sample(sample_id: str, request: Request) -> Any:
+        """Analyse one participant's own recording of the served data set: the path is resolved here, never by the browser."""
+        from types import SimpleNamespace
+
+        import pandas as pd
+        ctx = _dataset_context()
+        if ctx is None or not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", sample_id):
+            raise HTTPException(404, "no such sample")
+        sheet = ctx["folder"] / "participants.csv"
+        table = pd.read_csv(sheet, keep_default_na=False) if sheet.is_file() else pd.DataFrame()
+        hit = table[table["participant_id"].astype(str) == sample_id] if len(table) else table
+        if not len(hit):
+            raise HTTPException(404, "no such sample")
+        import yaml as _yaml
+        spec = _yaml.safe_load((ctx["folder"] / "dataset.yaml").read_text(encoding="utf-8")) or {}
+        rec = (ctx["folder"] / str(spec.get("recordings_dir", "."))).resolve() / str(hit.iloc[0]["recording_file"])
+        if not rec.is_file():
+            raise HTTPException(404, "the recording of this sample is not available")
+        return analyze_path(request, SimpleNamespace(path=str(rec), subject_id=sample_id, synthetic=None), wait=False)
+
     @app.post("/api/runs/{run_id}/cancel")
     def cancel_run(run_id: str) -> dict[str, Any]:
         rec = _load_run(state, run_id)

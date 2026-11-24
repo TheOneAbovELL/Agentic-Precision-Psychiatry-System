@@ -343,7 +343,7 @@ def write_profile(spec: DatasetSpec, montage: Montage, folder: Path, provenance:
         data["min_duration_s"] = spec.min_duration_s
     if spec.validation:
         data["validation"] = dict(spec.validation)
-    prof = {"_base": BASE_PROFILE, "data": data,
+    prof: dict[str, Any] = {"_base": BASE_PROFILE, "data": data,
             "preprocess": {"notch_hz": spec.mains_hz,
                            "bad_channels": {"max_interpolate": max(1, round(n / 8))}},   # 12.5 % as the protocol's 4 of 32
             "train": {"label_provenance": provenance, "split": {"small_class_policy": "drop"}},

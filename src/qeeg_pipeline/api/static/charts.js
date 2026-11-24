@@ -98,3 +98,49 @@ export function confusionChart(labels, m, labelOf = (k) => k) {
   });
   return h("figure", { class: "chart-fig" }, svg, h("figcaption", "Rows: true class. Columns: predicted class. Counts are subjects."));
 }
+
+/**
+ * Two spectra on a log power axis (e.g. before and after cleaning).
+ * series: [{label, freqs, values, cls}], opts: {title, xmax}
+ */
+export function spectrumChart(series, opts = {}) {
+  const w = 640, ht = 220, l = 52, r = 12, t = 10, b = 34;
+  const xmax = opts.xmax || Math.max(...series.flatMap((x) => x.freqs));
+  const vals = series.flatMap((x) => x.values.filter((v) => v > 0)).map(Math.log10);
+  const lo = Math.floor(Math.min(...vals)), hi = Math.ceil(Math.max(...vals));
+  const X = (f) => l + (Math.min(f, xmax) / xmax) * (w - l - r);
+  const Y = (v) => t + (1 - (Math.log10(Math.max(v, 1e-12)) - lo) / Math.max(1e-9, hi - lo)) * (ht - t - b);
+  const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, class: "chart", role: "img", "aria-label": opts.title || "spectrum" },
+    s("title", opts.title || "spectrum"), s("desc", series.map((x) => x.label).join(" vs ")));
+  for (let e = lo; e <= hi; e++) {
+    svg.append(s("line", { x1: l, x2: w - r, y1: Y(10 ** e), y2: Y(10 ** e), class: "chart-grid" }),
+      s("text", { x: l - 6, y: Y(10 ** e) + 4, "text-anchor": "end", class: "chart-tick" }, `1e${e}`));
+  }
+  for (let f = 0; f <= xmax; f += 10) {
+    svg.append(s("text", { x: X(f), y: ht - b + 16, "text-anchor": "middle", class: "chart-tick" }, String(f)));
+  }
+  svg.append(s("line", { x1: l, x2: w - r, y1: ht - b, y2: ht - b, class: "chart-axis" }),
+    s("text", { x: (l + w - r) / 2, y: ht - 4, "text-anchor": "middle", class: "chart-tick" }, "frequency (Hz) · power (µV²/Hz, log)"));
+  series.forEach((x, i) => {
+    const d = x.freqs.map((f, k) => `${k ? "L" : "M"}${X(f).toFixed(1)},${Y(x.values[k]).toFixed(1)}`).join("");
+    svg.append(s("path", { d, class: i === 0 ? "chart-line a" : "chart-line b", fill: "none" }),
+      s("text", { x: l + 8 + i * 110, y: t + 12, class: "chart-tick" }, (i === 0 ? "— " : "- - ") + x.label));
+  });
+  return h("figure", { class: "chart-fig" }, svg, opts.caption ? h("figcaption", opts.caption) : null);
+}
+
+/** Square matrix as a colour grid (values 0..max) with the region names as a text alternative. */
+export function heatMap(labels, m, opts = {}) {
+  const n = labels.length, size = 520, cell = size / n;
+  const max = opts.max || Math.max(1e-9, ...m.flat());
+  const svg = s("svg", { viewBox: `0 0 ${size} ${size}`, class: "chart heat", role: "img", "aria-label": opts.title || "matrix" },
+    s("title", opts.title || "matrix"), s("desc", `${n} x ${n} matrix of ${labels.join(", ")}`));
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const v = Math.max(0, Math.min(1, m[i][j] / max));
+      svg.append(s("rect", { x: j * cell, y: i * cell, width: cell + 0.3, height: cell + 0.3,
+        fill: `hsl(215 ${Math.round(20 + 70 * v)}% ${Math.round(14 + 52 * v)}%)` }, s("title", `${labels[i]} - ${labels[j]}: ${m[i][j].toFixed(3)}`)));
+    }
+  }
+  return h("figure", { class: "chart-fig" }, svg, opts.caption ? h("figcaption", opts.caption) : null);
+}

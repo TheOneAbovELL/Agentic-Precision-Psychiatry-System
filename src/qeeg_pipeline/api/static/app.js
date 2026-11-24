@@ -2,7 +2,7 @@
 // Safety: banners, watermark, synthetic flag and every treatment text come from the server; the browser only
 // displays them. Nothing is inserted as markup (dom.js); the report is shown in a sandboxed frame.
 import { $, h, clear, kvGrid, table } from "./dom.js";
-import { barChart, brainMap, probabilityChart, confusionChart } from "./charts.js";
+import { barChart, brainMap, probabilityChart, confusionChart, spectrumChart, heatMap } from "./charts.js";
 import * as F from "./fmt.js";
 
 const state = { health: null, config: null, chosen: null, poll: null, labels: {} };
@@ -317,6 +317,17 @@ async function viewResult(arg) {
       ["Channels interpolated", (Array.isArray(qc.channels_interpolated) ? qc.channels_interpolated : Object.keys(qc.channels_interpolated || {})).join(", ") || "none"],
       ["ICA components removed", `${(qc.ica_removed || []).length} of ${qc.ica_n_components ?? "—"}`],
       ["Epochs kept / total", `${qc.epochs_kept ?? "—"} / ${qc.epochs_total ?? "—"}`]])));
+  if (qc.psd_before && qc.psd_after) {
+    root.append(card("Raw vs cleaned EEG (mean spectrum)",
+      spectrumChart([{ label: "raw", freqs: qc.psd_before.freqs_hz, values: qc.psd_before.psd_uv2_hz },
+        { label: "cleaned", freqs: qc.psd_after.freqs_hz, values: qc.psd_after.psd_uv2_hz }], { xmax: 60, title: "mean spectrum before and after cleaning" }),
+      h("p", { class: "muted small" }, "Measured on this recording: the effect of bad-channel handling, ICA artefact removal and epoch rejection.")));
+  }
+  if (Array.isArray(p.connectivity_mean) && Array.isArray(p.connectivity_nodes)) {
+    root.append(card("Functional connectivity (region × region)",
+      heatMap(p.connectivity_nodes, p.connectivity_mean, { title: p.connectivity_label || "connectivity" }),
+      h("p", { class: "muted small" }, `${p.connectivity_label || "weighted phase-lag index"} across ${p.connectivity_nodes.length} cortical regions; brighter = stronger coupling. Hover a cell for its value.`)));
+  }
   const t = run.timing_s || {};
   root.append(card("Provenance",
     kvGrid([["Started / finished", `${F.utc(run.created_at)} → ${F.utc(run.finished_at)}`],
@@ -690,8 +701,75 @@ async function viewAbout() {
     card("Source", h("p", a.source)));
 }
 
+// ---------------------------------------------------------------- overview and sample selection
+async function viewOverview() {
+  const root = clear($("view-overview"));
+  root.append(h("h1", { tabindex: "-1", class: "view-title" }, "Project overview"), loading());
+  let o, s;
+  try { [o, s] = await Promise.all([api("/api/overview"), api("/api/samples")]); } catch (e) { root.lastChild.remove(); root.append(errorBox(e)); return; }
+  root.lastChild.remove();
+  if (!o.available) { root.append(card("No results bundle", h("p", { class: "muted" }, o.reason))); return; }
+  const d = o.discovery, inv = o.inventory, pe = o.primary_endpoint || {};
+  root.append(card("Study",
+    h("p", "Resting-state qEEG decision support. The pipeline cleans a recording, projects it onto 68 cortical regions, extracts spectral, connectivity and nonlinear features, and a CNN + GCN + Transformer model assigns a data-derived subtype for clinician review. It never diagnoses and never selects a treatment."),
+    kvGrid([["Data set", o.dataset], ["Recordings in the model", `${o.n_subjects} participants (${o.n_test} held out for the final test)`],
+      ["Montage", `${o.montage} · ${o.n_channels} channels`], ["Labels", o.label_provenance === "cluster_derived" ? "data-derived clusters (no clinical labels exist)" : o.label_provenance],
+      ["Training time", o.minutes ? `${F.num(o.minutes, 1)} min on CPU` : null]])));
+  if (inv) {
+    root.append(card("Data audit",
+      kvGrid([["EEG files found", inv.source_files_edf], ["Unique recordings", inv.unique_recordings], ["Participants kept", inv.participants],
+        ["Sampling rate", (inv.sampling_rates || []).join(", ") + " Hz"], ["Channels", (inv.channel_counts || []).join(", ")],
+        ["Stroop logs linked", inv.stroop_linked], ["Audit notes", o.n_inventory_issues]]),
+      h("p", { class: "muted small" }, "Duplicate copies were removed and recordings whose owner could not be established were excluded; originals were never modified.")));
+  }
+  if (d) {
+    const ok = d.structure_validated;
+    root.append(card("Subtype discovery",
+      h("p", { class: ok ? "" : "error", role: ok ? null : "status" }, ok ? `Structure passed the validity checks (k = ${d.chosen_k}).`
+        : `No number of subtypes passed the validity checks (${d.criteria}). k = ${d.chosen_k} was used only so the pipeline can run: read every subtype as unconfirmed.`),
+      table([{ label: "k", get: (r) => r.k, cls: "num" }, { label: "Silhouette", get: (r) => F.num(r.silhouette), cls: "num" },
+        { label: "Null mean", get: (r) => F.num(r.silhouette_null_mean), cls: "num" }, { label: "p vs null", get: (r) => F.num(r.p_null), cls: "num" },
+        { label: "Split-half r", get: (r) => F.num(r.split_half_r, 2), cls: "num" }], d.solutions || [], { label: "cluster validity by k" }),
+      h("p", { class: "muted small" }, d.caveat)));
+  }
+  const rows = (o.models || []);
+  if (rows.length) {
+    root.append(card("Model results",
+      barChart(rows.map((m) => ({ label: m.model, value: m.cv_macro_f1, lo: m.cv_macro_f1 - (m.cv_macro_f1_sd || 0), hi: m.cv_macro_f1 + (m.cv_macro_f1_sd || 0), highlight: m.kind === "fusion" })),
+        { max: 1, ref: (o.chance || {}).macro_f1_guessing, refLabel: "chance", title: "cross-validated macro-F1 (mean ± sd over folds)" }),
+      table([{ label: "Model", get: (m) => m.model }, { label: "CV macro-F1", get: (m) => F.num(m.cv_macro_f1), cls: "num" },
+        { label: "Held-out test macro-F1", get: (m) => (m.test_macro_f1 === null || m.test_macro_f1 === undefined ? null : F.num(m.test_macro_f1)), cls: "num" }], rows, { label: "model comparison" }),
+      h("p", { class: "muted small" }, `Fusion on the held-out subjects: ${F.num(pe.macro_f1)} ${F.ci(pe.ci_low, pe.ci_high)}. Labels are made from the same EEG features, so a high score measures how well the network re-learns the clustering, not clinical truth.`)));
+  }
+  if (d && (d.associations || []).length) {
+    root.append(card("Independent behavioural check (exploratory)",
+      table([{ label: "Measure", get: (a) => a.measure }, { label: "n", get: (a) => a.n, cls: "num" }, { label: "p (uncorrected)", get: (a) => F.num(a.p_value, 4), cls: "num" }],
+        d.associations, { label: "Stroop association" }),
+      h("p", { class: "muted small" }, "Stroop logs were not time-locked to the EEG. This is a descriptive check, not validation.")));
+  }
+  root.append(sampleCard(s));
+}
+
+function sampleCard(s) {
+  const sel = h("select", { id: "sample-id", "aria-label": "sample recording" },
+    (s.items || []).map((i) => h("option", { value: i.id }, `${i.id} · ${i.split}`)));
+  const btn = h("button", { type: "button", class: "primary" }, "Analyse this recording");
+  const msg = h("p", { class: "error", role: "alert", hidden: true });
+  btn.addEventListener("click", async () => {
+    msg.hidden = true; btn.disabled = true;
+    try {
+      const run = await api(`/api/samples/${encodeURIComponent(sel.value)}/analyze`, { method: "POST" });
+      location.hash = "#/run";
+      await follow(run.run_id);
+    } catch (e) { msg.textContent = e.message; msg.hidden = false; } finally { btn.disabled = false; }
+  });
+  if (!s.available || !(s.items || []).length) return card("Sample recordings", h("p", { class: "muted" }, "No sample recordings are available for the served model."));
+  return card("Sample recordings", h("p", { class: "muted small" }, "Pick a participant of the served data set (pseudonymous id). Analysis takes about a minute on a laptop CPU. Development subjects were seen in training; held-out test subjects were not."),
+    h("div", { class: "actions" }, sel, btn), msg);
+}
+
 // ---------------------------------------------------------------- router
-const VIEWS = { run: null, result: viewResult, history: viewHistory, datasets: viewDatasets, dataset: viewDataset,
+const VIEWS = { overview: viewOverview, run: null, result: viewResult, history: viewHistory, datasets: viewDatasets, dataset: viewDataset,
   models: viewModels, pipeline: viewPipeline, experiments: viewExperiments, benchmark: viewBenchmark, audit: viewAudit,
   about: viewAbout };
 const PARENT = { result: "history", dataset: "datasets" };

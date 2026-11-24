@@ -189,7 +189,7 @@ def predict_subject(path: str | Path, cfg: ProjectConfig, montage: Montage, chec
         band_power_by_region=_subject_band_power(sf, space), connectivity_mean=conn_mean,
         connectivity_label=f"{sf.connectivity_measure or 'connectivity'} {conn_label} (subject mean)",
         channels=list(montage.channels), montage=montage.name, channel_reduction=qc.channel_reduction,
-        qc={k2: v for k2, v in qc.to_dict().items() if k2 not in ("steps", "ica_decisions", "psd_before", "psd_after")},
+        qc={k2: v for k2, v in qc.to_dict().items() if k2 not in ("steps", "ica_decisions")},
         synthetic=bool(sf.synthetic), checkpoint_id=ckpt.stem, checkpoint_meta={k2: meta[k2] for k2 in (
             "montage_name", "channel_hash", "config_hash", "feature_set_version", "preprocess_config_hash",
             "features_config_hash", "branches", "seed", "synthetic", "label_source", "label_provenance",

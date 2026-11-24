@@ -18,6 +18,10 @@ Generated from `src/qeeg_pipeline/config/schema.py` by `scripts/gen_docs.py`. Ba
 | `data.sampling_rate_hz` | float, null | `None` | expected rate, if the dataset fixes one |
 | `data.min_duration_s` | float, null | `None` |  |
 | `data.conditions` | list[str], null | `None` |  |
+| `data.file_glob` | str, null | `None` | keep only recordings whose relative path matches (e.g. *task-restEC*) |
+| `data.eog_channels` | list[str], null | `None` | recorded EOG channels by file name; null -> detected by name/type |
+| `data.eog_bipolar` | dict[str, list[str]] | `{}` | derived EOG = first - second, e.g. {VEOG: [VPVA, VNVB]} (TDBRAIN) |
+| `data.ignore_channels` | list[str] | `[]` | further non-EEG channels to drop by exact file name (logged) |
 | `data.validation.max_missing_channels` | int | `0` |  |
 | `data.validation.allow_channel_reduction` | bool | `False` | allow e.g. 32 -> 19 by name |
 | `data.validation.sampling_rate_tolerance_hz` | float | `0.5` |  |
@@ -26,6 +30,8 @@ Generated from `src/qeeg_pipeline/config/schema.py` by `scripts/gen_docs.py`. Ba
 | `data.validation.max_abs_amplitude_uv` | float | `5000.0` |  |
 | `data.validation.min_median_std_uv` | float | `0.5` |  |
 | `data.validation.reject_duplicate_content` | bool | `True` |  |
+| `data.validation.amplitude_highpass_hz` | float, null | `None` | judge amplitude after this high-pass (recordings with mV DC offsets / drift) |
+| `data.validation.amplitude_percentile` | float, null | `None` | check this percentile of |x| instead of the maximum |
 | `preprocess.target_fs` | float, null | `None` | every recording is resampled to this rate |
 | `preprocess.bandpass_hz` | list[float] | `[1.0, 45.0]` |  |
 | `preprocess.notch_hz` | float, null | `None` | mains frequency (50 or 60), once known |
@@ -51,15 +57,18 @@ Generated from `src/qeeg_pipeline/config/schema.py` by `scripts/gen_docs.py`. Ba
 | `preprocess.ica.max_fit_samples` | int, null | `None` | raise decim so ICA fits on at most this many samples (long recordings) |
 | `preprocess.ica.max_iter` | int | `500` |  |
 | `preprocess.ica.max_components_removed` | int, null | `None` |  |
-| `preprocess.ica.eog_corr_threshold` | float, null | `None` | |corr| with the frontal EOG proxy |
+| `preprocess.ica.eog_corr_threshold` | float, null | `None` | |corr| with recorded EOG or the frontal proxy |
+| `preprocess.ica.eog_source` | str | `'auto'` | auto (recorded EOG if the file has it, else proxy) | recorded | proxy |
 | `preprocess.ica.eog_proxy_channels` | list[str], null | `None` | default: channels whose name starts with Fp |
 | `preprocess.ica.icalabel_reject_labels` | list[str], null | `None` |  |
 | `preprocess.ica.icalabel_min_probability` | float, null | `None` |  |
+| `preprocess.ica.icalabel_class_min_probability` | dict[str, float] | `{}` | per-class override of the threshold (D-041), e.g. muscle: 0.99 |
 | `preprocess.reference` | str | `'average'` |  |
 | `preprocess.epoch.length_s` | float | `2.0` |  |
 | `preprocess.epoch.overlap_s` | float | `0.0` |  |
 | `preprocess.epoch.reject_peak_to_peak_uv` | float, null | `None` |  |
 | `preprocess.epoch.flat_uv` | float, null | `None` |  |
+| `preprocess.epoch.max_kept` | int, null | `None` | keep at most the first N clean epochs (D-038); null = all |
 | `preprocess.min_clean_epochs_per_subject` | int, null | `None` |  |
 | `preprocess.random_seed` | int | `42` |  |
 | `features.bands_hz` | dict[str, list[float]] | **required** |  |
@@ -91,8 +100,15 @@ Generated from `src/qeeg_pipeline/config/schema.py` by `scripts/gen_docs.py`. Ba
 | `features.graph.threshold` | float | `0.0` | keep edges >= threshold (sparsify=threshold) |
 | `features.graph.top_k` | int | `5` | keep the k strongest edges per node (sparsify=topk) |
 | `features.graph.self_loops` | bool | `False` | add identity (the GCN layer adds its own by default) |
-| `features.node_connectivity_strength` | bool | `True` | add per-channel mean connectivity per band to node features |
-| `features.node_definition` | str | `'electrode'` | GCN graph nodes: electrode | region (montage regions, D-022) |
+| `features.node_connectivity_strength` | bool | `True` | add per-node mean connectivity per band to node features |
+| `features.node_definition` | str | `'electrode'` | electrode | region (montage regions, D-022) | cortical (D-033) |
+| `features.cortical.atlas` | str | `'aparc'` | FreeSurfer annotation on fsaverage: aparc = Desikan-Killiany (68) |
+| `features.cortical.method` | str | `'eLORETA'` | eLORETA | sLORETA | dSPM | MNE (fixed-orientation, linear) |
+| `features.cortical.snr` | float | `3.0` | lambda2 = 1 / snr^2 (MNE's default for averaged data is 3) |
+| `features.cortical.exclude_labels` | list[str] | `['unknown', 'corpuscallosum']` | medial-wall pseudo-labels, not cortex |
+| `features.cortical.position_template` | str | `'colin27_1005'` | electrode positions MNE aligns to the fsaverage head (was standard_1005) |
+| `features.cortical.operator_dir` | str | `'configs/cortical'` |  |
+| `features.cortical.auto_build` | bool | `True` | build a missing operator if the fsaverage template is present |
 | `features.families_enabled` | list[str] | `['spectral', 'connectivity', 'nonlinear']` |  |
 | `model.n_classes` | int | **required** | from configs/model.yaml; no default in code |
 | `model.class_names` | list[str], null | `None` | ordered class ids (a subset for a restricted run); null -> the biotype registry |
@@ -121,6 +137,7 @@ Generated from `src/qeeg_pipeline/config/schema.py` by `scripts/gen_docs.py`. Ba
 | `train.optimizer.weight_decay` | float, null | `None` |  |
 | `train.scheduler` | str | `'cosine'` | cosine | none |
 | `train.batch_size` | int, null | `None` |  |
+| `train.max_epochs_per_subject` | int, null | `None` | training subjects only: a seeded random subset (D-035) |
 | `train.max_epochs` | int, null | `None` |  |
 | `train.early_stopping_patience` | int, null | `None` |  |
 | `train.monitor` | str | `'macro_f1'` | subject-level validation metric for early stopping / best checkpoint |
