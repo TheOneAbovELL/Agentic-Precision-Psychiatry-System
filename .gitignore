@@ -57,3 +57,7 @@ graphify-code/
 
 # Generated coverage report
 reports/coverage/
+
+# generated per-dataset subtype registries / KBs
+configs/subtypes/
+configs/profiles/*_subtypes.yaml
