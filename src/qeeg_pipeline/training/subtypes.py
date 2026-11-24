@@ -41,6 +41,7 @@ logger = logging.getLogger(__name__)
 META_COLUMNS = ("subject_id", "group", "n_epochs", "synthetic")
 UNVERIFIED = "[UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]"
 MIN_SPLIT_HALF_R, MAX_P_NULL = 0.5, 0.05
+METHOD_VERSION = "exact-null+50-split-half"        # part of the cache key: change it whenever evaluate_solutions changes
 CAVEAT = ("Data-derived subtypes: groups found by clustering this data set's resting EEG features. They are research "
           "groupings without a clinical label, have not been related to any clinical outcome, and no evidence base exists for them.")
 
@@ -164,7 +165,7 @@ def _cached_solutions(out_dir: Path, z: np.ndarray, dev: list[str], cols: list[s
     """``evaluate_solutions`` (the null test takes ~40 min on 1565 features), reused when the inputs are identical."""
     import hashlib
     key = hashlib.sha256(np.ascontiguousarray(z, np.float64).tobytes() + "|".join(dev + cols).encode()
-                         + f"{ks}{seed}{n_null}".encode()).hexdigest()[:16]
+                         + f"{ks}{seed}{n_null}|{METHOD_VERSION}".encode()).hexdigest()[:16]
     cache = out_dir / "solutions_cache.json"
     if cache.exists():
         saved = json.loads(cache.read_text(encoding="utf-8"))
@@ -215,7 +216,7 @@ def discover_for_dataset(root: Path, spec: Any, rd: Any) -> Discovery:
     ks = [k for k in spec.cluster_k if 2 <= k <= len(dev) // (2 * cfg.train.split.min_subjects_per_class)]
     if not ks:
         raise ValueError(f"{len(dev)} development subjects are too few to compare k = {spec.cluster_k}")
-    solutions = _cached_solutions(proc / "subtypes", z_dev, dev, keep, ks, seed, n_null=100)
+    solutions = _cached_solutions(proc / "subtypes", z_dev, dev, keep, ks, seed, n_null=1000)
     k, validated = choose_k(solutions)
     prov = HierarchicalClusterLabels(k=k).fit(table, dev, feature_columns=keep)
     labels = prov.labels(ids, table)

@@ -76,3 +76,12 @@ def test_correlation_distance_is_a_valid_dissimilarity(n_subj: int, n_feat: int,
     d = correlation_distance(z)
     assert d.shape == (n_subj, n_subj) and np.allclose(d, d.T) and np.all(np.diag(d) == 0)
     assert (d >= 0).all() and (d <= 2).all()
+
+
+def test_the_null_test_is_reproducible_under_a_seed() -> None:
+    """Regression: the SVD-based null gave different p-values on identical input (k = 6: 0.059 vs 0.030)."""
+    rng = np.random.default_rng(3)
+    z = rng.normal(size=(40, 300))
+    a = evaluate_solutions(z, [2, 3], n_null=30, seed=5)
+    b = evaluate_solutions(z, [2, 3], n_null=30, seed=5)
+    assert [s["p_null"] for s in a] == [s["p_null"] for s in b] and all(0 < s["p_null"] <= 1 for s in a)

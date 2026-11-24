@@ -118,14 +118,14 @@ class HierarchicalClusterLabels:
         return pd.Series([f"cluster_{i}" for i in ids], index=list(subject_ids), name="label")
 
 
-def evaluate_solutions(z: np.ndarray, ks: list[int], *, n_null: int = 100, seed: int = 0) -> list[dict[str, Any]]:
+def evaluate_solutions(z: np.ndarray, ks: list[int], *, n_null: int = 100, seed: int = 0, n_splits: int = 50) -> list[dict[str, Any]]:
     """Protocol section 9.2 for each k: within-cluster sum of squares (elbow), silhouette vs a multivariate-normal
-    null with the data's covariance (p = share of null silhouettes >= observed), and split-half reliability
+    null with the data's covariance (p = share of null silhouettes >= observed; reproducible under ``seed``), and split-half reliability
     (mean Pearson r of matched cluster-mean profiles from two random halves)."""
     rng = np.random.default_rng(seed)
     d = correlation_distance(z)
-    cov = np.cov(z, rowvar=False)
     mean = z.mean(axis=0)
+    centred = (z - mean) / np.sqrt(max(len(z) - 1, 1))
     out = []
     for k in ks:
         ids = ward_clusters(z, k)
@@ -134,18 +134,25 @@ def evaluate_solutions(z: np.ndarray, ks: list[int], *, n_null: int = 100, seed:
         sil = silhouette(d, ids)
         null = []
         for _ in range(n_null):
-            sim = rng.multivariate_normal(mean, cov, size=len(z), check_valid="ignore")
+            # a draw from N(mean, Σ) with Σ = centred' centred, built from the data rows (exact, rank <= n - 1): no SVD of a
+            # d x d covariance, so it is deterministic under the seed (the SVD route was not reproducible run to run)
+            sim = mean + rng.standard_normal((len(z), len(z))) @ centred
             null.append(silhouette(correlation_distance(sim), ward_clusters(sim, k)))
         p_null = (1 + sum(v >= sil for v in null)) / (1 + n_null) if n_null else None
-        perm = rng.permutation(len(z))
-        a, b = perm[: len(z) // 2], perm[len(z) // 2:]
         split_r = None
-        if len(a) >= k and len(b) >= k:
+        rs = []
+        for _ in range(n_splits):                       # one random split is very noisy: average many (seeded)
+            perm = rng.permutation(len(z))
+            a, b = perm[: len(z) // 2], perm[len(z) // 2:]
+            if len(a) < k or len(b) < k:
+                break
             ca = centroids(z[a], ward_clusters(z[a], k), k)
             cb = centroids(z[b], ward_clusters(z[b], k), k)
             r = np.nan_to_num(np.corrcoef(ca, cb)[:k, k:])
             rows, cols_ = linear_sum_assignment(-r)
-            split_r = float(r[rows, cols_].mean())
+            rs.append(float(r[rows, cols_].mean()))
+        if rs:
+            split_r = float(np.mean(rs))
         out.append({"k": k, "wcss": wcss, "silhouette": sil, "silhouette_null_mean": float(np.mean(null)) if null else None,
                     "p_null": p_null, "split_half_r": split_r, "cluster_sizes": np.bincount(ids, minlength=k).tolist()})
     return out
