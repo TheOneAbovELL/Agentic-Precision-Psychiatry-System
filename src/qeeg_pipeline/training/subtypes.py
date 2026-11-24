@@ -41,8 +41,8 @@ logger = logging.getLogger(__name__)
 META_COLUMNS = ("subject_id", "group", "n_epochs", "synthetic")
 UNVERIFIED = "[UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]"
 MIN_SPLIT_HALF_R, MAX_P_NULL = 0.5, 0.05
-CAVEAT = ("Data-derived subtypes: groups found by clustering this data set's resting EEG features. They are not diagnoses, "
-          "have not been related to any clinical outcome, and no evidence links them to a treatment.")
+CAVEAT = ("Data-derived subtypes: groups found by clustering this data set's resting EEG features. They are research "
+          "groupings without a clinical label, have not been related to any clinical outcome, and no evidence base exists for them.")
 
 
 @dataclass
