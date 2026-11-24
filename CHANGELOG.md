@@ -13,8 +13,15 @@ and every number below comes from synthetic recordings.
   development subjects with a reproducible validity test, generated DRAFT registry and knowledge base (D-039, D-042).
 - UI: Overview page, sample-recording picker, raw-vs-cleaned spectrum, region-by-region connectivity heat map.
 - Results and handover documents: `docs/ICMR_RESULTS.md`, `docs/HANDOVER.md`.
+- PDF export of the clinician report through a locally installed Edge / Chrome / Chromium (offline, on demand,
+  `GET /api/runs/{id}/report.pdf`, Download PDF button); a clear 501 message when no browser exists.
+- n8n executed live on Node.js 24 (webhook success, webhook and watch-folder failures); evidence in
+  `docs/orchestration_evidence/`; two generator defects found by running it (workflow id, `triggerOn`) and fixed.
+- A server-driven DATA-DERIVED banner on every page, louder when the cluster structure is not validated.
 
 ### Changed
+- The disk-budget guard reports, but no longer limits, real-data folders (`ICMR/`, `data/datasets`, `ds_*` derived folders).
+- The subtype validity test is reproducible: exact seeded null draws and split-half r averaged over 50 splits (D-042).
 - Amplitude plausibility is judged after a 0.5 Hz high-pass (DC offsets); epochs are capped at 150 clean per recording;
   ICA removal cap and per-class ICLabel thresholds are configurable.
 
