@@ -642,3 +642,15 @@ split-half r is the mean of 50 seeded splits; the cache key carries a method ver
 development subjects): k = 2 silhouette 0.195 (p = 0.41, split-half 0.70); k = 6 silhouette 0.139 (p = 0.024, split-half
 0.47). No k passes both checks, so the structure remains NOT validated; k = 6 has a significant silhouette but an
 unreliable split-half and is the only borderline case. k = 2 is used so the pipeline can run, as in the trained bundle.
+
+## D-043 — The UI is a research application with five screens and no treatment text — **DECIDED** (product)
+*2026-11-25, final redesign*
+
+The ten-screen UI mixed the user's workflow with engineering views and showed the knowledge-base treatment fields (all
+UNVERIFIED). It is now organised around the workflow: Overview, New Analysis, Recordings (with a signal viewer), Results and
+Reports, with everything technical under one Advanced link (subtype discovery, model evaluation, feature explorer, workflow,
+system). Treatment fields are no longer shown in the UI or the report and the template rationale no longer restates them: the
+interpretation layer explains EEG features and does not prescribe (the fields remain in the API payload and the rationale
+validator still rejects treatment wording). The "scientific status" list on the Overview is computed from the bundle (it
+changes if a validated structure or a model that beats the baselines ever appears). Recordings are addressed by pseudonymous id
+only and the file path is resolved on the server. Capability map: `docs/UI_CAPABILITY_MAP.md`.

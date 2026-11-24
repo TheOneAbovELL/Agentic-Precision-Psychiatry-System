@@ -18,8 +18,15 @@ and every number below comes from synthetic recordings.
 - n8n executed live on Node.js 24 (webhook success, webhook and watch-folder failures); evidence in
   `docs/orchestration_evidence/`; two generator defects found by running it (workflow id, `triggerOn`) and fixed.
 - A server-driven DATA-DERIVED banner on every page, louder when the cluster structure is not validated.
+- UI redesign (research-application look, navy/teal/off-white palette, light and dark): five primary screens (Overview, New
+  Analysis, Recordings, Results, Reports) plus Advanced; a signal viewer (raw and preprocessed EEG, channels, window, scale);
+  a file check before analysis; result tabs; a scientific-status list computed from the bundle. New endpoints
+  `GET /api/recordings`, `/api/recordings/{id}`, `/api/recordings/{id}/signal`, `POST /api/validate_upload`; capability map in
+  `docs/UI_CAPABILITY_MAP.md`.
 
 ### Changed
+- Treatment fields of the knowledge-base record are no longer shown in the UI or the report, and the template rationale no longer
+  restates them; the interpretation layer explains EEG features only.
 - The disk-budget guard reports, but no longer limits, real-data folders (`ICMR/`, `data/datasets`, `ds_*` derived folders).
 - The subtype validity test is reproducible: exact seeded null draws and split-half r averaged over 50 splits (D-042).
 - Amplitude plausibility is judged after a 0.5 Hz high-pass (DC offsets); epochs are capped at 150 clean per recording;

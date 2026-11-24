@@ -49,7 +49,7 @@ python scripts/onboard_dataset.py check aiims_patna_2027   # readiness report: R
 python scripts/onboard_dataset.py train aiims_patna_2027   # trains, evaluates, becomes the served model
 ```
 
-The same steps are buttons on the **Datasets** screen. The cap is matched to an existing montage or a montage is
+The same steps are buttons under **Advanced → System information → Data sets**. The cap is matched to an existing montage or a montage is
 generated from the channel names; recorded EOG (also bipolar, TDBRAIN-style) feeds the ICA eye rule; the
 participant sheet is the Appendix-1 form as a validated table. Details and fixes for every message:
 [docs/DATA_INTEGRATION_GUIDE.md](docs/DATA_INTEGRATION_GUIDE.md).
@@ -67,8 +67,9 @@ python start.py                              # serves the model named in experim
 
 Because there are no clinical labels, the subtypes are **data-derived** (hierarchical clustering of the EEG features),
 not diagnoses. On this data set no number of subtypes passed the validity checks, so every subtype is shown as
-unconfirmed, and a high classifier score only means the network re-learns the clustering. The **Overview** screen shows
-the data audit, the discovery table, the model comparison with its shuffled-label controls and a sample-recording picker.
+unconfirmed, and a high classifier score only means the network re-learns the clustering. The **Overview** screen states the
+scientific status; **Advanced → Subtype discovery** shows the data audit and the discovery table, **Advanced → Model
+evaluation** the model comparison with its shuffled-label controls; **New Analysis** has a sample-recording picker.
 Results and limitations: [docs/ICMR_RESULTS.md](docs/ICMR_RESULTS.md) · handover and demo: [docs/HANDOVER.md](docs/HANDOVER.md).
 
 ## The pipeline
@@ -90,11 +91,15 @@ Results and limitations: [docs/ICMR_RESULTS.md](docs/ICMR_RESULTS.md) · handove
 
 ## The web UI
 
-Ten screens at `http://127.0.0.1:8000/`: **Run** (upload or server path, optional HAM-A / MADRS, live stage
-progress, cancel), **Result** (server-driven banners, biotype, confidence, cortical map, findings against the
-reference group, the record's text, QC, provenance, sandboxed report), **Results** (history), **Datasets**
-(create, check, train with a live log), **Models** (every bundle; serve one with automatic restart), **Pipeline**,
-**Experiments**, **Benchmark**, **Audit** and **About**. Plain ES modules, no build step, works offline (D-026).
+Five screens at `http://127.0.0.1:8000/` plus **Advanced**: **Overview** (purpose, live study facts, scientific status),
+**New Analysis** (sample picker, or upload / server path with a *Check this file* step; subject, operator, rating scales
+and API key are under *Advanced options*; live stage progress, cancel), **Recordings** (filterable list and a signal
+viewer: raw or preprocessed traces, channel and window controls, QC and preprocessing details), **Results** (history and one
+result with tabs: Summary, Signal quality, Features, Connectivity, Interpretation, Details) and **Reports** (HTML and PDF).
+**Advanced** holds subtype discovery, model evaluation, the feature explorer, workflow status and system information (models,
+data sets, audit trail, limitations). Where every earlier capability went: [docs/UI_CAPABILITY_MAP.md](docs/UI_CAPABILITY_MAP.md).
+The UI never shows treatment fields: the interpretation layer explains EEG features and does not prescribe. Plain ES modules,
+no build step, no `innerHTML`, works offline, light and dark theme (D-026).
 
 ## Reproduce the results
 
@@ -141,7 +146,7 @@ the code for bare channel counts); the cortical node set comes from the operator
 - **New data:** [docs/DATA_INTEGRATION_GUIDE.md](docs/DATA_INTEGRATION_GUIDE.md) · participant sheet: [docs/participants_data_dictionary.md](docs/participants_data_dictionary.md)
 - Panel: [docs/PANEL_DEMO_SCRIPT.md](docs/PANEL_DEMO_SCRIPT.md) · results: [docs/RESULTS_SUMMARY.md](docs/RESULTS_SUMMARY.md) · limitations and future work: [docs/LIMITATIONS_AND_FUTURE_WORK.md](docs/LIMITATIONS_AND_FUTURE_WORK.md)
 - Protocol: [docs/PROTOCOL_ALIGNMENT.md](docs/PROTOCOL_ALIGNMENT.md) · real data: [docs/REAL_DATA_READINESS.md](docs/REAL_DATA_READINESS.md)
-- ICMR: [docs/ICMR_RESULTS.md](docs/ICMR_RESULTS.md) · [docs/HANDOVER.md](docs/HANDOVER.md)
+- ICMR: [docs/ICMR_RESULTS.md](docs/ICMR_RESULTS.md) · [docs/HANDOVER.md](docs/HANDOVER.md) · UI map: [docs/UI_CAPABILITY_MAP.md](docs/UI_CAPABILITY_MAP.md)
 - Decisions: [docs/decisions.md](docs/decisions.md) · engineering plan: [docs/ENGINEERING_PLAN.md](docs/ENGINEERING_PLAN.md) · changes: [CHANGELOG.md](CHANGELOG.md)
 - Configuration: [docs/configuration.md](docs/configuration.md) · every option: [docs/config_reference.md](docs/config_reference.md) · montages: [docs/montage_upgrade.md](docs/montage_upgrade.md)
 - Preprocessing: [docs/preprocessing.md](docs/preprocessing.md) · features: [docs/feature_dictionary.md](docs/feature_dictionary.md) · knowledge base: [docs/knowledge_base_howto.md](docs/knowledge_base_howto.md)
