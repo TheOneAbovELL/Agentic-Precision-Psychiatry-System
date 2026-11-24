@@ -376,7 +376,11 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
     def api_config() -> dict[str, Any]:
         kb = state.kb
         registry = getattr(state, "registry", None)
-        return {"montage": montage.name, "n_channels": montage.n_channels,
+        ctx = _dataset_context()
+        disc = _read_json(ctx["processed"] / "subtypes" / "discovery.json") if ctx else None
+        derived = bool(ctx and ctx["bundle"].get("label_provenance") == "cluster_derived")
+        return {"subtype_structure": {"derived": derived, "validated": None if disc is None else disc.get("structure_validated")},
+                "montage": montage.name, "n_channels": montage.n_channels,
                 "checkpoint_loaded": state.checkpoint_meta is not None,
                 "checkpoint_error": getattr(state, "checkpoint_error", None),
                 "knowledge_base_status": kb.status, "knowledge_base_mode": kb.mode,

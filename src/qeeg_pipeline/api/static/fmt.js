@@ -60,6 +60,12 @@ export function appBanners(health, config) {
     out.push({ level: "bad", code: "NO_MODEL", text: "NO MODEL LOADED - analysis is unavailable" + why });
   }
   if (config && config.kb_watermark) out.push({ level: "warn", code: "KB", text: config.kb_watermark_text || "KNOWLEDGE BASE NOT CLINICALLY VERIFIED" });
+  const st = config && config.subtype_structure;
+  if (st && st.derived) {
+    out.push({ level: "warn", code: "DATA_DERIVED", text: st.validated === false
+      ? "DATA-DERIVED SUBTYPES - the cluster structure did NOT pass the validity checks; read every subtype as unconfirmed. These are research groupings, not diagnoses."
+      : "DATA-DERIVED SUBTYPES - research groupings found by clustering, not diagnoses; no clinical meaning is established." });
+  }
   const lp = config && config.provenance ? config.provenance.label_provenance : null;
   if (lp === "synthetic_generator") out.push({ level: "warn", code: "SYNTHETIC_MODEL", text: "SYNTHETIC DATA - the served model was trained on generated recordings" });
   return out;

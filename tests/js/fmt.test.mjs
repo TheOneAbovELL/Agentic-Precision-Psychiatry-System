@@ -105,3 +105,13 @@ test("data-set routes, names, verdicts and rating scales", () => {
   assert.equal(F.jobStage("experiments"), "Training and evaluating models");
   assert.equal(F.jobStage(null), F.DASH);
 });
+
+test("data-derived subtypes always carry a server-driven banner, louder when the structure is not validated", () => {
+  const h = { checkpoint_loaded: true };
+  const none = F.appBanners(h, { kb_watermark: false, subtype_structure: { derived: false, validated: null } });
+  assert.deepEqual(none.map((b) => b.code), []);
+  const bad = F.appBanners(h, { subtype_structure: { derived: true, validated: false } });
+  assert.equal(bad[0].code, "DATA_DERIVED");
+  assert.match(bad[0].text, /did NOT pass/);
+  assert.doesNotMatch(F.appBanners(h, { subtype_structure: { derived: true, validated: true } })[0].text, /did NOT pass/);
+});
