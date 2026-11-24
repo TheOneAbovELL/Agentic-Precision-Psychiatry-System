@@ -54,6 +54,23 @@ generated from the channel names; recorded EOG (also bipolar, TDBRAIN-style) fee
 participant sheet is the Appendix-1 form as a validated table. Details and fixes for every message:
 [docs/DATA_INTEGRATION_GUIDE.md](docs/DATA_INTEGRATION_GUIDE.md).
 
+## ICMR data set (unlabelled)
+
+The ICMR resting-EEG recordings (31 channels, 1000 Hz, about 12 minutes, no diagnosis or rating-scale labels) are read in
+place from `ICMR/` and never modified. The steps below rebuild everything, about 1.5 hours on a laptop CPU:
+
+```bash
+python scripts/prepare_icmr.py              # read-only inventory, de-duplication, participant sheet (data/datasets/icmr/)
+python scripts/onboard_dataset.py train icmr  # preprocess, features, subtype discovery, models, results bundle
+python start.py                              # serves the model named in experiments/ACTIVE
+```
+
+Because there are no clinical labels, the subtypes are **data-derived** (hierarchical clustering of the EEG features),
+not diagnoses. On this data set no number of subtypes passed the validity checks, so every subtype is shown as
+unconfirmed, and a high classifier score only means the network re-learns the clustering. The **Overview** screen shows
+the data audit, the discovery table, the model comparison with its shuffled-label controls and a sample-recording picker.
+Results and limitations: [docs/ICMR_RESULTS.md](docs/ICMR_RESULTS.md) · handover and demo: [docs/HANDOVER.md](docs/HANDOVER.md).
+
 ## The pipeline
 
 | Stage | Protocol setting (profile `protocol_32ch`) |
@@ -124,6 +141,7 @@ the code for bare channel counts); the cortical node set comes from the operator
 - **New data:** [docs/DATA_INTEGRATION_GUIDE.md](docs/DATA_INTEGRATION_GUIDE.md) · participant sheet: [docs/participants_data_dictionary.md](docs/participants_data_dictionary.md)
 - Panel: [docs/PANEL_DEMO_SCRIPT.md](docs/PANEL_DEMO_SCRIPT.md) · results: [docs/RESULTS_SUMMARY.md](docs/RESULTS_SUMMARY.md) · limitations and future work: [docs/LIMITATIONS_AND_FUTURE_WORK.md](docs/LIMITATIONS_AND_FUTURE_WORK.md)
 - Protocol: [docs/PROTOCOL_ALIGNMENT.md](docs/PROTOCOL_ALIGNMENT.md) · real data: [docs/REAL_DATA_READINESS.md](docs/REAL_DATA_READINESS.md)
+- ICMR: [docs/ICMR_RESULTS.md](docs/ICMR_RESULTS.md) · [docs/HANDOVER.md](docs/HANDOVER.md)
 - Decisions: [docs/decisions.md](docs/decisions.md) · engineering plan: [docs/ENGINEERING_PLAN.md](docs/ENGINEERING_PLAN.md) · changes: [CHANGELOG.md](CHANGELOG.md)
 - Configuration: [docs/configuration.md](docs/configuration.md) · every option: [docs/config_reference.md](docs/config_reference.md) · montages: [docs/montage_upgrade.md](docs/montage_upgrade.md)
 - Preprocessing: [docs/preprocessing.md](docs/preprocessing.md) · features: [docs/feature_dictionary.md](docs/feature_dictionary.md) · knowledge base: [docs/knowledge_base_howto.md](docs/knowledge_base_howto.md)

@@ -3,6 +3,25 @@
 All notable changes to this project. Versions follow semantic versioning; the project is a research prototype,
 and every number below comes from synthetic recordings.
 
+## [Unreleased] - ICMR integration
+
+### Added
+- ICMR data set onboarding: read-only inventory and content-hash de-duplication with a conservative ownership rule
+  (`scripts/prepare_icmr.py`), recordings read in place, resumable `prepare`, Stroop (E-Prime) measures as an independent
+  check (D-038 to D-041).
+- Exploratory subtype discovery for unlabelled data (`training/subtypes.py`): test set drawn first, k chosen on
+  development subjects with a reproducible validity test, generated DRAFT registry and knowledge base (D-039, D-042).
+- UI: Overview page, sample-recording picker, raw-vs-cleaned spectrum, region-by-region connectivity heat map.
+- Results and handover documents: `docs/ICMR_RESULTS.md`, `docs/HANDOVER.md`.
+
+### Changed
+- Amplitude plausibility is judged after a 0.5 Hz high-pass (DC offsets); epochs are capped at 150 clean per recording;
+  ICA removal cap and per-class ICLabel thresholds are configurable.
+
+### Result (honest)
+- No subtype structure passed the validity checks; the deep fusion model did not beat simple baselines on held-out
+  data; scores reflect re-learning the clustering, not clinical truth.
+
 ## [1.0.0] - 2026-10-31 - minor-project-v1.0
 
 The completed minor project: protocol-aligned, six-biotype, evaluated, operable and documented.
