@@ -322,13 +322,14 @@ TABLE_FILES = {"metadata.csv", "subjects.csv", "rejected.csv", "participants.csv
 SKIP_DIRS = {"derivatives", "sourcedata", "code", "_onboarding"}   # BIDS folders that hold copies, not raw recordings
 
 
-def discover_files(raw_dir: str | Path, file_glob: str | None = None) -> list[Path]:
+def discover_files(raw_dir: str | Path, file_glob: str | None = None, only: set[str] | None = None) -> list[Path]:
     """Every recording file under ``raw_dir`` (known metadata tables are excluded and logged). ``file_glob`` keeps
     only matching relative paths (e.g. ``*task-restEC*`` for the eyes-closed runs of a BIDS dataset)."""
     root = Path(raw_dir)
     files = [p for p in sorted(root.rglob("*")) if p.suffix.lower() in SUPPORTED_SUFFIXES
              and not p.name.startswith(".") and not (SKIP_DIRS & {d.lower() for d in p.relative_to(root).parts[:-1]})
-             and (file_glob is None or fnmatch.fnmatch(p.relative_to(root).as_posix(), file_glob))]
+             and (file_glob is None or fnmatch.fnmatch(p.relative_to(root).as_posix(), file_glob))
+             and (only is None or p.relative_to(root).as_posix().lower() in only)]
     tables = [p for p in files if p.name.lower() in TABLE_FILES]
     if tables:
         logger.info("skipping metadata tables (not recordings): %s", [p.name for p in tables])
@@ -372,7 +373,7 @@ def _match_participant(rel: str, by_file: dict[str, dict[str, Any]], by_id: dict
 
 def build_subjects_table(raw_dir: str | Path, montage: Montage, cfg: DataConfig, *,
                          subjects_csv: str | Path | None = None, rejected_csv: str | Path | None = None,
-                         ) -> tuple[pd.DataFrame, pd.DataFrame]:
+                         sheet: str | Path | None = None, only_listed: bool = False) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Load + validate every file under ``raw_dir``; write ``subjects.csv`` and ``rejected.csv``.
 
     Subject ids and labels come from the participant sheet (``participants.csv``, Appendix-1, validated by
@@ -387,7 +388,7 @@ def build_subjects_table(raw_dir: str | Path, montage: Montage, cfg: DataConfig,
     meta_by_path: dict[str, dict[str, Any]] = {}
     if meta is not None and "path" in meta.columns:
         meta_by_path = {str(Path(r["path"])): dict(r) for _, r in meta.iterrows()}
-    sheet = participant_sheet(root)
+    sheet = Path(sheet) if sheet is not None else participant_sheet(root)
     by_file: dict[str, dict[str, Any]] = {}
     by_id: dict[str, list[dict[str, Any]]] = {}
     if sheet is not None:
@@ -414,7 +415,8 @@ def build_subjects_table(raw_dir: str | Path, montage: Montage, cfg: DataConfig,
     rejected: list[dict[str, Any]] = []
     seen_hashes: dict[str, str] = {}
     seen_subjects: dict[str, str] = {}
-    for path in discover_files(root, cfg.file_glob):
+    listed = set(by_file) if (sheet is not None and only_listed) else None
+    for path in discover_files(root, cfg.file_glob, listed):
         rel = str(path.relative_to(root))
         m = meta_by_path.get(rel, {})
         synthetic = bool(m.get("synthetic", False)) if not pd.isna(m.get("synthetic", False)) else False

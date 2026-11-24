@@ -74,6 +74,10 @@ class DatasetSpec(BaseModel):
     eog_bipolar: dict[str, list[str]] = {}
     ignore_channels: list[str] = []
     labels: str = "from_sheet"
+    only_listed: bool = False                          # read only the recordings listed in participants.csv
+    recordings_dir: str | None = None                  # recordings outside the folder (read in place, never modified)
+    association_measures: list[str] = []               # further numeric sheet columns related to model output
+    cluster_k: list[int] = [2, 3, 4, 5, 6]             # labels: cluster - candidate numbers of subtypes (D-039)
     reference_group: str | None = None
     min_duration_s: float | None = Field(None, gt=0)
     experiment_scope: str = "core"
@@ -88,8 +92,8 @@ class DatasetSpec(BaseModel):
     @field_validator("labels")
     @classmethod
     def _labels(cls, v: str) -> str:
-        if v not in ("from_sheet", "none"):
-            raise ValueError("labels must be from_sheet or none")
+        if v not in ("from_sheet", "cluster", "none"):
+            raise ValueError("labels must be from_sheet, cluster or none")
         return v
 
     @field_validator("experiment_scope")
@@ -102,6 +106,17 @@ class DatasetSpec(BaseModel):
     @property
     def cohort(self) -> str:
         return "ds_" + re.sub(r"[^a-z0-9_]", "_", self.name.lower())
+
+
+def recordings_root(folder: Path, spec: DatasetSpec) -> Path:
+    """Where the recordings are: ``recordings_dir`` (relative to the data set folder, or absolute) or the folder."""
+    if not spec.recordings_dir:
+        return folder
+    p = Path(spec.recordings_dir)
+    p = p if p.is_absolute() else (folder / p)
+    if not p.is_dir():
+        raise OnboardingError(f"recordings_dir not found: {p}")
+    return p.resolve()
 
 
 def dataset_dir(name_or_path: str | Path) -> Path:
@@ -236,14 +251,25 @@ class FileHeader:
     error: str | None = None
 
 
-def scan_headers(folder: Path, spec: DatasetSpec) -> list[FileHeader]:
+def listed_files(folder: Path, spec: DatasetSpec) -> set[str] | None:
+    """Lower-case relative paths of the sheet's ``recording_file`` column when ``only_listed`` (else None: all files)."""
+    from qeeg_pipeline.data.loader import participant_sheet
+    from qeeg_pipeline.data.participants import read_table
+    sheet = participant_sheet(folder)
+    if not spec.only_listed or sheet is None:
+        return None
+    t = read_table(sheet)
+    return {Path(str(x)).as_posix().lower() for x in t.get("recording_file", []) if str(x).strip()}
+
+
+def scan_headers(folder: Path, spec: DatasetSpec, only: set[str] | None = None) -> list[FileHeader]:
     """Header of every recording (no signal loaded): rate, duration, all channels and the presumed EEG channels."""
     import mne
 
     from qeeg_pipeline.data.loader import AUX_PATTERN, apply_bids_channel_types, bids_channels_tsv, discover_files, load_recording
     listed = set(spec.ignore_channels) | set(spec.eog_channels or []) | {c for p in spec.eog_bipolar.values() for c in p}
     out = []
-    for p in discover_files(folder, spec.file_glob):
+    for p in discover_files(folder, spec.file_glob, only):
         rel = p.relative_to(folder).as_posix()
         h = FileHeader(rel, p.suffix.lower().lstrip("."))
         try:
@@ -301,10 +327,13 @@ def profile_name(spec: DatasetSpec) -> str:
     return spec.cohort
 
 
-def write_profile(spec: DatasetSpec, montage: Montage, folder: Path, provenance: str | None) -> Path:
-    """``configs/profiles/ds_<name>.yaml``: the protocol profile plus this dataset's facts (nothing else)."""
+def write_profile(spec: DatasetSpec, montage: Montage, folder: Path, provenance: str | None,
+                  extra: dict[str, Any] | None = None) -> Path:
+    """``configs/profiles/ds_<name>.yaml``: the protocol profile plus this dataset's facts (nothing else).
+    ``extra`` adds generated sections (the subtype registry and knowledge base of ``labels: cluster``)."""
     n = montage.n_channels
-    data: dict[str, Any] = {"dataset_name": spec.cohort, "montage": montage.name, "raw_dir": str(folder),
+    rec = recordings_root(folder, spec)
+    data: dict[str, Any] = {"dataset_name": spec.cohort, "montage": montage.name, "raw_dir": str(rec),
                             "eog_channels": spec.eog_channels, "eog_bipolar": spec.eog_bipolar,
                             "ignore_channels": spec.ignore_channels, "file_glob": spec.file_glob}
     if spec.min_duration_s:
@@ -313,7 +342,10 @@ def write_profile(spec: DatasetSpec, montage: Montage, folder: Path, provenance:
             "preprocess": {"notch_hz": spec.mains_hz,
                            "bad_channels": {"max_interpolate": max(1, round(n / 8))}},   # 12.5 % as the protocol's 4 of 32
             "train": {"label_provenance": provenance, "split": {"small_class_policy": "drop"}},
-            "agent": {"reference_group": spec.reference_group}}
+            "agent": {"reference_group": spec.reference_group},
+            "api": {"allowed_input_roots": ["data", str(rec)]}}
+    for section, values in (extra or {}).items():
+        prof.setdefault(section, {}).update(values)
     text = ("# GENERATED by qeeg_pipeline.onboarding for data set '" + spec.name + "' - regenerated by every check;\n"
             "# change dataset.yaml (or the protocol profile), not this file.\n" + yaml.safe_dump(prof, sort_keys=False))
     path = CONFIG_DIR / "profiles" / f"{profile_name(spec)}.yaml"
@@ -393,7 +425,12 @@ def check(folder: str | Path, *, write: bool = True, progress: Callable[[str], N
     rd = Readiness(dataset=spec.name, folder=str(root), verdict="BLOCKED", cohort=spec.cohort,
                    checked_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
     say("headers")
-    headers = scan_headers(root, spec)
+    try:
+        rec_root = recordings_root(root, spec)
+    except OnboardingError as exc:
+        rd.blocking.append(str(exc))
+        return _finish(rd, root, write, t0)
+    headers = scan_headers(rec_root, spec, listed_files(root, spec))
     rd.n_recordings = len(headers)
     if not headers:
         rd.blocking.append("no recordings found (supported: .edf .bdf .gdf .vhdr .set .fif .csv+.json)"
@@ -435,7 +472,8 @@ def check(folder: str | Path, *, write: bool = True, progress: Callable[[str], N
             if rep.errors:
                 rd.blocking.append(f"participants sheet: {len(rep.errors)} problem(s), e.g. {rep.errors[0]} (all in readiness.json)")
             rd.warnings += rep.warnings
-            provenance = label_provenance(rep.table) if spec.labels == "from_sheet" else None
+            provenance = label_provenance(rep.table) if spec.labels == "from_sheet" else (
+                "cluster_derived" if spec.labels == "cluster" else None)
             if spec.labels == "from_sheet" and rep.to_dict()["n_labelled"] and provenance is None:
                 rd.blocking.append("labels: every labelled row needs the same label_source (clinical_consensus, circuit_score "
                                    "or cluster_derived); found " + str(rep.to_dict()["label_sources"]))
@@ -458,8 +496,9 @@ def check(folder: str | Path, *, write: bool = True, progress: Callable[[str], N
 
     say("validate")
     meta_dir = cfg.resolve(cfg.data.metadata_dir) / spec.cohort
-    subjects, rejected = build_subjects_table(root, montage, cfg.data, subjects_csv=meta_dir / "subjects.csv" if write else None,
-                                              rejected_csv=meta_dir / "rejected.csv" if write else None)
+    subjects, rejected = build_subjects_table(rec_root, montage, cfg.data, subjects_csv=meta_dir / "subjects.csv" if write else None,
+                                              rejected_csv=meta_dir / "rejected.csv" if write else None, sheet=sheet,
+                                              only_listed=spec.only_listed)
     rd.n_valid = int(len(subjects))
     known = {r["path"] for r in rd.rejected}
     rd.rejected += [{"path": str(r["path"]), "reason": str(r["reason"])} for _, r in rejected.iterrows()
@@ -482,8 +521,14 @@ def check(folder: str | Path, *, write: bool = True, progress: Callable[[str], N
     if spec.reference_group and spec.reference_group not in rd.classes_trainable:
         rd.warnings.append(f"reference_group '{spec.reference_group}' has too few labelled subjects; z-scores will use "
                            "all training subjects")
+    min_cluster = max(spec.cluster_k) * cfg.train.split.min_subjects_per_class * 2
     if rd.blocking:
         rd.verdict = "BLOCKED"
+    elif spec.labels == "cluster":
+        rd.verdict = "READY_TO_TRAIN" if rd.n_valid >= min_cluster else "READY_FOR_INFERENCE"
+        rd.label_provenance = "cluster_derived"
+        if rd.n_valid < min_cluster:
+            rd.warnings.append(f"subtype discovery needs at least {min_cluster} valid recordings for k <= {max(spec.cluster_k)}")
     elif provenance and len(rd.classes_trainable) >= 2:
         rd.verdict = "READY_TO_TRAIN"
     else:
@@ -508,6 +553,32 @@ def _finish(rd: Readiness, root: Path, write: bool, t0: float) -> Readiness:
 
 
 # ---- training ------------------------------------------------------------------------------------------------
+def prepare(folder: str | Path, *, progress: Callable[[str], None] | None = None) -> Readiness:
+    """check -> preprocessing -> features, resuming where an earlier run stopped (same configuration only)."""
+    from qeeg_pipeline.config import load_config
+    from qeeg_pipeline.features.assembly import extract_cohort_features
+    from qeeg_pipeline.preprocessing.pipeline import preprocess_cohort
+
+    say = progress or (lambda _s: None)
+    root = dataset_dir(folder)
+    spec = load_spec(root)
+    rd = check(root, progress=lambda s: say(f"check:{s}"))
+    if rd.verdict == "BLOCKED":
+        raise OnboardingError(f"data set '{spec.name}' is BLOCKED: " + "; ".join(rd.blocking))
+    cfg = load_config(profile=rd.profile)
+    montage = load_montage(cfg.data.montage)
+    meta_dir = cfg.resolve(cfg.data.metadata_dir) / spec.cohort
+    proc_dir = cfg.resolve(cfg.data.processed_dir) / spec.cohort
+    say("preprocess")
+    preprocess_cohort(meta_dir / "subjects.csv", recordings_root(root, spec), cfg, montage, proc_dir, resume=True)
+    say("features")
+    import pandas as pd
+    subjects = pd.read_csv(meta_dir / "subjects.csv", keep_default_na=False)
+    groups = dict(zip(subjects["subject_id"].astype(str), subjects["group"].astype(str)))
+    extract_cohort_features(proc_dir, cfg, montage, proc_dir / "features", groups=groups, resume=True)
+    return rd
+
+
 def train(folder: str | Path, *, quick: bool = False, activate: bool = True, scope: str | None = None,
           progress: Callable[[str], None] | None = None) -> Path:
     """check -> preprocessing -> features -> experiment bundle; returns the bundle folder (served if ``activate``)."""
@@ -518,20 +589,16 @@ def train(folder: str | Path, *, quick: bool = False, activate: bool = True, sco
     say = progress or (lambda _s: None)
     root = dataset_dir(folder)
     spec = load_spec(root)
-    rd = check(root, progress=lambda s: say(f"check:{s}"))
+    rd = prepare(root, progress=say)
     if rd.verdict != "READY_TO_TRAIN":
         raise OnboardingError(f"data set '{spec.name}' is {rd.verdict}: " + "; ".join(rd.blocking or rd.warnings[-1:]))
-    cfg = load_config(profile=rd.profile)
-    montage = load_montage(cfg.data.montage)
-    meta_dir = cfg.resolve(cfg.data.metadata_dir) / spec.cohort
-    proc_dir = cfg.resolve(cfg.data.processed_dir) / spec.cohort
-    say("preprocess")
-    preprocess_cohort(meta_dir / "subjects.csv", root, cfg, montage, proc_dir)
-    say("features")
-    import pandas as pd
-    subjects = pd.read_csv(meta_dir / "subjects.csv", keep_default_na=False)
-    groups = dict(zip(subjects["subject_id"].astype(str), subjects["group"].astype(str)))
-    extract_cohort_features(proc_dir, cfg, montage, proc_dir / "features", groups=groups)
+    extra_args: list[str] = []
+    if spec.labels == "cluster":
+        say("subtypes")
+        from qeeg_pipeline.training.subtypes import discover_for_dataset
+        found = discover_for_dataset(root, spec, rd)
+        rd.profile = found.profile
+        extra_args = ["--fixed-test", str(found.test_file)]
     say("experiments")
     import importlib.util
     spec_mod = importlib.util.spec_from_file_location("run_experiments", REPO_ROOT / "scripts" / "run_experiments.py")
@@ -539,7 +606,7 @@ def train(folder: str | Path, *, quick: bool = False, activate: bool = True, sco
     mod = importlib.util.module_from_spec(spec_mod)
     spec_mod.loader.exec_module(mod)
     before = set((REPO_ROOT / "experiments").glob(f"bundle-{spec.cohort}*"))
-    args = ["--profile", rd.profile or "", "--cohort", spec.cohort, "--scope", scope or spec.experiment_scope]
+    args = ["--profile", rd.profile or "", "--cohort", spec.cohort, "--scope", scope or spec.experiment_scope, *extra_args]
     if quick:
         args.append("--quick")
     try:

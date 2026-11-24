@@ -116,6 +116,7 @@ class EpochConfig(_Base):
     overlap_s: float = Field(0.0, ge=0)
     reject_peak_to_peak_uv: float | None = Field(None, gt=0)
     flat_uv: float | None = Field(None, ge=0)
+    max_kept: int | None = Field(None, ge=1)            # keep at most the first N clean epochs (D-038); null = all
 
     @model_validator(mode="after")
     def _overlap_lt_length(self) -> EpochConfig:

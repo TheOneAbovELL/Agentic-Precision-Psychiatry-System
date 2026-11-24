@@ -252,8 +252,26 @@ def _write_qc(out: Path, qc: QCRecord) -> Path:
 
 
 # ---- cohort level -----------------------------------------------------------------------------------
+def _cached_qc(out: Path, sid: str, session: str, source: Path, config_hash: str) -> QCRecord | None:
+    """The QC record of an earlier run of the SAME recording with the SAME preprocessing configuration, if any."""
+    stem = f"{sid}_{session}" if session else sid
+    p = out / f"{stem}_qc.json"
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if d.get("preprocess_config_hash") != config_hash or Path(d.get("path", "")).resolve() != source.resolve():
+        return None
+    if d.get("status") == "ok" and not (d.get("output_path") and Path(d["output_path"]).exists()):
+        return None
+    known = set(QCRecord.__dataclass_fields__)
+    return QCRecord(**{k: v for k, v in d.items() if k in known})
+
+
 def preprocess_cohort(subjects_csv: str | Path, raw_dir: str | Path, cfg: ProjectConfig, montage: Montage,
-                      out_dir: str | Path, *, limit: int | None = None) -> pd.DataFrame:
+                      out_dir: str | Path, *, limit: int | None = None, resume: bool = False) -> pd.DataFrame:
+    """``resume``: reuse the QC record and output of a recording already processed with this exact preprocessing
+    configuration (same source path, same preprocess hash), so an interrupted or repeated run continues."""
     """Preprocess every valid subject in ``subjects.csv``; write ``qc_summary.csv`` and ``qc_summary.json``."""
     try:
         subjects = pd.read_csv(subjects_csv, keep_default_na=False)
@@ -277,11 +295,18 @@ def preprocess_cohort(subjects_csv: str | Path, raw_dir: str | Path, cfg: Projec
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     rows, t_start = [], time.perf_counter()
+    phash = cfg.preprocess_hash_for(montage)
+    n_reused = 0
     for _, r in subjects.iterrows():
         synthetic = str(r.get("synthetic", "")).lower() in ("true", "1")
         session = str(r.get("session", "") or "")
-        qc = preprocess_recording(Path(raw_dir) / r["path"], cfg, montage, out_dir=out, subject_id=str(r["subject_id"]),
-                                  synthetic=synthetic, session=session)
+        source = Path(raw_dir) / r["path"]
+        qc = _cached_qc(out, str(r["subject_id"]), session, source, phash) if resume else None
+        if qc is not None:
+            n_reused += 1
+        else:
+            qc = preprocess_recording(source, cfg, montage, out_dir=out, subject_id=str(r["subject_id"]),
+                                      synthetic=synthetic, session=session)
         row = qc.summary_row()
         row["group"] = r.get("group", "")
         rows.append(row)
@@ -300,7 +325,7 @@ def preprocess_cohort(subjects_csv: str | Path, raw_dir: str | Path, cfg: Projec
         "total_time_s": round(time.perf_counter() - t_start, 1), "montage": montage.name,
         "channel_hash": montage.channel_hash, "config_hash": cfg.hash,
         "preprocess_config_hash": cfg.preprocess_hash_for(montage),
-        "synthetic": bool(summary["synthetic"].all()) if len(summary) else None,
+        "synthetic": bool(summary["synthetic"].all()) if len(summary) else None, "reused_from_earlier_run": n_reused,
     }
     (out / "qc_summary.json").write_text(json.dumps(totals, indent=2), encoding="utf-8")
     logger.info("cohort preprocessing: %d ok, %d rejected, %.1f s total", totals["n_ok"], totals["n_rejected"],

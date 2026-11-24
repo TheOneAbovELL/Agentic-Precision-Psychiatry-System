@@ -7,6 +7,7 @@ data/processed/*
 # Real data sets dropped in for onboarding, and everything derived from them that names participants (patient data:
 # never committed). Generated montages and cortical operators describe the cap only and may be committed.
 data/datasets/*
+ICMR/
 !data/datasets/.gitkeep
 !data/datasets/README.md
 data/metadata/ds_*/

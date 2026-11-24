@@ -387,23 +387,42 @@ class FeatureScaler:
 
 
 # ---- cohort ------------------------------------------------------------------------------------------
+def _features_current(fp: Path, processed: Path, features_hash: str) -> bool:
+    """True if ``fp`` was extracted from ``processed`` (unchanged since) with this feature configuration."""
+    try:
+        if fp.stat().st_mtime < processed.stat().st_mtime:
+            return False
+        with np.load(fp, allow_pickle=False) as z:
+            h = json.loads(str(z["header"]))
+    except (OSError, ValueError, KeyError):
+        return False
+    return (h.get("file_version") == FEATURE_FILE_VERSION and h.get("features_config_hash") == features_hash
+            and h.get("feature_set_version") == FEATURE_SET_VERSION and Path(h.get("processed_path", "")).name == processed.name)
+
+
 def extract_cohort_features(processed_dir: str | Path, cfg: ProjectConfig, montage: Montage, out_dir: str | Path,
-                            groups: dict[str, str] | None = None) -> pd.DataFrame:
-    """Extract every ``*.npz`` in ``processed_dir``; write ``features/<sid>_features.npz`` and an index."""
+                            groups: dict[str, str] | None = None, *, resume: bool = False) -> pd.DataFrame:
+    """Extract every ``*.npz`` in ``processed_dir``; write ``features/<sid>_features.npz`` and an index.
+    ``resume``: a feature file newer than its processed file and made with this configuration is loaded, not redone."""
     pdir, out = Path(processed_dir), Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     rows: list[dict[str, Any]] = []
     t_start = time.perf_counter()
     feats: list[SubjectFeatures] = []
+    fhash = cfg.features_hash_for(montage)
     for p in sorted(pdir.glob("*.npz")):
         t0 = time.perf_counter()
+        cached = out / f"{p.stem}_features.npz"
         try:
-            sf = extract_subject_features(p, cfg, montage)
+            if resume and _features_current(cached, p, fhash):
+                sf, fp = load_subject_features(cached), cached
+            else:
+                sf = extract_subject_features(p, cfg, montage)
+                fp = save_subject_features(sf, out / f"{sf.subject_id}_features.npz")
         except FeatureArtifactError as exc:
             logger.error("skipping %s: %s", p.name, exc)
             rows.append({"subject_id": p.stem, "status": "failed", "reason": str(exc), "path": ""})
             continue
-        fp = save_subject_features(sf, out / f"{sf.subject_id}_features.npz")
         feats.append(sf)
         rows.append({"subject_id": sf.subject_id, "status": "ok", "reason": "", "group": (groups or {}).get(sf.subject_id, ""),
                      "n_epochs": sf.n_epochs, "n_node_features": sf.node.shape[-1], "n_flat": sf.flat.shape[-1],

@@ -60,22 +60,27 @@ def make_epochs(raw: mne.io.BaseRaw, cfg: EpochConfig, min_clean_epochs: int | N
     flat = {"eeg": cfg.flat_uv * 1e-6} if cfg.flat_uv is not None else None
     if reject or flat:
         epochs.drop_bad(reject=reject, flat=flat, verbose="ERROR")
+    n_clean = len(epochs)
+    if cfg.max_kept and n_clean > cfg.max_kept:           # D-038: the first N clean epochs (bounded storage)
+        epochs = epochs[: cfg.max_kept]
     kept = epochs.selection.tolist()
-    dropped = {i: list(r) for i, r in enumerate(epochs.drop_log) if r}
+    dropped = {i: list(r) for i, r in enumerate(epochs.drop_log) if r and tuple(r) != ("IGNORED",)}   # not the cap
     n_kept = len(epochs)
     starts = (np.arange(n_total) * (cfg.length_s - cfg.overlap_s)).round(3)
     details: dict[str, Any] = {
         "sfreq": sfreq, "n_samples_per_epoch": int(round(cfg.length_s * sfreq)),
-        "n_total": n_total, "n_kept": n_kept, "n_dropped": n_total - n_kept,
+        "n_total": n_total, "n_clean": n_clean, "n_kept": n_kept, "n_dropped": n_total - n_clean,
+        "n_not_used_cap": n_clean - n_kept,
         "kept_indices": kept, "dropped": {int(i): r for i, r in dropped.items()},
         "dropped_start_times_s": [float(starts[i]) for i in dropped],
         "excluded_subject": False,
     }
     log = StepLog("epoching", params={"length_s": cfg.length_s, "overlap_s": cfg.overlap_s,
                                       "reject_peak_to_peak_uv": cfg.reject_peak_to_peak_uv, "flat_uv": cfg.flat_uv,
+                                      "max_kept": cfg.max_kept,
                                       "min_clean_epochs": min_clean_epochs}, details=details)
-    logger.info("epochs: %d total, %d kept, %d dropped (ptp>%s µV / flat<%s µV)", n_total, n_kept,
-                n_total - n_kept, cfg.reject_peak_to_peak_uv, cfg.flat_uv)
+    logger.info("epochs: %d total, %d clean, %d kept (cap %s), %d dropped (ptp>%s µV / flat<%s µV)", n_total, n_clean,
+                n_kept, cfg.max_kept, n_total - n_clean, cfg.reject_peak_to_peak_uv, cfg.flat_uv)
     if min_clean_epochs is not None and n_kept < min_clean_epochs:
         details["excluded_subject"] = True
         err = PreprocessingError(f"only {n_kept} clean epochs (< min_clean_epochs_per_subject={min_clean_epochs}); "

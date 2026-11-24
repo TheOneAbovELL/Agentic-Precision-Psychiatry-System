@@ -17,7 +17,7 @@ import json
 import sys
 from pathlib import Path
 
-from qeeg_pipeline.onboarding import OnboardingError, check, list_datasets, new_dataset, set_active, train
+from qeeg_pipeline.onboarding import OnboardingError, check, list_datasets, new_dataset, prepare, set_active, train
 from qeeg_pipeline.paths import REPO_ROOT
 from qeeg_pipeline.utils.logging_utils import setup_logging
 
@@ -30,6 +30,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("new").add_argument("name")
     sub.add_parser("check").add_argument("dataset")
+    sub.add_parser("prepare").add_argument("dataset")
     t = sub.add_parser("train")
     t.add_argument("dataset")
     t.add_argument("--quick", action="store_true", help="smoke run: 3 training epochs, fewer controls")
@@ -48,6 +49,9 @@ def main(argv: list[str] | None = None) -> int:
             rd = check(args.dataset, progress=lambda s: print(f"... {s}", flush=True))
             print(rd.markdown())
             return 0 if rd.verdict != "BLOCKED" else 2
+        elif args.cmd == "prepare":
+            rd = prepare(args.dataset, progress=lambda s: print(f"=== stage {s}", flush=True))
+            print(f"prepared {rd.dataset}: {rd.n_valid} valid recordings; features in data/processed/{rd.cohort}/features")
         elif args.cmd == "train":
             bundle = train(args.dataset, quick=args.quick, activate=not args.no_activate, scope=args.scope,
                            progress=lambda s: print(f"=== stage {s}", flush=True))
