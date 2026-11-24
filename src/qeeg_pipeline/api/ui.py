@@ -525,6 +525,9 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
             raise HTTPException(404, "the recording of this sample is not available")
         return analyze_path(request, SimpleNamespace(path=str(rec), subject_id=sample_id, synthetic=None), wait=False)
 
+    from qeeg_pipeline.api.recordings import register_recordings
+    register_recordings(app, state, cfg, montage, _dataset_context)
+
     @app.post("/api/runs/{run_id}/cancel")
     def cancel_run(run_id: str) -> dict[str, Any]:
         rec = _load_run(state, run_id)
