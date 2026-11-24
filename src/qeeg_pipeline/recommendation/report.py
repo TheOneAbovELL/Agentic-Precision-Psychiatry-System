@@ -155,6 +155,41 @@ def check_report(html: str, expect_watermark: bool | None = None) -> None:
         raise ReportError("watermark present but not expected")
 
 
+def find_print_browser() -> str | None:
+    """A locally installed Chromium-family browser that can print HTML to PDF offline (Edge, Chrome, Chromium), or None.
+    ``QEEG_PDF_BROWSER`` names one explicitly. Nothing is downloaded and no network is used."""
+    import os
+    import shutil
+    cands = [os.environ.get("QEEG_PDF_BROWSER", "")]
+    for var in ("PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"):
+        base = os.environ.get(var)
+        if base:
+            cands += [str(Path(base) / "Microsoft/Edge/Application/msedge.exe"),
+                      str(Path(base) / "Google/Chrome/Application/chrome.exe")]
+    cands += [shutil.which(n) or "" for n in ("msedge", "chrome", "google-chrome", "chromium", "chromium-browser")]
+    return next((c for c in cands if c and Path(c).is_file()), None)
+
+
+def html_to_pdf_browser(html_path: str | Path, pdf_path: str | Path, timeout_s: float = 60.0) -> Path | None:
+    """Print a self-contained report to PDF with a local headless browser (A4 from the report's own @page rules).
+    Returns the PDF path, or None if no browser is available or printing failed (the HTML report is unaffected)."""
+    import subprocess
+    import tempfile
+    browser = find_print_browser()
+    if browser is None:
+        return None
+    src, dst = Path(html_path).resolve(), Path(pdf_path).resolve()
+    with tempfile.TemporaryDirectory(prefix="qeeg_pdf_") as profile:       # a throw-away profile: no user data touched
+        cmd = [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions", f"--user-data-dir={profile}",
+               "--no-pdf-header-footer", f"--print-to-pdf={dst}", src.as_uri()]
+        try:
+            subprocess.run(cmd, capture_output=True, timeout=timeout_s, check=False)
+        except (OSError, subprocess.SubprocessError) as exc:
+            logger.warning("browser PDF export failed: %s", exc)
+            return None
+    return dst if dst.is_file() and dst.stat().st_size > 1000 else None
+
+
 def write_report(html: str, path: str | Path, pdf: bool = True) -> dict[str, str | None]:
     """Write HTML and, if a PDF tool is importable, a PDF next to it. Returns the paths written."""
     p = Path(path)

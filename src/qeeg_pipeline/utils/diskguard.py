@@ -15,6 +15,18 @@ logger = logging.getLogger(__name__)
 EXCLUDE = {".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".ipynb_checkpoints",
            "graphify-out", "graphify-code"}
 WARN_MB, FAIL_MB = 300.0, 400.0
+# Real data (user-supplied sources and everything derived from a drop-in data set, D-036) is not regenerable synthetic data
+# and is far larger than the budget by nature: it is reported, never limited.
+REAL_DATA_TOP = {"ICMR"}
+REAL_DATA_PARENTS = {"datasets", "processed", "metadata", "experiments"}
+
+
+def _is_real_data(root: Path, dirpath: str, name: str) -> bool:
+    rel = (Path(dirpath) / name).relative_to(root).parts
+    if rel[0] in REAL_DATA_TOP and len(rel) == 1:
+        return True
+    return len(rel) >= 2 and ((rel[0] == "data" and rel[1] == "datasets" and len(rel) == 2)
+                              or (rel[-2] in REAL_DATA_PARENTS and rel[-1].startswith(("ds_", "bundle-ds_")) and len(rel) <= 3))
 
 
 class DiskBudgetExceeded(RuntimeError):
@@ -24,7 +36,7 @@ class DiskBudgetExceeded(RuntimeError):
 def dir_size_mb(root: str | Path = REPO_ROOT, exclude: set[str] = EXCLUDE) -> float:
     total = 0
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in exclude]
+        dirnames[:] = [d for d in dirnames if d not in exclude and not d.startswith(".") and not _is_real_data(Path(root), dirpath, d)]
         for name in filenames:
             try:
                 total += os.path.getsize(os.path.join(dirpath, name))

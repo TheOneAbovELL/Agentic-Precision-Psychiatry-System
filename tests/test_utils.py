@@ -125,3 +125,15 @@ def test_git_dirty_means_uncommitted_tracked_changes(tmp_path: Path) -> None:
     assert git_info(tmp_path)["dirty"] is False
     (tmp_path / "a.txt").write_text("2")
     assert git_info(tmp_path)["dirty"] is True
+
+
+def test_disk_budget_ignores_real_data_locations(tmp_path) -> None:
+    from qeeg_pipeline.utils.diskguard import dir_size_mb
+    (tmp_path / "ICMR").mkdir()
+    (tmp_path / "ICMR" / "a.edf").write_bytes(b"x" * 3_000_000)
+    for d in ("data/datasets/site", "data/processed/ds_site", "data/metadata/ds_site", "experiments/bundle-ds_site-1"):
+        (tmp_path / d).mkdir(parents=True)
+        (tmp_path / d / "f.bin").write_bytes(b"x" * 2_000_000)
+    (tmp_path / "data" / "processed" / "synthetic_x").mkdir()
+    (tmp_path / "data" / "processed" / "synthetic_x" / "f.bin").write_bytes(b"x" * 1_000_000)
+    assert dir_size_mb(tmp_path) == 1.0            # only the synthetic folder counts

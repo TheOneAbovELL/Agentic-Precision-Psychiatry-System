@@ -101,3 +101,18 @@ def test_inference_refuses_mismatch_and_reduces_only_when_allowed(trained, tmp_p
         predict_subject(p19, allow, m19, trained["ckpt"], work_dir=tmp_path / "w3")
     with pytest.raises(InferenceError, match="checkpoint not found"):
         predict_subject(p19, allow, m8, tmp_path / "nope.pt")
+
+
+def test_report_prints_to_pdf_with_a_local_browser_when_one_exists(tmp_path) -> None:
+    import pytest
+
+    from qeeg_pipeline.recommendation.report import find_print_browser, html_to_pdf_browser
+    if find_print_browser() is None:
+        pytest.skip("no local Edge/Chrome/Chromium to print with")
+    html = tmp_path / "r.html"
+    html.write_text("<!doctype html><html><head><meta charset='utf-8'><style>@page{size:A4}</style></head>"
+                    "<body><h1>Test report</h1><p>AI-generated clinical decision support for qualified clinician review.</p>"
+                    "</body></html>", encoding="utf-8")
+    pdf = html_to_pdf_browser(html, tmp_path / "r.pdf")
+    assert pdf is not None and pdf.read_bytes()[:5] == b"%PDF-"
+    assert html_to_pdf_browser(html, tmp_path / "x.pdf", timeout_s=60) is not None

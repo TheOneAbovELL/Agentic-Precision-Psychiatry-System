@@ -581,6 +581,25 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
             headers["Content-Disposition"] = f'attachment; filename="qeeg_report_{run_id}.html"'
         return HTMLResponse(p.read_text(encoding="utf-8"), headers=headers)
 
+    @app.get("/api/runs/{run_id}/report.pdf")
+    def run_report_pdf(run_id: str) -> Response:
+        """The report as a PDF, printed on demand by a locally installed browser (offline, nothing uploaded)."""
+        from qeeg_pipeline.recommendation.report import html_to_pdf_browser
+        r = _load_run(state, run_id)
+        html = (r.get("report") or {}).get("html_path")
+        if not html:
+            raise HTTPException(404, "run has no report")
+        p, root = Path(html).resolve(), Path(state.reports_dir).resolve()
+        if root not in p.parents or not p.is_file():
+            raise HTTPException(404, "report file not available")
+        pdf = p.with_suffix(".pdf")
+        if not pdf.is_file() or pdf.stat().st_mtime < p.stat().st_mtime:
+            if html_to_pdf_browser(p, pdf) is None:
+                raise HTTPException(501, "PDF export needs a locally installed Edge, Chrome or Chromium (or set "
+                                         "QEEG_PDF_BROWSER); alternatively open the HTML report and print it to PDF")
+        return Response(pdf.read_bytes(), media_type="application/pdf",
+                        headers={"Content-Disposition": f'attachment; filename="qeeg_report_{run_id}.pdf"'})
+
     @app.get("/api/experiments")
     def experiments() -> dict[str, Any]:
         d = _bundle_dir(state, cfg)

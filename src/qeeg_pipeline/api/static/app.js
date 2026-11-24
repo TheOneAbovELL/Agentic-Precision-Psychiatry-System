@@ -262,7 +262,17 @@ async function showReport(runId, box) {
     const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
     const open = h("a", { href: url, target: "_blank", rel: "noopener", class: "button secondary" }, "Open in a new tab to print");
     const dl = h("a", { href: url, download: `qeeg_report_${runId}.html`, class: "button secondary" }, "Download HTML");
-    clear(box).append(h("div", { class: "actions" }, open, dl,
+    const pdf = h("button", { type: "button", class: "secondary" }, "Download PDF");
+    pdf.addEventListener("click", async () => {
+      pdf.disabled = true; pdf.textContent = "Printing PDF…";
+      try {
+        const u = await blobUrl(`/api/runs/${runId}/report.pdf`);
+        const a = h("a", { href: u, download: `qeeg_report_${runId}.pdf` }); document.body.append(a); a.click(); a.remove();
+        pdf.textContent = "Download PDF";
+      } catch (e) { pdf.textContent = "PDF unavailable - print the HTML report from the new tab"; }
+      pdf.disabled = false;
+    });
+    clear(box).append(h("div", { class: "actions" }, open, dl, pdf,
       h("span", { class: "muted small" }, "Print from the new tab (A4 layout). The download is the same file the server stored.")), frame);
   } catch (e) {
     clear(box).append(errorBox(e));
