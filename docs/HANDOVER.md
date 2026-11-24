@@ -21,18 +21,36 @@ python scripts/prepare_icmr.py
 python scripts/onboard_dataset.py train icmr
 ```
 
-## Demo (about 10 minutes)
+## Demo files
 
-1. **Overview** tab: data audit (297 files, 168 unique recordings, 163 participants), the subtype-discovery table
-   (no k validated: say so first), model comparison with the shuffled-label controls, the Stroop check.
-2. Same tab, **Sample recordings**: choose a held-out test participant (for example ICMR4) and press *Analyse this
-   recording*. It takes about a minute and shows live stage progress.
-3. **Result** page: predicted data-derived subtype with model confidence (a probability, not certainty), supporting
-   findings against the training reference, cortical-region map, data quality, raw-vs-cleaned spectrum, region-by-region
-   connectivity heat map, provenance hashes.
-4. **Show clinician report**: the watermarked HTML report (DRAFT knowledge base, no treatment claim).
-5. **Datasets** and **Models** tabs: how a new data set is dropped in and trained without code changes.
-6. **About** tab: limitations.
+| File | Use |
+|---|---|
+| `ICMR/icmr4.edf` | a real recording of ICMR4, a **held-out test** participant (never used to fit the clustering). Use it in place; do not copy or share it (participant data). Measured: 150 clean epochs, QC ok, about 45 s; the model answers `cluster_0` at about 0.80 confidence, the same as its data-derived label (a match only shows the model repeats the clustering it learned). |
+| `data/demo/SYNTHETIC_demo_31ch.edf` | generated 31-channel, 150 s recording, safe to show or share, flagged SYNTHETIC in every output; create it with `python scripts/make_demo_recording.py`. Measured: QC ok, about 25 s. The prediction means nothing. |
+
+## Demo (about 10 minutes; every step below was run end to end, timings measured)
+
+Start: `python start.py` (usually under a minute until the page opens; it serves the model in `experiments/ACTIVE`).
+
+1. **Overview** (1 min): data audit (297 files, 168 unique recordings, 163 participants), the subtype-discovery table
+   (no k validated: say so first), model comparison with the shuffled-label controls, the Stroop check. The
+   DATA-DERIVED banner is on every page.
+2. **Sample recordings** on the same page (2 min): choose ICMR4 (held-out test) and press *Analyse this recording*.
+   Live stages: preprocess about 27 s, features about 5 s, model and report under 1 s.
+3. **Result** page (3 min): data-derived subtype and model confidence (a probability, not certainty), findings against the
+   training reference, the 68-region cortical map, data quality, raw-vs-cleaned spectrum, region-by-region connectivity
+   heat map, provenance hashes.
+4. **Show clinician report** (1 min): the watermarked, sandboxed report (DRAFT knowledge base, treatment fields
+   UNVERIFIED, disclaimer). *Download PDF* prints it with the local Edge/Chrome (offline); without a
+   browser it says so and the HTML report can be printed to PDF from its own tab.
+5. **Run** page (1 min, optional): analyse `data/demo/SYNTHETIC_demo_31ch.edf` by server path, to show the synthetic flag.
+6. **Datasets** and **Models** (1 min): how a new data set is dropped in, checked and trained without code changes, and how
+   the served model is switched.
+7. **About**: limitations.
+
+Optional automation: `powershell -ExecutionPolicy Bypass -File scripts
+8n_local.ps1 -Import` starts n8n (portable
+Node 24) on the same app; see [n8n_setup.md](n8n_setup.md).
 
 ## What to say about the science
 
