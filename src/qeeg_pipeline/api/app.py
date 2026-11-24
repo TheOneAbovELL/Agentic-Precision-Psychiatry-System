@@ -35,6 +35,7 @@ from qeeg_pipeline.recommendation.agent import AgentError, AgentInput, Recommend
 from qeeg_pipeline.recommendation.biomarkers import ReferenceStats
 from qeeg_pipeline.recommendation.knowledge_base import KnowledgeBase, KnowledgeBaseError, load_knowledge_base
 from qeeg_pipeline.recommendation.report import ReportError, render_report, write_report
+from qeeg_pipeline.study import Study, processing_rows
 from qeeg_pipeline.utils.names import UnsafeNameError, safe_name
 
 logger = logging.getLogger(__name__)
@@ -364,6 +365,16 @@ def create_app(cfg: ProjectConfig, montage: Montage, *, checkpoint_path: str | P
         if rec.safety_disclaimer != cfg.agent.disclaimer:
             raise HTTPException(409, "recommendation disclaimer differs from the server's")
 
+    def _study() -> Study:
+        return Study(state, cfg)
+
+    def _observe(pred: dict[str, Any]) -> dict[str, Any] | None:
+        try:
+            return _study().observe(pred)
+        except Exception:                                   # noqa: BLE001 - evidence is additional, never blocks a report
+            logger.exception("observations could not be computed")
+            return None
+
     def _report(pred: dict[str, Any], rec: Recommendation, name: str | None, run_id: str | None = None) -> ReportResponse:
         _check_recommendation_against_server(rec)
         synthetic = bool(pred.get("synthetic", True)) or rec.synthetic      # either flag marks it synthetic
@@ -379,7 +390,10 @@ def create_app(cfg: ProjectConfig, montage: Montage, *, checkpoint_path: str | P
                          "n_channels": len(op.channels)}
             elif pred.get("node_definition"):
                 nodes = {"definition": pred["node_definition"]}
+            study = _study()
             html = render_report(rec, qc=pred.get("qc"), band_rel=pred.get("band_power_by_region"), conn_matrix=conn,
+                                 observations=_observe(pred), validation=study.validation(),
+                                 processing=processing_rows(cfg), n_channels=len(pred.get("channels") or []) or None,
                                  channels=pred.get("connectivity_nodes") or pred.get("channels"),
                                  conn_label=pred.get("connectivity_label", "connectivity"),
                                  montage_name=pred.get("montage", montage.name), data_source_real=not synthetic,

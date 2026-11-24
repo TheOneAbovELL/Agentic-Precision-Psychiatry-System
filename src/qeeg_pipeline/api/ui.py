@@ -536,6 +536,27 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
     from qeeg_pipeline.api.recordings import register_recordings
     register_recordings(app, state, cfg, montage, _dataset_context)
 
+    @app.get("/api/validation")
+    def validation() -> dict[str, Any]:
+        """What the study behind the served model has and has not established (from its artifacts)."""
+        from qeeg_pipeline.study import Study
+        return Study(state, cfg).validation()
+
+    @app.get("/api/runs/{run_id}/evidence")
+    def run_evidence(run_id: str) -> dict[str, Any]:
+        """Observations of one completed run against the comparison participants, with processing and validation."""
+        from qeeg_pipeline.study import Study, processing_rows
+        rec = _load_run(state, run_id)
+        pred = rec.get("prediction")
+        if rec.get("status") != "completed" or not pred:
+            raise HTTPException(409, "evidence exists only for completed runs")
+        study = Study(state, cfg)
+        served = (getattr(state, "provenance", {}) or {}).get("checkpoint_sha256")
+        same_model = (rec.get("provenance") or {}).get("checkpoint_sha256") == served
+        return {"observations": study.observe(pred) if same_model else None,
+                "unavailable_reason": None if same_model else "this run used another model than the one being served",
+                "processing": [list(r) for r in processing_rows(cfg)], "validation": study.validation()}
+
     @app.post("/api/runs/{run_id}/cancel")
     def cancel_run(run_id: str) -> dict[str, Any]:
         rec = _load_run(state, run_id)

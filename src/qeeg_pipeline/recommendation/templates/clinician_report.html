@@ -3,138 +3,222 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>qEEG subtype report – {{ rec.subject_id }}{% if run_id %} – run {{ run_id }}{% endif %}</title>
+<title>qEEG analysis report – {{ rec.subject_id }}{% if run_id %} – run {{ run_id }}{% endif %}</title>
 <style>
-  @page { size: A4; margin: 16mm 14mm 18mm 14mm;
-          @bottom-left { content: "qEEG decision-support report · {{ rec.subject_id }}{% if run_id %} · run {{ run_id }}{% endif %} · v{{ version }}"; font: 8pt Arial, sans-serif; color: #555; }
+  @page { size: A4; margin: 16mm 15mm 18mm 15mm;
+          @bottom-left { content: "qEEG analysis report · {{ rec.subject_id }}{% if run_id %} · run {{ run_id }}{% endif %} · v{{ version }}"; font: 8pt Arial, sans-serif; color: #555; }
           @bottom-right { content: "page " counter(page) " of " counter(pages); font: 8pt Arial, sans-serif; color: #555; } }
   * { box-sizing: border-box; }
-  body { font: 10.5pt/1.45 Arial, Helvetica, sans-serif; color: #1a1a1a; margin: 0 auto; padding: 20px; max-width: 210mm; background: #fff; }
-  header.doc { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; border-bottom: 2px solid #1f4e6e; padding-bottom: 6px; margin-bottom: 10px; }
-  header.doc h1 { font-size: 15pt; margin: 0; color: #1f4e6e; }
-  header.doc .meta { text-align: right; font-size: 8.5pt; color: #444; }
-  h2 { font-size: 11.5pt; color: #1f4e6e; border-bottom: 1px solid #b9c6d0; margin: 16px 0 6px; padding-bottom: 2px; break-after: avoid; }
-  .banners { margin: 8px 0 10px; }
-  .watermark, .flag { border: 2px solid #b8860b; background: #fff6d8; color: #4d3a00; padding: 6px 10px; font-weight: bold; letter-spacing: 0.3px; margin: 4px 0; }
-  .lowconf, .flag.bad { border: 2px solid #a61b1b; background: #fde8e6; color: #5c0b0b; padding: 6px 10px; font-weight: bold; margin: 4px 0; }
-  .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
-  .summary div { border: 1px solid #c8d2da; padding: 6px 8px; }
-  .summary b { display: block; font-size: 8pt; color: #555; font-weight: normal; text-transform: uppercase; letter-spacing: 0.4px; }
-  .summary span { font-size: 11pt; font-weight: bold; }
-  table { border-collapse: collapse; width: 100%; margin-top: 4px; font-size: 9.5pt; }
-  th, td { border: 1px solid #c3ccd4; padding: 3px 5px; text-align: left; vertical-align: top; }
-  th { background: #eef2f5; }
+  body { font: 10pt/1.5 "Segoe UI", Arial, Helvetica, sans-serif; color: #1c2b31; margin: 0 auto; padding: 22px; max-width: 210mm; background: #fff; }
+  header.doc { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; border-bottom: 2px solid #203a43; padding-bottom: 8px; margin-bottom: 8px; }
+  header.doc h1 { font-size: 15pt; margin: 0; color: #203a43; font-weight: 600; }
+  header.doc .meta { text-align: right; font-size: 8.5pt; color: #4a585e; }
+  h2 { font-size: 12pt; color: #203a43; border-bottom: 1px solid #cfd6d4; margin: 18px 0 6px; padding-bottom: 2px; break-after: avoid; font-weight: 600; }
+  h3 { font-size: 10pt; margin: 10px 0 3px; break-after: avoid; }
+  p { margin: 5px 0; }
+  .watermark, .flag { border: 1px solid #a9743f; border-left: 5px solid #a9743f; background: #f9f0e6; color: #5a3714; padding: 5px 10px; font-weight: 600; margin: 4px 0; }
+  .lowconf, .flag.bad { border: 1px solid #8c2f2f; border-left: 5px solid #8c2f2f; background: #f9ecea; color: #6e1f1f; padding: 5px 10px; font-weight: 600; margin: 4px 0; }
+  .glance { border: 1px solid #cfd6d4; border-left: 5px solid #56877f; padding: 8px 12px; margin: 10px 0; break-inside: avoid; }
+  .glance ul { margin: 4px 0; padding-left: 18px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 4px; font-size: 9pt; }
+  th, td { border: 1px solid #cfd6d4; padding: 3px 6px; text-align: left; vertical-align: top; }
+  th { background: #eef2f0; font-weight: 600; }
   tr { break-inside: avoid; }
-  .kv td:first-child { width: 34%; font-weight: bold; background: #f6f8f9; }
+  .kv td:first-child { width: 32%; background: #f6f8f7; }
   .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .muted { color: #555; }
+  .muted { color: #4a585e; }
   .small { font-size: 8.5pt; }
   .mono { font-family: Consolas, "Courier New", monospace; font-size: 8.5pt; overflow-wrap: anywhere; }
-  .charts { display: flex; gap: 10px; flex-wrap: wrap; break-inside: avoid; }
-  .charts img { border: 1px solid #ddd; max-width: 48%; height: auto; }
-  .record td:first-child { width: 26%; }
-  .disclaimer { border: 2px solid #1a1a1a; padding: 8px 10px; margin-top: 14px; font-weight: bold; break-inside: avoid; }
-  footer.doc { margin-top: 12px; border-top: 1px solid #b9c6d0; padding-top: 6px; font-size: 8pt; color: #555; }
-  ul.limits { margin: 4px 0; padding-left: 18px; }
-  ul.limits li { margin: 2px 0; }
+  figure { margin: 8px 0; break-inside: avoid; }
+  figure img { max-width: 100%; height: auto; border: 1px solid #e0e5e3; }
+  figcaption { font-size: 8.5pt; color: #4a585e; }
+  ul.list { margin: 4px 0; padding-left: 18px; }
+  ul.list li { margin: 3px 0; }
+  .disclaimer { border: 1.5px solid #203a43; padding: 8px 10px; margin-top: 12px; font-weight: 600; break-inside: avoid; }
+  footer.doc { margin-top: 12px; border-top: 1px solid #cfd6d4; padding-top: 6px; font-size: 8pt; color: #4a585e; }
   @media print { body { padding: 0; } a { color: inherit; text-decoration: none; } }
 </style>
 </head>
 <body>
+{% set obs = observations %}
+{% set val = validation %}
+{% macro fmtv(v, unit) %}{% if v is none %}—{% elif unit == "share" %}{{ "%.1f"|format(100 * v) }} %{% elif unit == "Hz" %}{{ "%.2f"|format(v) }} Hz{% else %}{{ "%.3f"|format(v) }}{% endif %}{% endmacro %}
 
 <header class="doc">
   <div>
-    <h1>qEEG subtype classification and recommendation report</h1>
-    <div class="small muted">Research prototype · decision support for qualified clinician review · not a diagnosis, not a prescription</div>
+    <h1>Resting-state qEEG analysis report</h1>
+    <div class="small muted">Research prototype · for review by qualified researchers and clinicians · not a diagnosis, not a treatment recommendation</div>
   </div>
-  <div class="meta">Generated {{ generated_at }}<br>{% if run_id %}Run <span class="mono">{{ run_id }}</span><br>{% endif %}Version {{ version }}</div>
+  <div class="meta">Generated {{ generated_at }}<br>{% if run_id %}Run <span class="mono">{{ run_id }}</span><br>{% endif %}Software {{ version }}</div>
 </header>
 
-<div class="banners">
 {% if show_watermark %}<div class="watermark" id="watermark">{{ banner }} — not for clinical use</div>{% endif %}
 {% if qc.get("status") and qc.get("status") != "ok" %}<div class="flag bad" id="qc-failed">QC FAILED — {{ qc.get("reject_reason") or qc.get("status") }}</div>{% endif %}
 {% if rec.low_confidence_flag %}<div class="lowconf" id="lowconf">LOW CONFIDENCE — {{ rec.low_confidence_text }}</div>{% endif %}
 {% if rec.task_dependent %}<div class="flag" id="task-dependent">TASK-DEPENDENT BIOTYPE — {{ rec.task_dependent_note }}</div>{% endif %}
+
+<div class="glance" id="sec-glance">
+  <b>At a glance</b>
+  <ul>
+    <li>Recording <b>{{ rec.subject_id }}</b>: {% if qc.get("status") == "ok" %}passed quality control{% else %}quality control {{ qc.get("status", "not recorded") }}{% endif %}{% if qc.get("epochs_kept") is not none %}; {{ qc.get("epochs_kept") }} clean epochs analysed{% endif %}.</li>
+    <li>Measured: {% if obs %}{{ obs.headline }}{% else %}summary observations are not available for this report.{% endif %}</li>
+    <li>Model output (exploratory): {{ rec.biotype_label or rec.predicted_subtype }}, classifier probability {{ "%.2f"|format(rec.model_confidence) }}.</li>
+    <li>Scientific validation: {% if val and val.available %}{{ val.summary }}{% else %}validation results are not available; treat every output as unvalidated.{% endif %}</li>
+    <li>Clinical diagnosis: not provided.</li>
+  </ul>
 </div>
 
-<div class="summary">
-  <div><b>Subject (pseudonymous)</b><span>{{ rec.subject_id }}</span></div>
-  <div><b>Predicted biotype</b><span>{{ rec.biotype_label or rec.predicted_subtype }}</span></div>
-  <div><b>Model confidence</b><span>{{ "%.2f"|format(rec.model_confidence) }}</span></div>
-</div>
-
-<h2 id="sec-subject">1. Subject and provenance</h2>
+<h2 id="sec-subject">1. Recording information</h2>
 <table class="kv">
-  <tr><td>Subject ID</td><td>{{ rec.subject_id }}</td></tr>
-  <tr><td>Data source</td><td>{% if rec.synthetic %}SYNTHETIC (generated test data, not a patient){% else %}recording{% endif %}</td></tr>
-  <tr><td>Montage</td><td>{{ montage_name or "—" }}</td></tr>
-  <tr><td>Feature nodes</td><td>{% if nodes and nodes.definition == "cortical" %}{{ nodes.n_labels }} cortical regions ({{ nodes.atlas_name }}), {{ nodes.method }} on the {{ nodes.template }} template head{% elif nodes %}{{ nodes.definition }}{% else %}electrodes{% endif %}</td></tr>
-  <tr><td>Training labels</td><td>{{ rec.provenance.label_source or "—" }}</td></tr>
+  <tr><td>Recording identifier (pseudonymous)</td><td>{{ rec.subject_id }}</td></tr>
+  <tr><td>Data source</td><td>{% if rec.synthetic %}SYNTHETIC (generated test data, not a person){% else %}EEG recording{% endif %}</td></tr>
+  <tr><td>Duration</td><td>{{ qc.get("duration_s", "—") }} s</td></tr>
+  <tr><td>Sampling rate, recorded → analysed</td><td>{{ qc.get("sfreq_in", "—") }} → {{ qc.get("sfreq_out", "—") }} Hz</td></tr>
+  <tr><td>Montage</td><td>{{ montage_name or "—" }}{% if channels_n %}, {{ channels_n }} channels{% endif %}</td></tr>
+  <tr><td>Analysis space</td><td>{% if nodes and nodes.definition == "cortical" %}{{ nodes.n_labels }} cortical regions ({{ nodes.atlas_name }}), {{ nodes.method }} on the {{ nodes.template }} template head{% elif nodes %}{{ nodes.definition }}{% else %}electrodes{% endif %}</td></tr>
   <tr><td>Model checkpoint</td><td class="mono">{{ rec.provenance.checkpoint_id or "—" }}</td></tr>
-  <tr><td>Config / feature set / preprocessing</td><td class="mono">{{ rec.provenance.config_hash or "—" }} / {{ rec.provenance.feature_set_version or "—" }} / {{ rec.provenance.preprocess_config_hash or "—" }}</td></tr>
-  <tr><td>Knowledge base</td><td>{{ rec.provenance.knowledge_base_status }} · mode {{ rec.mode }} · <span class="mono">{{ rec.provenance.knowledge_base_hash }}</span></td></tr>
+  <tr><td>Configuration / feature set / preprocessing</td><td class="mono">{{ rec.provenance.config_hash or "—" }} / {{ rec.provenance.feature_set_version or "—" }} / {{ rec.provenance.preprocess_config_hash or "—" }}</td></tr>
 </table>
-
-<h2 id="sec-prediction">2. Predicted biotype and model confidence</h2>
-<table class="kv">
-  <tr><td>Predicted biotype</td><td><b>{{ rec.biotype_label or rec.predicted_subtype }}</b> — {{ rec.subtype_name }} <span class="muted">({{ rec.predicted_subtype }})</span></td></tr>
-  <tr><td>Resting-EEG recoverability</td><td>{{ rec.eeg_recoverability or "—" }}{% if rec.recoverability_note %}: {{ rec.recoverability_note }}{% endif %}</td></tr>
-  <tr><td>Model confidence</td><td><b>{{ "%.2f"|format(rec.model_confidence) }}</b> (classifier probability for the predicted subtype)</td></tr>
-</table>
-<table>
-  <tr><th>Class</th><th class="num">Probability</th></tr>
-  {% for k, v in rec.class_probabilities|dictsort(by="value", reverse=true) %}<tr><td>{{ k }}{% if k == rec.predicted_subtype %} (predicted){% endif %}</td><td class="num">{{ "%.3f"|format(v) }}</td></tr>{% endfor %}
-</table>
-<p><b>Model confidence is a property of the classifier. It is not clinical certainty</b> and must not be read as the probability that the subject has any condition.</p>
 {% if clinical %}
-<h3 id="sec-scales">Clinical rating scales (entered by the clinician)</h3>
+<h3 id="sec-scales">Rating scales entered by the clinician</h3>
 <table class="kv">
   {% for s in clinical %}<tr><td>{{ s.title }}</td><td><b>{{ s.value }}</b> / {{ s.max }}{% if s.date %} · {{ s.date }}{% endif %}{% if s.rater %} · rater {{ s.rater }}{% endif %}</td></tr>{% endfor %}
 </table>
-<p class="small muted">Raw totals as entered; they are not inputs of the model and no severity band is assigned by this system.</p>
+<p class="small muted">Raw totals as entered. They are not model inputs and no severity band is assigned.</p>
 {% endif %}
 
-<h2 id="sec-findings">3. Supporting qEEG findings (subject vs. the record's biomarkers)</h2>
+<h2 id="sec-quality">2. Signal quality and preprocessing</h2>
+<table class="kv">
+  <tr><td>Quality-control status</td><td>{{ qc.get("status", "—") }}{% if qc.get("reject_reason") %}: {{ qc.get("reject_reason") }}{% endif %}</td></tr>
+  <tr><td>Epochs kept / rejected / total</td><td>{{ qc.get("epochs_kept", "—") }} / {{ qc.get("epochs_dropped", "—") }} / {{ qc.get("epochs_total", "—") }}{% if qc.get("epochs_total") and qc.get("epochs_kept") is not none and qc.get("epochs_dropped") is not none and qc.get("epochs_total") > qc.get("epochs_kept") + qc.get("epochs_dropped") %} <span class="muted">({{ qc.get("epochs_total") - qc.get("epochs_kept") - qc.get("epochs_dropped") }} clean epochs not used because of the epoch limit)</span>{% endif %}</td></tr>
+  <tr><td>Channels interpolated</td><td>{% if qc.get("channels_interpolated") %}{{ qc["channels_interpolated"]|join(", ") }}{% else %}none{% endif %}</td></tr>
+  <tr><td>ICA components removed</td><td>{{ qc.get("ica_removed", [])|length }} of {{ qc.get("ica_n_components", "—") }}{% if qc.get("ica_eog_source") == "proxy" %} (eye components identified with frontal channels; no EOG recorded){% endif %}</td></tr>
+  <tr><td>Reference</td><td>{{ qc.get("reference", "—") }}</td></tr>
+  <tr><td>Validation notes</td><td>{{ qc.get("validation_notes", [])|join("; ") or "none" }}</td></tr>
+</table>
+{% if processing %}
+<h3>Processing configuration</h3>
+<table class="kv">{% for k, v in processing %}<tr><td>{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}</table>
+{% endif %}
+
+<h2 id="sec-observations">3. Key neurophysiological observations</h2>
+{% if obs %}
+<p>{{ obs.headline }}</p>
+{% if obs.reference %}<p class="small muted">Comparison group: {{ obs.reference.description }}</p>{% endif %}
+{% if obs.reference_note %}<p class="small muted">{{ obs.reference_note }}</p>{% endif %}
+<ul class="list">
+  {% for f in obs.findings if f.id in obs.key_findings %}<li>{{ f.statement }}</li>{% endfor %}
+</ul>
 <table>
-  <tr><th>Expectation</th><th>Where</th><th>Band</th><th>Expected</th><th>Basis</th><th class="num">Subject</th><th class="num">Reference mean ± sd (n)</th><th class="num">z</th><th>Holds</th><th>Status / note</th></tr>
+  <tr><th>Measure (mean over regions)</th><th class="num">This recording</th><th class="num">Comparison median</th><th class="num">Middle half</th><th class="num">Percentile</th></tr>
+  {% for m in obs.measures %}
+  <tr><td>{{ m.title }}{% if m.band_hz %} <span class="muted">({{ m.band_hz[0]|int }}–{{ m.band_hz[1]|int }} Hz)</span>{% endif %}</td>
+    <td class="num">{{ fmtv(m.value, m.unit) }}</td>
+    {% if m.reference %}<td class="num">{{ fmtv(m.reference.median, m.unit) }}</td><td class="num">{{ fmtv(m.reference.p25, m.unit) }} – {{ fmtv(m.reference.p75, m.unit) }}</td><td class="num">{{ "%.0f"|format(m.reference.percentile) }}</td>
+    {% else %}<td class="num">—</td><td class="num">—</td><td class="num">—</td>{% endif %}</tr>
+  {% endfor %}
+</table>
+<p class="small muted">A percentile is the share of comparison participants with a lower value. It describes position within this study only; it is not an abnormality score.</p>
+{% if dist_png %}<figure><img src="data:image/png;base64,{{ dist_png }}" alt="distribution of selected measures in the comparison participants with this recording marked"><figcaption>Distributions in the comparison participants (bars) and this recording (line).</figcaption></figure>{% endif %}
+{% else %}<p class="muted">Observations were not computed for this report.</p>{% endif %}
+
+<h2 id="sec-spectral">4. Spectral analysis</h2>
+{% if psd_png %}<figure><img src="data:image/png;base64,{{ psd_png }}" alt="mean power spectrum before and after cleaning"><figcaption>Mean channel power spectrum before and after cleaning (logarithmic power axis).</figcaption></figure>{% endif %}
+{% if band_png %}<figure><img src="data:image/png;base64,{{ band_png }}" alt="relative band power by region"><figcaption>Relative band power by cortical lobe (share of 1–45 Hz power, mean over clean epochs).</figcaption></figure>
+{% else %}<p class="muted">Band-power chart not available.</p>{% endif %}
+
+<h2 id="sec-connectivity">5. Connectivity analysis</h2>
+{% if conn_png %}<figure><img src="data:image/png;base64,{{ conn_png }}" alt="connectivity matrix between lobes"><figcaption>{{ conn_caption }}</figcaption></figure>
+<p class="small muted">The weighted phase-lag index measures the consistency of phase leads and lags between estimated sources. It is not evidence of an anatomical connection, and neighbouring source estimates share signal.</p>
+{% else %}<p class="muted">Connectivity results are not available.</p>{% endif %}
+
+<h2 id="sec-findings">6. Feature-level findings</h2>
+{% if obs and obs.deviations %}
+<p>{{ obs.deviations.note }}</p>
+<table>
+  <tr><th>Region</th><th>Feature</th><th class="num">This recording</th><th class="num">Comparison mean ± sd</th><th class="num">z</th></tr>
+  {% for d in obs.deviations.top %}<tr><td>{{ d.region }}</td><td>{{ d.title }}</td><td class="num">{{ "%.4g"|format(d.value) }}</td><td class="num">{{ "%.4g"|format(d.reference_mean) }} ± {{ "%.3g"|format(d.reference_sd) }}</td><td class="num">{{ "%+.2f"|format(d.z) }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+<h3>Features listed in the cluster record used by the model output</h3>
+<table>
+  <tr><th>Expectation</th><th>Where</th><th>Band</th><th>Expected</th><th class="num">Subject</th><th class="num">Reference mean ± sd (n)</th><th class="num">z</th><th>Holds</th><th>Basis</th></tr>
   {% for f in rec.supporting_findings %}
   <tr>
-    <td>{{ f.feature }}</td><td>{{ f.region_or_pair }}</td><td>{{ f.band or "—" }}</td><td>{{ "within norm" if f.expected_direction == "within_norm" else f.expected_direction }}</td><td>{{ f.basis }}</td>
+    <td>{{ f.feature }}</td><td>{{ f.region_or_pair }}</td><td>{{ f.band or "—" }}</td><td>{{ "within norm" if f.expected_direction == "within_norm" else f.expected_direction }}</td>
     <td class="num">{% if f.value is not none %}{{ "%.3f"|format(f.value) }}{% else %}—{% endif %}</td>
     <td class="num">{% if f.reference_mean is not none %}{{ "%.3f"|format(f.reference_mean) }} ± {{ "%.3f"|format(f.reference_sd) }} ({{ f.reference_n }}){% else %}—{% endif %}</td>
     <td class="num">{% if f.z is not none %}{{ "%+.2f"|format(f.z) }}{% else %}—{% endif %}</td>
     <td>{% if f.direction_match is none %}—{% elif f.direction_match %}yes{% else %}no{% endif %}</td>
-    <td>{{ f.status }}{% if f.reason %}: {{ f.reason }}{% endif %}{% if f.note %} <span class="muted">({{ f.note }})</span>{% endif %}</td>
+    <td>{{ f.basis }}{% if f.status != "evaluated" %} · {{ f.status }}{% if f.reason %}: {{ f.reason }}{% endif %}{% endif %}</td>
   </tr>
   {% endfor %}
 </table>
-<p class="small muted">{{ rec.findings_summary.n_direction_match }} of {{ rec.findings_summary.n_evaluated }} evaluable expectations hold; {{ rec.findings_summary.n_not_evaluable }} not evaluable. z-scores are relative to {{ rec.provenance.reference_group or "the training cohort" }} (not a normative healthy-control database). Rows with basis "assumption" are hypotheses of this project, not published findings.</p>
+<p class="small muted">{{ rec.findings_summary.n_direction_match }} of {{ rec.findings_summary.n_evaluated }} evaluable expectations hold; {{ rec.findings_summary.n_not_evaluable }} not evaluable. z-scores are relative to {{ rec.provenance.reference_group or "the training cohort" }}, not a normative healthy-control database. For data-derived clusters these features were selected because they separate the clusters, so agreement is expected and is not independent evidence.</p>
 
-<h2 id="sec-charts">4. Subject qEEG charts</h2>
-<div class="charts">
-  {% if band_png %}<img src="data:image/png;base64,{{ band_png }}" alt="relative band power by region">{% else %}<span class="muted">band-power chart not available</span>{% endif %}
-  {% if conn_png %}<img src="data:image/png;base64,{{ conn_png }}" alt="connectivity matrix">{% else %}<span class="muted">connectivity chart not available</span>{% endif %}
-</div>
-
-<h2 id="sec-recommendation">5. Interpretation (from the knowledge-base record)</h2>
-<table class="kv record">
-  <tr><td>Interpretation</td><td>{{ rec.interpretation }}</td></tr>
-  <tr><td>Treatment information</td><td>None. This system does not recommend or select a treatment.</td></tr>
+<h2 id="sec-prediction">7. Computational model output</h2>
+<table class="kv">
+  <tr><td>Model output (exploratory)</td><td><b>{{ rec.biotype_label or rec.predicted_subtype }}</b> — {{ rec.subtype_name }} <span class="muted">({{ rec.predicted_subtype }})</span></td></tr>
+  <tr><td>Training labels</td><td>{{ rec.provenance.label_source or "—" }}</td></tr>
+  <tr><td>Resting-EEG recoverability</td><td>{{ rec.eeg_recoverability or "—" }}{% if rec.recoverability_note %}: {{ rec.recoverability_note }}{% endif %}</td></tr>
+  <tr><td>Classifier probability</td><td><b>{{ "%.2f"|format(rec.model_confidence) }}</b></td></tr>
 </table>
-{% set shown = rec.evidence | selectattr("field", "in", ["interpretation"]) | list %}
-{% if shown %}
 <table>
-  <tr><th>Field</th><th>Source statement</th><th>Source</th></tr>
-  {% for e in shown %}<tr><td>{{ e.field }}</td><td>{{ e.statement }}</td><td>{{ e.source }}, {{ e.page }}</td></tr>{% endfor %}
+  <tr><th>Class</th><th class="num">Probability</th></tr>
+  {% for k, v in rec.class_probabilities|dictsort(by="value", reverse=true) %}<tr><td>{{ k }}{% if k == rec.predicted_subtype %} (output){% endif %}</td><td class="num">{{ "%.3f"|format(v) }}</td></tr>{% endfor %}
 </table>
-{% endif %}
-<p class="small muted">The interpretation text is copied from the knowledge-base record before any language model runs; a model may only write the rationale below. Treatment fields of the record are not shown in this report.</p>
+<p><b>Model confidence is a property of the classifier. It is not clinical certainty</b> and must not be read as the probability that the person has any condition.</p>
 
-<h2 id="sec-rationale">6. Rationale</h2>
+<h2 id="sec-validation">8. Validation and reliability</h2>
+{% if val and val.available %}
+<p><b>{{ val.summary }}</b></p>
+<ul class="list">{% for s in val.statements %}<li>{{ s }}</li>{% endfor %}</ul>
+{% if val.clusters and val.clusters.solutions %}
+<h3>Cluster validity by number of clusters</h3>
+<table>
+  <tr><th class="num">k</th><th class="num">Silhouette</th><th class="num">Null mean</th><th class="num">p vs null</th><th class="num">Split-half r</th></tr>
+  {% for s in val.clusters.solutions %}<tr><td class="num">{{ s.k }}</td><td class="num">{{ "%.3f"|format(s.silhouette) }}</td><td class="num">{{ "%.3f"|format(s.silhouette_null_mean) }}</td><td class="num">{{ "%.3f"|format(s.p_null) }}</td><td class="num">{{ "%.2f"|format(s.split_half_r) }}</td></tr>{% endfor %}
+</table>
+<p class="small muted">Rule: {{ val.clusters.criteria }}.</p>
+{% endif %}
+<h3>Model performance (macro-F1){% if val.chance is not none %}; chance {{ "%.2f"|format(val.chance) }}{% endif %}</h3>
+<table>
+  <tr><th>Model</th><th>Kind</th><th class="num">Cross-validation</th><th class="num">Held-out test</th></tr>
+  {% for m in val.models %}<tr><td>{{ m.model }}</td><td>{{ m.kind }}</td><td class="num">{% if m.cv_macro_f1 is not none %}{{ "%.3f"|format(m.cv_macro_f1) }}{% else %}—{% endif %}</td><td class="num">{% if m.test_macro_f1 is not none %}{{ "%.3f"|format(m.test_macro_f1) }}{% else %}not tested{% endif %}</td></tr>{% endfor %}
+</table>
+{% if val.calibration and val.calibration.ece_raw is not none %}<p>Calibration on {{ val.calibration.n }} held-out participants: expected calibration error {{ "%.3f"|format(val.calibration.ece_raw) }} before and {% if val.calibration.ece_calibrated is not none %}{{ "%.3f"|format(val.calibration.ece_calibrated) }}{% else %}—{% endif %} after temperature scaling. The probability above must not be read as a precise likelihood.</p>{% endif %}
+{% if val.shuffle_controls %}<p class="small">Shuffled-label controls (leakage check): {% for k, v in val.shuffle_controls.items() %}{{ k }} mean macro-F1 {{ "%.3f"|format(v.mean) }} over {{ v.n_seeds }} seeds{% if v.leakage_suspected %} (leakage suspected){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
+{% else %}<p class="muted">Study validation results were not available when this report was generated. Treat every model output as unvalidated.</p>{% endif %}
+
+<h2 id="sec-interpretation">9. Interpretation</h2>
+<table class="kv">
+  <tr><td>Cluster record</td><td>{{ rec.interpretation }}</td></tr>
+</table>
+<h3 id="sec-rationale">Why the record lists this output</h3>
 <p>{{ rec.rationale }}</p>
 <p class="small muted">Rationale source: {{ rec.rationale_source }}{% if rec.validation.llm_error %} (LLM error: {{ rec.validation.llm_error }}){% endif %}{% if rec.validation.rationale_problems_llm %} (LLM text rejected: {{ rec.validation.rationale_problems_llm|join("; ") }}){% endif %}</p>
 
-<h2 id="sec-references">7. References (with verification status)</h2>
+<h2 id="sec-review">10. Clinical review considerations</h2>
+<p class="small muted">Points for a qualified reviewer to check. They are not diagnoses, and no treatment is recommended or selected.</p>
+{% if obs and obs.considerations %}
+<table>
+  <tr><th>Topic</th><th>Consideration</th><th>Why it is listed</th></tr>
+  {% for c in obs.considerations %}<tr><td>{{ c.topic }}</td><td>{{ c.text }}</td><td class="small">{{ c.trigger }}</td></tr>{% endfor %}
+</table>
+{% else %}<p>Interpretation requires clinical assessment; this output contains no diagnostic information.</p>{% endif %}
+
+<h2 id="sec-limitations">11. Limitations and disclaimer</h2>
+<ul class="list">
+  {% if rec.provenance.label_source and "cluster" in rec.provenance.label_source %}<li>The groups were defined by clustering this data set's own EEG features. They have no clinical label and no link to any outcome.</li>{% else %}<li>The categories come from Tozzi et al. 2024, who defined them with fMRI; estimating them from resting EEG has not been validated.</li>{% endif %}
+  {% if rec.task_dependent %}<li>The output category is defined by task-evoked circuits that resting EEG does not measure; treat it as unreliable.</li>{% endif %}
+  {% if rec.synthetic %}<li>This recording is synthetic. The output demonstrates the software only.</li>{% endif %}
+  {% if rec.provenance.label_source %}<li>The model was trained on labels of type "{{ rec.provenance.label_source }}"; its accuracy on patients is unknown.</li>{% endif %}
+  <li>Comparisons use study participants, not a normative healthy-control database.</li>
+  {% if nodes and nodes.definition == "cortical" %}<li>Cortical regions are estimated from scalp EEG with a template head ({{ nodes.template }}), not the person's MRI; with {{ nodes.n_channels or "a few dozen" }} electrodes neighbouring regions share signal, and subcortical structures are not estimated.</li>{% endif %}
+  <li>Knowledge base status: {{ rec.provenance.knowledge_base_status }} (mode {{ rec.mode }}, <span class="mono">{{ rec.provenance.knowledge_base_hash }}</span>). Only a verified knowledge base in clinical-review mode removes the watermark.</li>
+</ul>
+
+<h3 id="sec-references">References (with verification status)</h3>
 <table>
   <tr><th>#</th><th>Citation</th><th>Verified</th><th>By / on</th></tr>
   {% for r in rec.references %}
@@ -142,33 +226,10 @@
   {% endfor %}
 </table>
 
-<h2 id="sec-quality">8. Data quality (preprocessing QC)</h2>
-<table class="kv">
-  <tr><td>Status</td><td>{{ qc.get("status", "—") }}{% if qc.get("reject_reason") %}: {{ qc.get("reject_reason") }}{% endif %}</td></tr>
-  <tr><td>Sampling rate in → out</td><td>{{ qc.get("sfreq_in", "—") }} → {{ qc.get("sfreq_out", "—") }} Hz</td></tr>
-  <tr><td>Duration</td><td>{{ qc.get("duration_s", "—") }} s</td></tr>
-  <tr><td>Channels interpolated</td><td>{% if qc.get("channels_interpolated") %}{{ qc["channels_interpolated"]|join(", ") }}{% else %}none{% endif %}</td></tr>
-  <tr><td>ICA components removed</td><td>{{ qc.get("ica_removed", [])|length }} of {{ qc.get("ica_n_components", "—") }}</td></tr>
-  <tr><td>Epochs kept / total</td><td>{{ qc.get("epochs_kept", "—") }} / {{ qc.get("epochs_total", "—") }}</td></tr>
-  <tr><td>Reference</td><td>{{ qc.get("reference", "—") }}</td></tr>
-  <tr><td>Validation notes</td><td>{{ qc.get("validation_notes", [])|join("; ") or "none" }}</td></tr>
-</table>
-
-<h2 id="sec-limitations">9. Limitations</h2>
-<ul class="limits">
-  <li>The biotypes come from Tozzi et al. 2024, who defined them with fMRI. This system estimates them from resting-state EEG; that adaptation has not been validated.</li>
-  {% if rec.task_dependent %}<li>The predicted biotype is defined by task-evoked circuits that resting EEG does not measure; treat it as unreliable.</li>{% endif %}
-  {% if rec.synthetic %}<li>This recording is synthetic. The output demonstrates the software only.</li>{% endif %}
-  {% if rec.provenance.label_source %}<li>The model was trained on labels of type "{{ rec.provenance.label_source }}"; its accuracy on real patients is unknown.</li>{% endif %}
-  <li>Biomarker z-scores use training subjects as the reference, not a normative healthy-control database.</li>
-  {% if nodes and nodes.definition == "cortical" %}<li>Cortical regions are estimated from scalp EEG with a template head ({{ nodes.template }}), not the subject's MRI; with {{ nodes.n_channels or "a few dozen" }} electrodes neighbouring regions share signal, and subcortical structures are not estimated at all.</li>{% endif %}
-  <li>The knowledge base status is {{ rec.provenance.knowledge_base_status }}; only a VERIFIED knowledge base in clinical_review mode removes the watermark.</li>
-</ul>
-
-<div class="disclaimer" id="sec-disclaimer">{{ rec.safety_disclaimer }}</div>
+<div class="disclaimer" id="sec-disclaimer">{{ rec.safety_disclaimer }} Research prototype: it does not diagnose and does not recommend treatment.</div>
 
 <footer class="doc">
-  Subject {{ rec.subject_id }}{% if run_id %} · run <span class="mono">{{ run_id }}</span>{% endif %} · software version {{ version }} · agent {{ rec.provenance.agent_version }} · LLM {{ rec.provenance.llm_provider }}{% if rec.provenance.llm_model %} ({{ rec.provenance.llm_model }}){% endif %} · recommendation generated {{ rec.generated_at }}
+  {{ rec.subject_id }}{% if run_id %} · run <span class="mono">{{ run_id }}</span>{% endif %} · software {{ version }} · agent {{ rec.provenance.agent_version }} · LLM {{ rec.provenance.llm_provider }}{% if rec.provenance.llm_model %} ({{ rec.provenance.llm_model }}){% endif %} · record generated {{ rec.generated_at }}
 </footer>
 </body>
 </html>
