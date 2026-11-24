@@ -283,6 +283,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="keep data/processed/<cohort>/features_<measure>/ after the ablation (disk budget: deleted by default)")
     ap.add_argument("--robustness-cohort", default=None, help="a cohort on another montage for the robustness row")
     ap.add_argument("--robustness-profile", default=None)
+    ap.add_argument("--fixed-test", default=None, help="JSON list of held-out subject ids (subtype discovery draws it first)")
     ap.add_argument("--override", action="append", default=[])
     args = ap.parse_args(argv)
 
@@ -314,7 +315,9 @@ def main(argv: list[str] | None = None) -> int:
                     extra={"cohort": args.cohort, "synthetic": synthetic, "quick": args.quick})
     t_all = time.perf_counter()
     spec = make_splits(labels, class_names, test_fraction=cfg.train.split.test_fraction, n_folds=cfg.train.split.n_cv_folds,
-                       seed=cfg.train.random_seed, min_subjects_per_class=cfg.train.split.min_subjects_per_class)
+                       seed=cfg.train.random_seed, min_subjects_per_class=cfg.train.split.min_subjects_per_class,
+                       fixed_test=[s for s in json.loads(Path(args.fixed_test).read_text(encoding="utf-8")) if s in set(labels.index)]
+                       if args.fixed_test else None)
     check_no_leakage(spec, content_hashes=hashes)
     save_splits(spec, run.path("splits.json"))
     counts = class_distribution(labels, class_names)

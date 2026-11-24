@@ -220,9 +220,10 @@ def run_ica(raw: mne.io.BaseRaw, cfg: IcaConfig, *, seed: int, n_interpolated: i
             flags.append(f"eog_corr={eog_corr[i]:.2f}>={cfg.eog_corr_threshold}")
             score = max(score, eog_corr[i])
         p_i = probs[i]
+        need = cfg.icalabel_class_min_probability.get(str(labels[i]), cfg.icalabel_min_probability or 0.0)
         if (icl is not None and labels[i] in (cfg.icalabel_reject_labels or [])
-                and p_i is not None and p_i >= (cfg.icalabel_min_probability or 0.0)):
-            flags.append(f"iclabel={labels[i]}({p_i:.2f}>={cfg.icalabel_min_probability})")
+                and p_i is not None and p_i >= need):
+            flags.append(f"iclabel={labels[i]}({p_i:.2f}>={need})")
             score = max(score, float(p_i))
         if flags:
             candidates.append((score, i, flags))
@@ -255,6 +256,7 @@ def run_ica(raw: mne.io.BaseRaw, cfg: IcaConfig, *, seed: int, n_interpolated: i
                 "eog_corr_threshold": cfg.eog_corr_threshold, "eog_source_cfg": cfg.eog_source,
                 "icalabel_reject_labels": cfg.icalabel_reject_labels,
                 "icalabel_min_probability": cfg.icalabel_min_probability,
+                "icalabel_class_min_probability": cfg.icalabel_class_min_probability,
                 "max_components_removed": cfg.max_components_removed, "seed": seed},
         details={"n_components_fitted": n_fitted, "rank_estimate": rank, "n_interpolated": n_interpolated,
                  "decim_effective": decim, "fit_samples": -(-raw_fit.n_times // decim), "n_iter": getattr(ica, "n_iter_", None),

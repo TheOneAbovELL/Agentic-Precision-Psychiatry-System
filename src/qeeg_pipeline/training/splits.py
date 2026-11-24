@@ -112,7 +112,7 @@ def apply_small_class_policy(labels: pd.Series, class_names: list[str], *, min_s
 
 
 def make_splits(labels: pd.Series, class_names: list[str], *, test_fraction: float, n_folds: int, seed: int,
-                min_subjects_per_class: int = 2) -> SplitSpec:
+                min_subjects_per_class: int = 2, fixed_test: list[str] | None = None) -> SplitSpec:
     """``labels``: subject_id-indexed class names. Returns a stratified held-out test set and K folds."""
     labels = labels.astype(str)
     ids = np.array(sorted(labels.index))
@@ -125,16 +125,22 @@ def make_splits(labels: pd.Series, class_names: list[str], *, test_fraction: flo
     rng = np.random.default_rng(seed)
     notes: list[str] = []
 
-    # held-out test: per class, round(fraction * n) subjects, at least one per class
+    # held-out test: per class, round(fraction * n) subjects, at least one per class - or the caller's fixed list
+    # (subtype discovery draws the test set BEFORE it clusters, so the labels were fitted without these subjects)
     test: list[str] = []
-    for c in class_names:
+    if fixed_test is not None:
+        unknown = sorted(set(fixed_test) - set(ids))
+        if unknown:
+            raise SplitError(f"fixed test subjects without a label: {unknown[:5]}")
+        notes.append(f"test set fixed by the caller ({len(fixed_test)} subjects)")
+    for c in ([] if fixed_test is not None else class_names):
         members = ids[y == c]
         n_test = max(1, int(round(test_fraction * len(members)))) if test_fraction > 0 else 0
         if n_test >= len(members):
             n_test = len(members) - 1
             notes.append(f"class {c}: only {len(members)} subjects, keeping 1 in the development set")
         test.extend(rng.choice(members, size=n_test, replace=False).tolist())
-    test = sorted(test)
+    test = sorted(fixed_test) if fixed_test is not None else sorted(test)
     dev = np.array([s for s in ids if s not in set(test)])
     y_dev = labels.loc[dev].to_numpy()
 

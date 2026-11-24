@@ -104,6 +104,7 @@ class IcaConfig(_Base):
     eog_proxy_channels: list[str] | None = None         # default: channels whose name starts with Fp
     icalabel_reject_labels: list[str] | None = None
     icalabel_min_probability: float | None = Field(None, ge=0, le=1)
+    icalabel_class_min_probability: dict[str, float] = {}   # per-class override of the threshold (D-041), e.g. muscle: 0.99
 
     @field_validator("eog_source")
     @classmethod

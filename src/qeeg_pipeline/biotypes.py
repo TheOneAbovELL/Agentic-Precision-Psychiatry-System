@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from qeeg_pipeline.paths import REPO_ROOT
 
 DEFAULT_REGISTRY = "knowledge_base/biotypes.yaml"
-Recoverability = Literal["resting_plausible", "partially_plausible", "task_dependent"]
+Recoverability = Literal["resting_plausible", "partially_plausible", "task_dependent", "data_derived"]
 
 
 class RegistryError(ValueError):
