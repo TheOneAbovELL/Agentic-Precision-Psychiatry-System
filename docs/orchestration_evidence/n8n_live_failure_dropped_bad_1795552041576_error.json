@@ -1,0 +1,8 @@
+{
+ "status": "failed",
+ "path": "C:/Users/omjee/OneDrive/Desktop/Minor Project/data/watched/dropped_bad.edf",
+ "subject_id": "dropped_bad",
+ "requested_subject_id": "dropped_bad",
+ "reason": "422 - \"{\\\"detail\\\":\\\"dropped_bad rejected at load: dropped_bad.edf: could not be read (ValueError: Bad EDF file provided.)\\\"}\"",
+ "failed_at": "2026-11-24T15:27:21.564-05:00"
+}

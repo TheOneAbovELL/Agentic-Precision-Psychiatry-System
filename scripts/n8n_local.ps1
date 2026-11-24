@@ -28,7 +28,8 @@ $env:N8N_RESTRICT_FILE_ACCESS_TO = "$repo\data;$repo\reports"
 $env:QEEG_API_URL = $ApiUrl
 $env:QEEG_WATCHED_FOLDER = "$repo\data\watched"
 $env:QEEG_OUTPUT_FOLDER = "$repo\reports\n8n"
-New-Item -ItemType Directory -Force $env:QEEG_WATCHED_FOLDER, $env:QEEG_OUTPUT_FOLDER | Out-Null
+# n8n's file node does not create folders: the failure branch writes into <output>\errors
+New-Item -ItemType Directory -Force $env:QEEG_WATCHED_FOLDER, $env:QEEG_OUTPUT_FOLDER, "$env:QEEG_OUTPUT_FOLDER\errors" | Out-Null
 
 if ($Import) {
     & node $n8n import:workflow --input="$repo\orchestration\n8n\qeeg_pipeline_automation.json"

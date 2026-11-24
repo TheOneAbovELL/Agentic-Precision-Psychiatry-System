@@ -1,0 +1,9 @@
+{
+ "status": "completed",
+ "synthetic": false,
+ "watermarked": true,
+ "kb_mode": "development",
+ "total_s": 38.518,
+ "disclaimer": "AI-generated clinical decision support for qualified clinician review.",
+ "note": "Real ICMR recording analysed through n8n. Predicted subtype, confidence and report are derived from participant data and stay local (git-ignored); only non-identifying fields are kept here."
+}

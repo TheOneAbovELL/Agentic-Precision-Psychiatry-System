@@ -56,25 +56,24 @@ inside `data/`.
 
 ## Status on the development machine
 
-**n8n has not executed this workflow on this machine.** What was tried, in the order the project brief asks:
+**n8n has executed this workflow on this machine (2026-11-25), on a portable Node.js 24 (D-037).** Route and evidence:
 
-| Route | Outcome (2026-10-31) |
+| Step | Result |
 |---|---|
-| Docker | not installed; no administrator rights to install it |
-| `npm install n8n` (2026-10-12) | failed twice building a native dependency (no C++ build tools) |
-| `npm install --ignore-scripts n8n@2.42.7` + `npm rebuild sqlite3` (2026-10-31) | installed; sqlite3 binding loads; `n8n --version` prints 2.42.7 |
-| `n8n import:workflow ...` | refused: n8n 2.42.7 needs Node.js >= 24, this machine has Node 22.19.0 |
-| n8n Desktop | not available for this setup |
+| Docker | not installed (no administrator rights) |
+| Node.js | v22.19 refuses n8n 2.42.7 (needs >= 24); a checksum-verified portable Node 24.22.0 zip is unpacked in `%USERPROFILE%\.node24` (no install, PATH untouched) |
+| n8n | 2.42.7 in `%USERPROFILE%\.n8n-app` (`npm rebuild sqlite3` for Node 24), own data in `%USERPROFILE%\.n8n-qeeg`; started by `scripts/n8n_local.ps1 -Import` (imports and publishes workflow `qeegPipelineAuto1`) |
+| Two generator defects found by running it | n8n 2.x refuses an import without a workflow id (fixed: `id`); the Local File Trigger needs `triggerOn: folder` (fixed; without it the trigger failed to activate) |
+| Triggers | webhook, watch folder and manual trigger all report `activated` |
+| Success case | `POST /webhook/qeeg-analyze {"path": "ICMR/ICMR100.edf"}` -> summary JSON and watermarked HTML report in `reports/n8n/` (completed, 38.5 s) - [redacted summary](orchestration_evidence/n8n_live_success_summary_REDACTED.json) (the prediction itself is participant-derived and stays local) |
+| Failure cases | a corrupt `.edf` through the webhook and through the watch folder -> the API answers 422 ("Bad EDF file provided"), the workflow writes `errors/<subject>_<ms>_error.json` with the path, subject and reason - [webhook](orchestration_evidence/n8n_live_failure_n8n-broken_1795552019444_error.json), [folder drop](orchestration_evidence/n8n_live_failure_dropped_bad_1795552041576_error.json) |
+| First failure run | the two earliest failure executions ended as n8n "error": the failure branch ran correctly but n8n's file node does not create the `errors/` folder. `scripts/n8n_local.ps1` now creates it; both later failure runs wrote their records |
 
-Transcript: `docs/orchestration_evidence/n8n_attempt_2026-10-31.txt`. Two ways to finish it: install Node.js 24 (a
-portable zip needs no administrator rights) and re-run the import, or install an n8n 1.x release that supports
-Node 22. Neither was done without the user's go-ahead (a new download outside the agreed install).
+Start it: `python start.py` (the app, serving the ICMR model), then
+`powershell -ExecutionPolicy Bypass -File scripts
+8n_local.ps1 -Import` (first time) and open http://localhost:5678.
+`-ApiUrl http://127.0.0.1:<port>` points the workflow at an app on another port.
 
-**What runs instead, tested (decision D-025):** `scripts/watch_folder.py` reproduces the workflow's chain, file
-names, environment variables and failure semantics (health with retries, model-ready check, analyze, summary +
-report, `errors/<subject>_<ms>_error.json`, optional notification), and applies the same subject-id
-sanitisation (compared with the workflow's JavaScript in Node by `tests/test_watch_folder.py`).
-`python start.py --watch` starts the API and the watcher together. Evidence from a live run:
-`docs/orchestration_evidence/watch_demo_success_summary.json` (a dropped recording -> watermarked report in
-11.5 s) and `docs/orchestration_evidence/watch_demo_rejected_recording_error.json` (a corrupt file -> failure
-record at stage `analyze`, HTTP 422, not retried).
+`scripts/watch_folder.py` remains the tested, n8n-free equivalent (decision D-025): same chain, file names,
+environment variables and failure semantics, `python start.py --watch` starts it with the app. Evidence from earlier
+runs: `docs/orchestration_evidence/watch_demo_success_summary.json` and `watch_demo_rejected_recording_error.json`.

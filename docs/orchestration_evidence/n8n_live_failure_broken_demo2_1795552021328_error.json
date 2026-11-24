@@ -1,0 +1,8 @@
+{
+ "status": "failed",
+ "path": "C:/Users/omjee/OneDrive/Desktop/Minor Project/data/watched/broken_demo2.edf",
+ "subject_id": "broken_demo2",
+ "requested_subject_id": "broken_demo2",
+ "reason": "422 - \"{\\\"detail\\\":\\\"broken_demo2 rejected at load: broken_demo2.edf: could not be read (ValueError: Bad EDF file provided.)\\\"}\"",
+ "failed_at": "2026-11-24T15:27:01.267-05:00"
+}

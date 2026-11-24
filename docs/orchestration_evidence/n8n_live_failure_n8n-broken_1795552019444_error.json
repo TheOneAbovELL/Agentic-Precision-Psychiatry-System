@@ -1,0 +1,8 @@
+{
+ "status": "failed",
+ "path": "data/watched/broken_demo2.edf",
+ "subject_id": "n8n-broken",
+ "requested_subject_id": "n8n-broken",
+ "reason": "422 - \"{\\\"detail\\\":\\\"n8n-broken rejected at load: broken_demo2.edf: could not be read (ValueError: Bad EDF file provided.)\\\"}\"",
+ "failed_at": "2026-11-24T15:26:59.408-05:00"
+}
