@@ -630,3 +630,15 @@ collaborators' `qeeg_all.py` does) and allows 8 removals. Re-run: the cap binds 
 flagged components remains, 157 recordings pass QC. Blink / heart / line / channel-noise stay at p ≥ 0.8. Cz was the
 recording reference and is not in the files (31 channels); the average reference over 31 channels is a minor deviation
 from a full-cap average.
+
+## D-042 — The subtype validity checks must be reproducible; the ICMR verdict is unchanged but now stable — **DECIDED** (data)
+*2026-11-25, ICMR integration*
+
+The protocol's null test drew from a 1565-dimensional, rank-deficient covariance through an SVD whose result varied from
+run to run: identical input gave p = 0.059 and p = 0.030 for k = 6, which flips the 0.05 threshold. The split-half
+reliability used one random split, so it moved by up to 0.13 between runs. Both are fixed: null draws are built exactly
+from the data rows (same distribution, no SVD, deterministic under the seed; 1000 draws take about a minute) and the
+split-half r is the mean of 50 seeded splits; the cache key carries a method version. Stable ICMR result (118
+development subjects): k = 2 silhouette 0.195 (p = 0.41, split-half 0.70); k = 6 silhouette 0.139 (p = 0.024, split-half
+0.47). No k passes both checks, so the structure remains NOT validated; k = 6 has a significant silhouette but an
+unreliable split-half and is the only borderline case. k = 2 is used so the pipeline can run, as in the trained bundle.
