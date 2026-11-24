@@ -158,3 +158,10 @@ def test_one_command_training_serves_the_new_bundle(tmp_path: Path, ds_name: str
     start = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(start)
     assert start.run_dirs()[0] == bundle and start.run_profile(bundle) == f"ds_{ds_name}"
+
+
+def test_a_bare_name_never_resolves_to_a_same_named_folder_in_the_working_directory(tmp_path, monkeypatch) -> None:
+    (tmp_path / "Source").mkdir()
+    monkeypatch.chdir(tmp_path)
+    assert ob.dataset_dir("source") == (ob.DATASETS_DIR / "source").resolve()      # case-insensitive match on Windows
+    assert ob.dataset_dir(str(tmp_path / "Source")) == (tmp_path / "Source").resolve()

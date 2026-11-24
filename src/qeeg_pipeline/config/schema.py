@@ -41,6 +41,8 @@ class ValidationConfig(_Base):
     max_abs_amplitude_uv: float = Field(5000.0, gt=0)
     min_median_std_uv: float = Field(0.5, ge=0)
     reject_duplicate_content: bool = True
+    amplitude_highpass_hz: float | None = Field(None, gt=0)   # judge amplitude after this high-pass (recordings with mV DC offsets / drift)
+    amplitude_percentile: float | None = Field(None, gt=50, le=100)   # check this percentile of |x| instead of the maximum
 
 
 class DataConfig(_Base):

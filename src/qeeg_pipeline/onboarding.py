@@ -74,6 +74,7 @@ class DatasetSpec(BaseModel):
     eog_bipolar: dict[str, list[str]] = {}
     ignore_channels: list[str] = []
     labels: str = "from_sheet"
+    validation: dict[str, Any] = {}                    # overrides of data.validation (e.g. dc_removed for DC-offset recordings)
     only_listed: bool = False                          # read only the recordings listed in participants.csv
     recordings_dir: str | None = None                  # recordings outside the folder (read in place, never modified)
     association_measures: list[str] = []               # further numeric sheet columns related to model output
@@ -121,8 +122,9 @@ def recordings_root(folder: Path, spec: DatasetSpec) -> Path:
 
 def dataset_dir(name_or_path: str | Path) -> Path:
     p = Path(name_or_path)
-    if not p.is_absolute() and not p.exists():
-        p = DATASETS_DIR / name_or_path
+    bare = len(p.parts) == 1 and not p.is_absolute()
+    if bare:      # a bare name is ALWAYS data/datasets/<name> (on Windows "icmr" would otherwise match a source folder ICMR/)
+        return (DATASETS_DIR / name_or_path).resolve()
     return p.resolve()
 
 
@@ -338,6 +340,8 @@ def write_profile(spec: DatasetSpec, montage: Montage, folder: Path, provenance:
                             "ignore_channels": spec.ignore_channels, "file_glob": spec.file_glob}
     if spec.min_duration_s:
         data["min_duration_s"] = spec.min_duration_s
+    if spec.validation:
+        data["validation"] = dict(spec.validation)
     prof = {"_base": BASE_PROFILE, "data": data,
             "preprocess": {"notch_hz": spec.mains_hz,
                            "bad_channels": {"max_interpolate": max(1, round(n / 8))}},   # 12.5 % as the protocol's 4 of 32

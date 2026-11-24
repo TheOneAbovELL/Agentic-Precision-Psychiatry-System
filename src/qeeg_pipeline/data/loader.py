@@ -181,6 +181,18 @@ def content_hash(data: np.ndarray) -> str:
     return hashlib.sha1(np.ascontiguousarray(data, dtype=np.float32).tobytes()).hexdigest()[:16]
 
 
+def _amplitude_signal(data_uv: np.ndarray, sfreq: float, highpass_hz: float | None) -> np.ndarray:
+    """|x| the plausibility check judges: as recorded, or after removing each channel's median and a zero-phase
+    high-pass (the first and last 2 s are dropped: filter edge transients)."""
+    if not highpass_hz:
+        return np.abs(data_uv)
+    from scipy.signal import butter, sosfiltfilt
+    sos = butter(2, highpass_hz, btype="highpass", fs=sfreq, output="sos")
+    y = sosfiltfilt(sos, data_uv - np.median(data_uv, axis=1, keepdims=True), axis=1)
+    edge = int(2 * sfreq)
+    return np.abs(y[:, edge:-edge] if y.shape[1] > 4 * edge else y)
+
+
 def validate_recording(raw: mne.io.BaseRaw, info: RecordingInfo, montage: Montage,
                        cfg: DataConfig) -> ValidationResult:
     """Apply every validation rule; collect ALL reasons rather than stopping at the first."""
@@ -244,9 +256,12 @@ def validate_recording(raw: mne.io.BaseRaw, info: RecordingInfo, montage: Montag
                                    f"exceeds max_flat_channel_fraction={v.max_flat_channel_fraction}")
             else:
                 res.warnings.append(f"flat channels {flat}")
-        peak = float(np.abs(data_uv).max())
+        amp = _amplitude_signal(data_uv, info.sfreq, v.amplitude_highpass_hz)
+        peak = float(np.percentile(amp, v.amplitude_percentile) if v.amplitude_percentile else amp.max())
         if peak > v.max_abs_amplitude_uv:
-            res.reasons.append(f"implausible amplitude: max |x| = {peak:.0f} µV > {v.max_abs_amplitude_uv:g} µV")
+            what = f"{v.amplitude_percentile:g}th percentile of |x|" if v.amplitude_percentile else "max |x|"
+            hp = f" after a {v.amplitude_highpass_hz:g} Hz high-pass" if v.amplitude_highpass_hz else ""
+            res.reasons.append(f"implausible amplitude: {what}{hp} = {peak:.0f} µV > {v.max_abs_amplitude_uv:g} µV")
         med = float(np.median(stds))
         if med < v.min_median_std_uv:
             res.reasons.append(f"signal too small: median channel std {med:.3g} µV < {v.min_median_std_uv:g} µV "
