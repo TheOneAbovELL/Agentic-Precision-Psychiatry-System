@@ -25,13 +25,16 @@ of 118 development subjects (39 held out first).
 
 | k | silhouette | null mean | p vs null | split-half r |
 |---|---|---|---|---|
-| 2 | 0.195 | 0.188 | 0.426 | 0.66 |
-| 3 | 0.151 | 0.142 | 0.307 | 0.58 |
-| 4 | 0.124 | 0.118 | 0.347 | 0.46 |
-| 5 | 0.128 | 0.111 | 0.149 | 0.42 |
-| 6 | 0.139 | 0.105 | 0.059 | 0.53 |
+| 2 | 0.195 | 0.190 | 0.414 | 0.70 |
+| 3 | 0.151 | 0.141 | 0.284 | 0.56 |
+| 4 | 0.124 | 0.121 | 0.420 | 0.49 |
+| 5 | 0.128 | 0.111 | 0.149 | 0.47 |
+| 6 | 0.139 | 0.105 | 0.024 | 0.47 |
 
-**No k passed the validity rule (p <= 0.05 and split-half r >= 0.5). The cluster structure is NOT validated.**
+(Reproducible method: exact seeded null draws, split-half averaged over 50 splits.)
+
+**No k passed the validity rule (p <= 0.05 and split-half r >= 0.5). The cluster structure is NOT validated.** k = 6 is
+better than the null (p = 0.024) but its groups are not reproducible across random halves (r = 0.47); k = 2 is reproducible (r = 0.70) but not better than chance (p = 0.41).
 k = 2 (72 / 85 subjects) was used only so the pipeline can run end to end; every subtype is labelled unconfirmed in
 the UI, the report and the knowledge base. The groups differ mainly in Higuchi fractal dimension across regions; that
 feature is also sensitive to noise level, so it should not be read as a physiological subtype.
