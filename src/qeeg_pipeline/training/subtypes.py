@@ -177,6 +177,26 @@ def _cached_solutions(out_dir: Path, z: np.ndarray, dev: list[str], cols: list[s
     return sols
 
 
+def quality_confounds(labels: pd.Series, qc_csv: Path) -> list[dict[str, Any]]:
+    """Do the subtypes differ in recording quality? (rejected-epoch share, ICA components removed, interpolated channels,
+    duration) A subtype that tracks signal quality is an artefact grouping, not a neurophysiological one."""
+    if not qc_csv.exists():
+        return []
+    q = pd.read_csv(qc_csv).drop(columns=["group"], errors="ignore")
+    q = q[q["status"] == "ok"].assign(rejected_epoch_share=lambda d: d["epochs_dropped"] / d["epochs_total"])
+    q["label"] = q["subject_id"].astype(str).map(labels.to_dict())
+    q = q.dropna(subset=["label"])
+    out = []
+    for m in ("rejected_epoch_share", "ica_n_removed", "n_interpolated", "duration_s"):
+        groups = {c: q.loc[q["label"] == c, m].to_numpy(float) for c in sorted(set(q["label"]))}
+        usable = [g for g in groups.values() if len(g) >= 3]
+        row: dict[str, Any] = {"measure": m, "medians": {c: float(np.median(g)) for c, g in groups.items() if len(g)}}
+        if len(usable) >= 2 and len({float(v) for g in usable for v in g}) > 1:
+            row["p_value"] = float(stats.kruskal(*usable).pvalue)
+        out.append(row)
+    return out
+
+
 def discover_for_dataset(root: Path, spec: Any, rd: Any) -> Discovery:
     """Run discovery on the extracted features of ``spec``'s data set and write everything training needs."""
     cfg = load_config(profile=rd.profile)
@@ -201,6 +221,8 @@ def discover_for_dataset(root: Path, spec: Any, rd: Any) -> Discovery:
     labels = prov.labels(ids, table)
     class_ids = prov.class_names
     sizes = labels.value_counts().to_dict()
+    if len(sizes) < k:
+        raise ValueError(f"subtype discovery produced {len(sizes)} group(s) for k = {k} ({sizes}); refusing to train on it")
     features = describe_clusters(table, labels, keep, dev)
     bands = list(cfg.features.bands_hz)
     registry, kb = registry_and_kb(spec.cohort, class_ids, sizes, features, k, validated, bands)
@@ -234,7 +256,9 @@ def discover_for_dataset(root: Path, spec: Any, rd: Any) -> Discovery:
     test_file.write_text(json.dumps(test), encoding="utf-8")
     clin_path = meta / "clinical.csv"
     assoc = association_tests(labels, pd.read_csv(clin_path), list(spec.association_measures)) if clin_path.exists() else []
-    report = {"dataset": spec.name, "n_subjects": len(ids), "n_development": len(dev), "n_test": len(test), "n_features": len(keep),
+    confounds = quality_confounds(labels, proc / "qc_summary.csv")
+    report = {"dataset": spec.name, "quality_confounds": confounds, "n_subjects": len(ids), "n_development": len(dev),
+              "n_test": len(test), "n_features": len(keep),
               "candidate_k": ks, "solutions": solutions, "chosen_k": k, "structure_validated": validated,
               "criteria": f"p_null <= {MAX_P_NULL} and split_half_r >= {MIN_SPLIT_HALF_R}", "cluster_sizes": sizes,
               "cluster_features": features, "associations": assoc, "profile": profile, "caveat": CAVEAT, "seed": seed}
@@ -259,7 +283,12 @@ def discovery_markdown(r: dict[str, Any]) -> str:
               "## What distinguishes each subtype (z of the cluster mean vs the development mean)", ""]
     for c, fs in r["cluster_features"].items():
         lines.append(f"- **{c}** (n = {r['cluster_sizes'].get(c, 0)}): " + (", ".join(f"{x['column']} ({x['z']:+.2f})" for x in fs) or "-"))
-    lines += ["", "## Independent measures (exploratory, uncorrected)", ""]
+    lines += ["", "## Do the subtypes track recording quality? (a confound check)", ""]
+    for c in r.get("quality_confounds", []):
+        lines.append(f"- {c['measure']}: medians {', '.join(f'{k} {v:.3g}' for k, v in c['medians'].items())}"
+                     + (f"; Kruskal-Wallis p = {c['p_value']:.4f}" if "p_value" in c else ""))
+    lines += ["", "A small p here means the subtypes partly separate noisier from cleaner recordings; read them with that in mind.",
+              "", "## Independent measures (exploratory, uncorrected)", ""]
     if not r["associations"]:
         lines.append("None available.")
     for a in r["associations"]:
