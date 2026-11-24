@@ -548,3 +548,39 @@ The owner approved a portable Node.js 24 LTS (`%USERPROFILE%\.node24`, checksum-
 n8n 2.42.7 (installed in v1, `npm rebuild sqlite3` for the new ABI) imports the generated workflow (it now has a
 fixed id, which n8n 2.x requires) into its own user folder (`%USERPROFILE%\.n8n-qeeg`). The run evidence is in
 `docs/orchestration_evidence/`. `scripts/n8n_local.ps1` starts it with the workflow's environment variables.
+
+## D-038 — Epoch cap for long recordings — **ASSUMED** (agent)
+*2026-11-24, ICMR integration*
+
+ICMR recordings last about 12 minutes. `epochs.max_kept: 150` keeps at most the first 150 clean 2 s epochs (5 min),
+so every participant contributes a comparable amount of data and cohort processing stays feasible on a laptop CPU.
+Recordings with fewer than 40 clean epochs are still rejected. Epoch details record `n_clean`, `n_kept`, `n_dropped`
+and `n_not_used_cap`; epochs left unused because of the cap are not counted as artefact drops.
+
+## D-039 — Data-derived exploratory subtypes when a data set has no labels — **ASSUMED** (agent)
+*2026-11-24, ICMR integration*
+
+The ICMR data set has no diagnosis, subtype or HAM-A/MADRS labels, so no six-class labels are invented. With
+`labels: cluster` the test subjects are drawn first (seeded), then hierarchical clustering (1 - r distance, Ward) is
+run on development subjects only and k is chosen from `cluster_k`. A structure counts as validated only when the
+permutation null gives p <= 0.05 and the split-half correlation is >= 0.5; otherwise the best-silhouette k is used and
+`structure_validated: false` is recorded. The generated registry and knowledge base are DRAFT, treatment fields are
+`[UNVERIFIED - REQUIRES CLINICIAN SIGN-OFF]`, recoverability level is `data_derived`. Ownership of recordings filed
+under several ICMR numbers (e.g. ICMR28/29) cannot be established, so those recordings are excluded and listed in the
+audit. Because the labels come from the same features, a high classifier score re-learns the clustering and says
+nothing about clinical validity (circularity, see D-001).
+
+## D-040 — Amplitude plausibility after a 0.5 Hz high-pass — **ASSUMED** (agent)
+*2026-11-24, ICMR integration*
+
+The ICMR files carry +/-10-40 mV DC offsets and drift, which made a raw-amplitude check reject every recording.
+Amplitude is therefore judged on the 99.9th percentile after the pipeline's own 0.5 Hz high-pass (median removed,
+zero-phase, 2 s edges trimmed); the rejection reason states the percentile and filter. The threshold was not loosened.
+
+## D-041 — Per-class ICLabel thresholds and a larger ICA removal cap — **ASSUMED** (agent)
+*2026-11-24, ICMR integration*
+
+With a cap of 4 removed components, the cap was binding in 86 % of pilot recordings. For ICMR the cap is 8 and muscle
+calls need a probability of at least 0.99 (other classes keep the protocol threshold). After this, 8 of 157 recordings
+(5 %) still reach the cap. Eye artefacts use the frontal-channel proxy for every recording because no EOG channel was
+recorded.
