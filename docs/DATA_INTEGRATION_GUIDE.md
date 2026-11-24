@@ -19,7 +19,7 @@ a button / one command.
 
 ## 2. Create the data set
 
-Either the **Datasets** screen of the web UI (`python start.py`, then *Datasets -> New data set*), or
+Either the web UI (`python start.py`, then *Advanced -> System Information -> Data sets*), or
 
 ```bash
 python scripts/onboard_dataset.py new aiims_patna_2027
@@ -93,7 +93,7 @@ The readiness report (`_onboarding/readiness.md` in the data set folder, and on 
 | Verdict | Meaning |
 |---|---|
 | READY TO TRAIN | labels with one provenance and at least two classes with >= 3 subjects each |
-| READY FOR INFERENCE ONLY | recordings are usable but there are no usable labels - analyse them on the Run screen or the watch folder |
+| READY FOR INFERENCE ONLY | recordings are usable but there are no usable labels - analyse them on the New Analysis screen or the watch folder |
 | BLOCKED | the "Must be fixed" list says what to change |
 
 Typical fixes:
@@ -131,8 +131,8 @@ an hour or more of CPU training; `--quick` is a 3-epoch smoke run to see that ev
 
 ## 8. Use the trained model
 
-`python start.py` serves the ACTIVE model. The **Models** screen lists every bundle and switches the served model
-(the server restarts itself). New recordings: the **Run** screen (upload, HAM-A / MADRS optional), the watch folder
+`python start.py` serves the ACTIVE model. *Advanced -> System Information -> Models* lists every bundle and switches the served model
+(the server restarts itself). New recordings: the **New Analysis** screen (upload, HAM-A / MADRS optional), the watch folder
 (`python start.py --watch`), or the n8n workflow ([n8n_setup.md](n8n_setup.md)). Every report keeps the watermark
 until a clinician has verified the knowledge base ([knowledge_base_howto.md](knowledge_base_howto.md)) and the data
 are not synthetic.

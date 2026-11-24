@@ -16,7 +16,7 @@ scales**. A Stroop task exists for 105 participants but was recorded on other da
 with an eLORETA template head → spectral, connectivity (wPLI) and nonlinear features → a model with three branches
 (1D-CNN, graph network over the cortical regions, Transformer) fused before classification → a recommendation layer
 that copies text from a knowledge base and compares the subject with a reference group → an A4 clinician report
-(HTML and PDF). The web application has five screens (Overview, New Analysis, Recordings with a signal viewer, Results, Reports) and an Advanced area; it shows no treatment text. Because the data have no labels, subtypes were *discovered* by hierarchical clustering (the AIIMS
+(HTML and PDF). The web application has five screens (Overview, New Analysis, Recordings with a signal viewer, Results, Reports) and an Advanced area. For each recording it explains what was measured and where it sits among the study's own development participants (not healthy controls), shows the supporting evidence, states separately whether the software ran, whether a model produced an output and whether anything is scientifically established (it is not), and lists points for a reviewer. It gives no diagnosis and no treatment text. Because the data have no labels, subtypes were *discovered* by hierarchical clustering (the AIIMS
 protocol's method) on 118 development participants, with 39 held out before any clustering.
 
 **Honest result.**

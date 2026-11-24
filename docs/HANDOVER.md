@@ -31,26 +31,24 @@ python scripts/onboard_dataset.py train icmr
 ## Demo (about 10 minutes; every step below was run end to end)
 
 Start: `python start.py` (the page is served about 8 s after launch on this laptop; it serves the model in `experiments/ACTIVE`).
-Measured server-side times for one full pass (launch, overview, analyse ICMR4, inspect signal, result, report, PDF): launch to
-ready 8 s, analysis 29 s, signal windows 0.1-0.2 s, report plus PDF 1.7 s, 40 s in total; add your own clicking and talking time.
+Server-side time for one analysis of ICMR4 is about 25-30 s; the report and its PDF take about 2 s.
 
-1. **Overview** (1 min): the lede, the four live facts (157 recordings analysed, 31 channels at 250 Hz, 68 cortical regions,
-   1,565 features per recording) and the **Scientific status** box. Read it first: exploratory clusters, no validated
-   structure, the deep model did not beat the baselines, agreement is not validity, Stroop is not event-locked, research prototype.
-2. **New Analysis** (2 min): pick ICMR4 (held-out test) in the sample picker, press *Analyse this recording*; the stages advance
-   (preprocess about 27 s, features about 5 s, model and report under 1 s). *Inspect it first* opens the recording.
-3. **Recordings → ICMR4** (2 min, before or after): raw EEG traces, switch to *After preprocessing*, change channels, window
-   and scale; open *Preprocessing details* (ICA components removed, interpolated channels, epochs kept).
-4. **Results → Summary** (2 min): the model-predicted assignment to an exploratory cluster, what the three terms mean (cluster,
-   model assignment, clinical diagnosis: none), probabilities, and the care list. Then the tabs: *Signal quality* (raw vs cleaned
-   spectrum), *Features* (68-region map), *Connectivity*, *Interpretation* (supporting features, no treatment text), *Details*.
-5. **Reports** (1 min): *View* the watermarked, sandboxed report, *Download PDF* (printed by the local Edge/Chrome, offline).
-6. **Advanced** (1 min, optional): Subtype discovery table (no k validated), Model evaluation (baselines 0.85-0.92 vs fusion
-   0.65 on 39 held-out participants), Workflow status, System information (how a new data set is dropped in and the served model switched).
+1. **Overview** (1 min): what the project is, the dataset in four rows, and **Research status**: processing pipeline, model
+   and scientific validation as three separate statements. Say the third one first: *not established*.
+2. **New Analysis** (2 min): choose ICMR4 (held-out test). Its quality-control record appears before anything runs. Press
+   *Analyse this recording*; the step bar follows the run (preprocessing about 20-25 s).
+3. **Result → Summary** (1 min): what was analysed, what was measured against the study's development participants, the
+   exploratory model output, how reliable it is, the first review considerations, and *no clinical diagnosis*.
+4. **Result tabs** (3 min): *Findings & evidence* (distribution, lobe table and definition per measure), *Spectral* (raw vs
+   cleaned spectrum with axes), *Connectivity* (labelled lobe matrix; the full 68 x 68 matrix on demand), *Model &
+   reliability* (calibration, held-out comparison), *Review & interpretation*, *Record* (settings and hashes).
+5. **Signal Explorer** (1 min): *Record → Open this recording*, or Recordings: raw and preprocessed traces.
+6. **Reports** (1 min): view the watermarked 11-section report and *Download PDF* (printed by the local Edge/Chrome, offline).
+7. **Advanced → Cluster Validation** (1 min): method, candidate k, stability, held-out and baselines, shuffled-label controls,
+   limitations. **Advanced → System Information** shows how a new data set is added and the served model switched.
 
-Optional automation: `powershell -ExecutionPolicy Bypass -File scripts
-8n_local.ps1 -Import` starts n8n (portable
-Node 24) on the same app; see [n8n_setup.md](n8n_setup.md).
+Optional automation: `powershell -ExecutionPolicy Bypass -File scripts\n8n_local.ps1 -Import` starts n8n (portable Node 24)
+on the same app; see [n8n_setup.md](n8n_setup.md).
 
 ## What to say about the science
 

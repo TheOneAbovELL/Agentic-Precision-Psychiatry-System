@@ -49,7 +49,7 @@ python scripts/onboard_dataset.py check aiims_patna_2027   # readiness report: R
 python scripts/onboard_dataset.py train aiims_patna_2027   # trains, evaluates, becomes the served model
 ```
 
-The same steps are buttons under **Advanced → System information → Data sets**. The cap is matched to an existing montage or a montage is
+The same steps are buttons under **Advanced → System Information → Data sets**. The cap is matched to an existing montage or a montage is
 generated from the channel names; recorded EOG (also bipolar, TDBRAIN-style) feeds the ICA eye rule; the
 participant sheet is the Appendix-1 form as a validated table. Details and fixes for every message:
 [docs/DATA_INTEGRATION_GUIDE.md](docs/DATA_INTEGRATION_GUIDE.md).
@@ -68,8 +68,8 @@ python start.py                              # serves the model named in experim
 Because there are no clinical labels, the subtypes are **data-derived** (hierarchical clustering of the EEG features),
 not diagnoses. On this data set no number of subtypes passed the validity checks, so every subtype is shown as
 unconfirmed, and a high classifier score only means the network re-learns the clustering. The **Overview** screen states the
-scientific status; **Advanced → Subtype discovery** shows the data audit and the discovery table, **Advanced → Model
-evaluation** the model comparison with its shuffled-label controls; **New Analysis** has a sample-recording picker.
+research status; **Advanced → Cluster Validation** shows the method, the table over k, the data audit, held-out results and
+shuffled-label controls; **New Analysis** has the study-recording picker.
 Results and limitations: [docs/ICMR_RESULTS.md](docs/ICMR_RESULTS.md) · handover and demo: [docs/HANDOVER.md](docs/HANDOVER.md).
 
 ## The pipeline
@@ -91,15 +91,19 @@ Results and limitations: [docs/ICMR_RESULTS.md](docs/ICMR_RESULTS.md) · handove
 
 ## The web UI
 
-Five screens at `http://127.0.0.1:8000/` plus **Advanced**: **Overview** (purpose, live study facts, scientific status),
-**New Analysis** (sample picker, or upload / server path with a *Check this file* step; subject, operator, rating scales
-and API key are under *Advanced options*; live stage progress, cancel), **Recordings** (filterable list and a signal
-viewer: raw or preprocessed traces, channel and window controls, QC and preprocessing details), **Results** (history and one
-result with tabs: Summary, Signal quality, Features, Connectivity, Interpretation, Details) and **Reports** (HTML and PDF).
-**Advanced** holds subtype discovery, model evaluation, the feature explorer, workflow status and system information (models,
-data sets, audit trail, limitations). Where every earlier capability went: [docs/UI_CAPABILITY_MAP.md](docs/UI_CAPABILITY_MAP.md).
-The UI never shows treatment fields: the interpretation layer explains EEG features and does not prescribe. Plain ES modules,
-no build step, no `innerHTML`, works offline, light and dark theme (D-026).
+Five screens at `http://127.0.0.1:8000/` plus **Advanced**, one light theme:
+
+* **Overview** - what the project is, the dataset, and three separate statuses: processing pipeline, model, scientific validation.
+* **New Analysis** - a linear flow: recording, quality-control record, processing, features, model output, interpretation, report.
+* **Recordings** - list and Signal Explorer (raw or preprocessed traces, channels, window, scale bar, preprocessing record).
+* **Results** - a summary readable in about half a minute, then findings with their evidence, spectra, labelled connectivity
+  matrices, features, model and reliability, review considerations and the full processing record.
+* **Reports** - an 11-section analysis report (HTML and PDF).
+
+Observations compare a recording with the study's own development participants, which are not healthy controls (D-044).
+Nothing is called abnormal, no diagnosis is given and no treatment is recommended. **Advanced** holds Cluster Validation, Model
+Evaluation, Feature Explorer, Workflow Information and System Information. Where everything lives:
+[docs/UI_CAPABILITY_MAP.md](docs/UI_CAPABILITY_MAP.md). Plain ES modules, no build step, no `innerHTML`, works offline (D-026).
 
 ## Reproduce the results
 

@@ -6,6 +6,23 @@ and every number below comes from synthetic recordings.
 ## [Unreleased] - ICMR integration
 
 ### Added
+- Evidence layer (`evidence.py`, D-044): per-recording observations against the study's development participants (leave-self-out),
+  distributions, lobe evidence, largest single-feature differences with the multiple-comparison caveat, review considerations
+  triggered by facts of the run, and a validation summary read from the artifacts. New `GET /api/validation` and
+  `GET /api/runs/{id}/evidence`.
+- The report is now an 11-section analysis report with spectrum, distribution and labelled connectivity figures.
+- Second UI redesign: one light theme, compact server notice, three separate statuses (pipeline, model, scientific validation),
+  linear analysis steps, result tabs with deep links, labelled matrices with legends, titled spectrum axes, an EEG scale bar,
+  Cluster Validation page.
+
+### Fixed
+- PDF export failed when the Edge launcher exited before the file was written: the app now waits for the finished file.
+- The embedded report had lost its formatting (the app's style policy applied to the frame); the report is now served with its
+  own strict policy (no scripts, no external loads).
+- A single-region lobe group showed connectivity 0.00 within itself; it is now "not defined".
+- The About text described the served ICMR model as trained on synthetic data.
+- Unvalidated clusters were worded as "subtypes" on screen and in the report.
+
 - ICMR data set onboarding: read-only inventory and content-hash de-duplication with a conservative ownership rule
   (`scripts/prepare_icmr.py`), recordings read in place, resumable `prepare`, Stroop (E-Prime) measures as an independent
   check (D-038 to D-041).

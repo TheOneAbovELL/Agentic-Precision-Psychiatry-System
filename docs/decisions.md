@@ -654,3 +654,23 @@ interpretation layer explains EEG features and does not prescribe (the fields re
 validator still rejects treatment wording). The "scientific status" list on the Overview is computed from the bundle (it
 changes if a validated structure or a model that beats the baselines ever appears). Recordings are addressed by pseudonymous id
 only and the file path is resolved on the server. Capability map: `docs/UI_CAPABILITY_MAP.md`.
+
+## D-044 - Results are explained by evidence against the study's own participants; three statuses are never merged — **DECIDED** (science, product)
+*2026-11-25, final redesign*
+
+A bare cluster label is not useful and invites over-reading. Each result now states what was measured, where it sits among the
+**development participants of the same study** (the recording itself left out; at least 20 are needed, else nothing is called
+high or low), which lobes and features support it, how reliable the study is, and what a reviewer should check. Rules: this
+comparison group is never called healthy or normative; no difference is called abnormal; a percentile on a very narrow
+distribution is flagged as a small absolute difference; absolute source-space power and Hjorth activity are not ranked (their
+size follows amplitude and head model); the count of large z-scores is shown with the number expected by chance and labelled
+"not a test". Review considerations are fixed texts triggered by facts (rejected epochs, ICA limit reached, interpolated
+channels, no recorded EOG, high fast-frequency measures, low classifier probability) plus stated limits. They are never
+diagnoses or treatment suggestions. "Processing pipeline works", "a model can produce an output" and "the research established
+something" are three separate statuses; the third is "not established" and nothing in this project can set it otherwise.
+An unvalidated group is worded "exploratory cluster" on screen and in the report (the knowledge-base record is unchanged).
+
+The report frame is served by the report endpoint with its own policy (`sandbox; default-src 'none'; style-src
+'unsafe-inline'; img-src data:; frame-ancestors 'self'`) and `X-Frame-Options: SAMEORIGIN`; the frame has
+`allow-same-origin` without `allow-scripts` (a fully sandboxed frame stayed unpainted). Scripts cannot run in it. With an API
+key set, the preview falls back to an unstyled inline copy; the downloads are complete.
