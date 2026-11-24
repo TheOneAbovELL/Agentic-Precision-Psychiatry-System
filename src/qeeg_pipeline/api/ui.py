@@ -459,6 +459,13 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
         except (OSError, ValueError):
             return None
 
+    def _n_regions() -> int | None:
+        try:
+            from qeeg_pipeline.cortical import node_space
+            return int(node_space(montage, cfg.features).n_channels)
+        except Exception:                                   # no cortical operator for this montage: report nothing
+            return None
+
     @app.get("/api/overview")
     def overview() -> dict[str, Any]:
         ctx = _dataset_context()
@@ -476,6 +483,7 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
         return {"available": True, "dataset": ctx["name"], "cohort": b.get("cohort"), "n_subjects": b.get("n_subjects"),
                 "n_test": b.get("n_test"), "class_names": b.get("class_names"), "label_provenance": b.get("label_provenance"),
                 "montage": b.get("montage"), "n_channels": b.get("n_channels"), "synthetic": b.get("synthetic"),
+                "n_regions": _n_regions(), "sfreq_hz": cfg.preprocess.target_fs,
                 "minutes": b.get("minutes"), "primary_endpoint": b.get("primary_endpoint"), "chance": b.get("chance"),
                 "shuffle_controls": b.get("shuffle_controls"), "models": rows,
                 "inventory": None if inv is None else {k: v for k, v in inv.items() if k not in ("issues", "channels")},

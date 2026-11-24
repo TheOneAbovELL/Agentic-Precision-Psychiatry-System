@@ -60,10 +60,15 @@ test("subject ids follow the server's safe-name rule", () => {
 
 test("routes", () => {
   assert.deepEqual(F.parseRoute("#/result/abc123"), { view: "result", arg: "abc123" });
-  assert.deepEqual(F.parseRoute("#/experiments"), { view: "experiments", arg: null });
-  assert.deepEqual(F.parseRoute("#/nope"), { view: "run", arg: null });
+  assert.deepEqual(F.parseRoute("#/experiments"), { view: "overview", arg: null });     // old routes are not primary screens
+  assert.deepEqual(F.parseRoute("#/nope"), { view: "overview", arg: null });
   assert.deepEqual(F.parseRoute("#/result/../../etc"), { view: "result", arg: null });
-  assert.deepEqual(F.parseRoute(""), { view: "run", arg: null });
+  assert.deepEqual(F.parseRoute(""), { view: "overview", arg: null });
+  assert.deepEqual(F.parseRoute("#/recording/ICMR10"), { view: "recording", arg: "ICMR10" });
+  assert.deepEqual(F.parseRoute("#/recording/../x"), { view: "recording", arg: null });
+  assert.deepEqual(F.parseRoute("#/advanced/discovery"), { view: "advanced", arg: "discovery" });
+  assert.deepEqual(F.parseRoute("#/advanced/evil"), { view: "advanced", arg: null });
+  assert.deepEqual(F.parseRoute("#/reports/abc123"), { view: "reports", arg: "abc123" });
 });
 
 test("stages and probabilities", () => {
@@ -94,7 +99,7 @@ test("biotype titles do not repeat the label", () => {
 test("data-set routes, names, verdicts and rating scales", () => {
   assert.deepEqual(F.parseRoute("#/dataset/aiims_2027"), { view: "dataset", arg: "aiims_2027" });
   assert.deepEqual(F.parseRoute("#/dataset/../x"), { view: "dataset", arg: null });
-  assert.deepEqual(F.parseRoute("#/models"), { view: "models", arg: null });
+  assert.deepEqual(F.parseRoute("#/models"), { view: "overview", arg: null });
   assert.ok(F.validDatasetName("site-A_1") && !F.validDatasetName("-x") && !F.validDatasetName("a b") && !F.validDatasetName(""));
   assert.equal(F.verdictInfo("READY_TO_TRAIN").level, "ok");
   assert.equal(F.verdictInfo("BLOCKED").level, "bad");
@@ -114,4 +119,25 @@ test("data-derived subtypes always carry a server-driven banner, louder when the
   assert.equal(bad[0].code, "DATA_DERIVED");
   assert.match(bad[0].text, /did NOT pass/);
   assert.doesNotMatch(F.appBanners(h, { subtype_structure: { derived: true, validated: true } })[0].text, /did NOT pass/);
+});
+
+test("signal window is clamped inside the recording", () => {
+  assert.equal(F.clampWindow(-5, 10, 100), 0);
+  assert.equal(F.clampWindow(95, 10, 100), 90);
+  assert.equal(F.clampWindow(20, 10, 100), 20);
+  assert.equal(F.clampWindow(5, 10, 4), 0);
+});
+
+test("scientific status is computed from the bundle, never hard-coded", () => {
+  const o = { available: true, discovery: { structure_validated: false }, primary_endpoint: { macro_f1: 0.654 },
+    models: [{ kind: "baseline", test_macro_f1: 0.92 }, { kind: "baseline", test_macro_f1: 0.85 }, { kind: "fusion", test_macro_f1: 0.654 }] };
+  const t = F.honestStatus(o).join(" ");
+  assert.match(t, /No number of clusters passed/);
+  assert.match(t, /did not beat the simple baselines.*0\.65.*0\.92/);
+  assert.match(t, /not biological validity/);
+  assert.match(t, /Stroop is an independent behavioural comparison, not event-locked EEG/);
+  assert.match(t, /not a diagnostic or treatment system/);
+  const better = F.honestStatus({ ...o, primary_endpoint: { macro_f1: 0.95 } }).join(" ");
+  assert.doesNotMatch(better, /did not beat/);
+  assert.deepEqual(F.honestStatus({ available: false }), []);
 });

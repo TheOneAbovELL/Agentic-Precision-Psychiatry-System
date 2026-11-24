@@ -144,3 +144,39 @@ export function heatMap(labels, m, opts = {}) {
   }
   return h("figure", { class: "chart-fig" }, svg, opts.caption ? h("figcaption", opts.caption) : null);
 }
+
+/**
+ * Stacked EEG traces on a shared time axis (viewer). sig: {fs, t0, channels, data[ch][sample], epoch_starts_s}.
+ * Each trace is scaled by one common gain (opts.gain, µV per row) so amplitudes stay comparable across channels.
+ */
+export function signalChart(sig, opts = {}) {
+  const w = 900, left = 56, right = 12, top = 10, rowH = 34, bottom = 28;
+  const n = sig.channels.length, len = sig.data[0].length, ht = top + n * rowH + bottom;
+  const gain = opts.gain || 100;
+  const dur = len / sig.fs;
+  const X = (i) => left + (i / Math.max(1, len - 1)) * (w - left - right);
+  const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, class: "chart signal", role: "img",
+    "aria-label": opts.title || "EEG traces" }, s("title", opts.title || "EEG traces"),
+  s("desc", `${n} channels, ${dur.toFixed(1)} seconds from ${sig.t0.toFixed(1)} s; scale ${gain} microvolts per row`));
+  const step = dur > 12 ? 2 : 1;
+  for (let t = 0; t <= dur + 1e-9; t += step) {
+    const x = left + (t / dur) * (w - left - right);
+    svg.append(s("line", { x1: x, x2: x, y1: top, y2: top + n * rowH, class: "chart-grid" }),
+      s("text", { x, y: ht - 10, "text-anchor": "middle", class: "chart-tick" }, (sig.t0 + t).toFixed(0)));
+  }
+  (sig.epoch_starts_s || []).forEach((es) => {
+    const t = es - sig.t0;
+    if (t > 0 && t < dur) svg.append(s("line", { x1: left + (t / dur) * (w - left - right), x2: left + (t / dur) * (w - left - right),
+      y1: top, y2: top + n * rowH, class: "epoch-mark" }));
+  });
+  sig.channels.forEach((name, c) => {
+    const mid = top + c * rowH + rowH / 2, k = (rowH * 0.9) / gain;
+    const d = sig.data[c].map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${(mid - Math.max(-gain, Math.min(gain, v)) * k).toFixed(1)}`).join("");
+    svg.append(s("text", { x: left - 6, y: mid + 4, "text-anchor": "end", class: "chart-label" }, name),
+      s("path", { d, class: "trace", fill: "none" }));
+  });
+  svg.append(s("line", { x1: left, x2: w - right, y1: top + n * rowH, y2: top + n * rowH, class: "chart-axis" }),
+    s("text", { x: left - 6, y: ht - 10, "text-anchor": "end", class: "chart-tick" }, "seconds"));
+  return h("figure", { class: "chart-fig" }, svg,
+    h("figcaption", `${opts.caption || ""} Vertical range: ±${gain} µV per channel row (values beyond it are clipped in the drawing, not in the data).`));
+}

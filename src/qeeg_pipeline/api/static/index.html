@@ -3,38 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>qEEG Decision Support</title>
+<title>qEEG Research Framework</title>
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
-  <div class="brand">
-    <span class="mark" aria-hidden="true"></span>
-    <div>
-      <div class="name">qEEG Decision Support</div>
-      <div class="sub">Research prototype · AI-generated clinical decision support for qualified clinician review</div>
-    </div>
+  <div class="wrap">
+    <div class="brand">qEEG Research Framework<small>research prototype</small></div>
+    <nav class="primary" aria-label="Main">
+      <a href="#/overview" data-view="overview">Overview</a>
+      <a href="#/run" data-view="run">New Analysis</a>
+      <a href="#/recordings" data-view="recordings">Recordings</a>
+      <a href="#/history" data-view="history">Results</a>
+      <a href="#/reports" data-view="reports">Reports</a>
+    </nav>
+    <a class="advanced-link" href="#/advanced" data-view="advanced">Advanced</a>
+    <button type="button" class="themebtn" id="theme" aria-label="Switch between light and dark theme">Theme</button>
   </div>
-  <div id="status" class="pills" aria-live="polite"></div>
 </header>
-<nav class="tabs" aria-label="Screens">
-  <a href="#/overview" data-view="overview">Overview</a>
-  <a href="#/run" data-view="run">Run</a>
-  <a href="#/history" data-view="history">Results</a>
-  <a href="#/datasets" data-view="datasets">Datasets</a>
-  <a href="#/models" data-view="models">Models</a>
-  <a href="#/pipeline" data-view="pipeline">Pipeline</a>
-  <a href="#/experiments" data-view="experiments">Experiments</a>
-  <a href="#/benchmark" data-view="benchmark">Benchmark</a>
-  <a href="#/audit" data-view="audit">Audit</a>
-  <a href="#/about" data-view="about">About</a>
-</nav>
-<div id="app-banners" class="wrap"></div>
+<div class="wrap">
+  <div id="status" class="statusline" aria-live="polite"></div>
+  <div id="app-banners"></div>
+</div>
 <main id="main" class="wrap">
-  <section id="view-run" data-view="run">
-    <h1 class="view-title" tabindex="-1">Analyse a recording</h1>
+  <section id="view-overview" data-view="overview" hidden></section>
+  <section id="view-run" data-view="run" hidden>
+    <h1 class="view-title" tabindex="-1">New analysis</h1>
+    <p class="lede">Choose a recording, check it, and run the pipeline. Everything runs on this computer.</p>
+    <div class="card" id="sample-box"></div>
+    <div id="progress" class="card progress" aria-live="polite" hidden></div>
     <div class="card">
+      <h2>Or analyse your own recording</h2>
       <form id="run-form" novalidate>
         <fieldset class="source">
           <legend>Recording</legend>
@@ -46,60 +46,58 @@
           <span id="file-label">Drop an EEG file here, or press Enter to choose one (EDF, BDF, GDF, FIF, EEGLAB .set, CSV)</span>
           <small id="drop-help" class="muted block">The file is stored under a random name, checksummed and deleted after the run. Its original name is not recorded.</small>
         </div>
-        <label for="server-path" id="path-box" hidden>Path on the server <small class="muted">inside the folders the server allows (api.allowed_input_roots); BrainVision .vhdr files go here</small>
-          <input id="server-path" maxlength="400" autocomplete="off" spellcheck="false" placeholder="data/raw/synthetic_protocol32/sub-001.edf">
+        <label for="server-path" id="path-box" hidden>Path on the server <small class="muted">inside the folders the server allows; BrainVision .vhdr files go here</small>
+          <input id="server-path" maxlength="400" autocomplete="off" spellcheck="false" placeholder="data/raw/example/recording.edf">
         </label>
-        <div class="fields">
-          <label for="subject">Subject ID <small class="muted">optional, pseudonymous - no names</small>
-            <input id="subject" maxlength="64" autocomplete="off" spellcheck="false" placeholder="generated from the file checksum">
-            <small id="subject-hint" class="field-error" hidden>Letters, digits, ".", "_" and "-" only; must start with a letter or digit; no "..".</small>
-          </label>
-          <label for="operator">Operator <small class="muted">optional, pseudonymous</small>
-            <input id="operator" maxlength="64" autocomplete="off" spellcheck="false" placeholder="e.g. reviewer-01">
-          </label>
-          <label class="check"><input id="synthetic" type="checkbox"> Mark the recording as synthetic test data</label>
-        </div>
-        <fieldset class="fields scales">
-          <legend>Clinical rating scales <small class="muted">optional - shown in the report as entered, never used by the model</small></legend>
-          <label for="ham_a_total">HAM-A total <small class="muted">0-56</small>
-            <input id="ham_a_total" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="not entered">
-          </label>
-          <label for="madrs_total">MADRS total <small class="muted">0-60</small>
-            <input id="madrs_total" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="not entered">
-          </label>
-          <small id="scale-hint" class="field-error" hidden>Totals are whole numbers: HAM-A 0-56, MADRS 0-60.</small>
-        </fieldset>
         <div class="actions">
+          <button id="check" type="button" class="secondary" disabled>Check this file</button>
           <button id="go" type="submit" disabled>Run analysis</button>
-          <span class="muted small">Validation, preprocessing, features, classification, recommendation and report run on this computer.</span>
         </div>
+        <div id="check-result" role="status"></div>
+        <details class="more">
+          <summary>Advanced options</summary>
+          <div class="inner">
+            <div class="fields">
+              <label for="subject">Subject ID <small class="muted">optional, pseudonymous - no names</small>
+                <input id="subject" maxlength="64" autocomplete="off" spellcheck="false" placeholder="generated from the file checksum">
+                <small id="subject-hint" class="field-error" hidden>Letters, digits, ".", "_" and "-" only; must start with a letter or digit; no "..".</small>
+              </label>
+              <label for="operator">Operator <small class="muted">optional, pseudonymous</small>
+                <input id="operator" maxlength="64" autocomplete="off" spellcheck="false" placeholder="e.g. reviewer-01">
+              </label>
+              <label class="check"><input id="synthetic" type="checkbox"> Mark the recording as synthetic test data</label>
+            </div>
+            <fieldset class="fields scales">
+              <legend>Clinical rating scales <small class="muted">optional - shown in the report as entered, never used by the model</small></legend>
+              <label for="ham_a_total">HAM-A total <small class="muted">0-56</small>
+                <input id="ham_a_total" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="not entered">
+              </label>
+              <label for="madrs_total">MADRS total <small class="muted">0-60</small>
+                <input id="madrs_total" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="not entered">
+              </label>
+              <small id="scale-hint" class="field-error" hidden>Totals are whole numbers: HAM-A 0-56, MADRS 0-60.</small>
+            </fieldset>
+            <label for="apikey" id="keybox" hidden>API key <small class="muted">kept for this browser tab only</small>
+              <input id="apikey" type="password" autocomplete="off">
+            </label>
+            <p id="key-hint" class="error" hidden>This server requires an API key. Enter it to load the configuration and the run history.</p>
+          </div>
+        </details>
         <div id="run-error" class="error" role="alert" hidden></div>
       </form>
-      <div id="progress" class="progress" aria-live="polite" hidden></div>
     </div>
-    <details class="card settings" id="keybox" hidden>
-      <summary>Settings: API key</summary>
-      <label for="apikey">API key <small class="muted">kept for this browser tab only</small>
-        <input id="apikey" type="password" autocomplete="off">
-      </label>
-      <p id="key-hint" class="error" hidden>This server requires an API key. Enter it to load the configuration and the run history.</p>
-    </details>
   </section>
-  <section id="view-overview" data-view="overview" hidden></section>
-  <section id="view-result" data-view="result" hidden></section>
+  <section id="view-recordings" data-view="recordings" hidden></section>
+  <section id="view-recording" data-view="recording" hidden></section>
   <section id="view-history" data-view="history" hidden></section>
-  <section id="view-datasets" data-view="datasets" hidden></section>
+  <section id="view-result" data-view="result" hidden></section>
+  <section id="view-reports" data-view="reports" hidden></section>
+  <section id="view-advanced" data-view="advanced" hidden></section>
   <section id="view-dataset" data-view="dataset" hidden></section>
-  <section id="view-models" data-view="models" hidden></section>
-  <section id="view-pipeline" data-view="pipeline" hidden></section>
-  <section id="view-experiments" data-view="experiments" hidden></section>
-  <section id="view-benchmark" data-view="benchmark" hidden></section>
-  <section id="view-audit" data-view="audit" hidden></section>
-  <section id="view-about" data-view="about" hidden></section>
 </main>
 <footer class="wrap foot">
-  <p id="disclaimer">AI-generated clinical decision support for qualified clinician review. Not a diagnosis and not a prescription.</p>
-  <p class="muted small"><span id="version"></span> · decision support for clinician review only</p>
+  <p id="disclaimer">Research prototype. Not a diagnostic or treatment system.</p>
+  <p class="small"><span id="version"></span></p>
 </footer>
 <script type="module" src="/static/app.js"></script>
 </body>

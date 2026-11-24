@@ -214,10 +214,8 @@ def render_template(payload: dict[str, Any]) -> str:
         parts.append(f"{len(ne)} biomarker(s) could not be evaluated: "
                      + "; ".join(f"{x['feature']} at {x['region_or_pair']} ({x['reason']})" for x in ne) + ".")
     # Wording deliberately avoids every term in TREATMENT_WORDS: the template must pass its own validator.
-    parts.append(f"According to the record, the interpretation is: {rec['interpretation']} The record lists "
-                 f"pharmacotherapy class '{rec['pharmacotherapy_class']}', neuromodulation target/modality "
-                 f"'{rec['tms_target_modality']}' and psychotherapy type '{rec['psychotherapy_type']}'. These are the "
-                 f"record's statements, copied for clinician review; this system does not choose or change them.")
+    parts.append(f"According to the record, the interpretation is: {rec['interpretation']} This text explains EEG features only; "
+                 f"it contains no treatment information and this system does not choose or suggest any treatment.")
     return " ".join(parts)
 
 

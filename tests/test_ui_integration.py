@@ -36,7 +36,9 @@ def ui(trained_model, tmp_path_factory):
 def test_index_static_config(ui) -> None:
     c = ui["client"]
     r = c.get("/")
-    assert r.status_code == 200 and "AI-generated clinical decision support" in r.text
+    assert r.status_code == 200 and "Not a diagnostic or treatment system" in r.text
+    for label in ("Overview", "New Analysis", "Recordings", "Results", "Reports"):      # the five primary screens
+        assert f">{label}</a>" in r.text
     assert r.headers["x-frame-options"] == "DENY" and "script-src 'self'" in r.headers["content-security-policy"]
     assert c.get("/static/app.js").status_code == 200 and c.get("/static/app.css").status_code == 200
     assert c.get("/static/../app.py").status_code in (404, 400)

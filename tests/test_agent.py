@@ -377,3 +377,15 @@ def test_shared_expectation_counts_each_subject_once(kb, m19) -> None:
     frontal = table[[f"{c}__rel_theta" for c in m19.regions["frontal"]]].mean(axis=1)
     ref = st.stats["frontal:rel_theta"]
     assert ref["n"] == 10 and ref["std"] == pytest.approx(float(frontal.std(ddof=1)))
+
+
+def test_template_rationale_carries_no_treatment_information():
+    """The interpretation layer explains EEG features; it never restates treatment fields (even unverified placeholders)."""
+    from qeeg_pipeline.recommendation.agent import render_template
+    payload = {"record": {"id": "c0", "name": "Cluster 0", "interpretation": "Research grouping.",
+                          "pharmacotherapy_class": "X-class", "tms_target_modality": "Y-target", "psychotherapy_type": "Z-type"},
+               "findings": [], "model_confidence": 0.8, "reference": "the training reference"}
+    text = render_template(payload)
+    for term in ("X-class", "Y-target", "Z-type", "pharmacotherapy", "UNVERIFIED"):
+        assert term.lower() not in text.lower()
+    assert "no treatment information" in text

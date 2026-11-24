@@ -116,20 +116,19 @@
   {% if conn_png %}<img src="data:image/png;base64,{{ conn_png }}" alt="connectivity matrix">{% else %}<span class="muted">connectivity chart not available</span>{% endif %}
 </div>
 
-<h2 id="sec-recommendation">5. Knowledge-base record (copied; not chosen by the system)</h2>
+<h2 id="sec-recommendation">5. Interpretation (from the knowledge-base record)</h2>
 <table class="kv record">
   <tr><td>Interpretation</td><td>{{ rec.interpretation }}</td></tr>
-  <tr><td>Pharmacotherapy class</td><td>{{ rec.pharmacotherapy_class }}</td></tr>
-  <tr><td>TMS target / modality</td><td>{{ rec.tms_target_modality }}</td></tr>
-  <tr><td>Psychotherapy type</td><td>{{ rec.psychotherapy_type }}</td></tr>
+  <tr><td>Treatment information</td><td>None. This system does not recommend or select a treatment.</td></tr>
 </table>
-{% if rec.evidence %}
+{% set shown = rec.evidence | selectattr("field", "in", ["interpretation"]) | list %}
+{% if shown %}
 <table>
   <tr><th>Field</th><th>Source statement</th><th>Source</th></tr>
-  {% for e in rec.evidence %}<tr><td>{{ e.field }}</td><td>{{ e.statement }}</td><td>{{ e.source }}, {{ e.page }}</td></tr>{% endfor %}
+  {% for e in shown %}<tr><td>{{ e.field }}</td><td>{{ e.statement }}</td><td>{{ e.source }}, {{ e.page }}</td></tr>{% endfor %}
 </table>
 {% endif %}
-<p class="small muted">Fields marked UNVERIFIED have no clinician sign-off. The text is copied from the record before any language model runs; a model may only write the rationale below and cannot change these fields.</p>
+<p class="small muted">The interpretation text is copied from the knowledge-base record before any language model runs; a model may only write the rationale below. Treatment fields of the record are not shown in this report.</p>
 
 <h2 id="sec-rationale">6. Rationale</h2>
 <p>{{ rec.rationale }}</p>

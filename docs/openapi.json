@@ -551,6 +551,189 @@
     }
    }
   },
+  "/api/recordings": {
+   "get": {
+    "summary": "Recordings",
+    "operationId": "recordings_api_recordings_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Recordings Api Recordings Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/recordings/{rec_id}": {
+   "get": {
+    "summary": "Recording",
+    "operationId": "recording_api_recordings__rec_id__get",
+    "parameters": [
+     {
+      "name": "rec_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Rec Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Recording Api Recordings  Rec Id  Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/recordings/{rec_id}/signal": {
+   "get": {
+    "summary": "Signal",
+    "operationId": "signal_api_recordings__rec_id__signal_get",
+    "parameters": [
+     {
+      "name": "rec_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Rec Id"
+      }
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "raw",
+       "title": "Kind"
+      }
+     },
+     {
+      "name": "channels",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "",
+       "title": "Channels"
+      }
+     },
+     {
+      "name": "t0",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "default": 0.0,
+       "title": "T0"
+      }
+     },
+     {
+      "name": "dur",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "default": 10.0,
+       "title": "Dur"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Signal Api Recordings  Rec Id  Signal Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/validate_upload": {
+   "post": {
+    "summary": "Validate Upload",
+    "description": "Metadata and validation verdict for an upload, before any analysis (nothing is kept).",
+    "operationId": "validate_upload_api_validate_upload_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_validate_upload_api_validate_upload_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Validate Upload Api Validate Upload Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/runs/{run_id}/cancel": {
    "post": {
     "summary": "Cancel Run",
@@ -1391,6 +1574,20 @@
      "file"
     ],
     "title": "Body_upload_upload_post"
+   },
+   "Body_validate_upload_api_validate_upload_post": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "contentMediaType": "application/octet-stream",
+      "title": "File"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file"
+    ],
+    "title": "Body_validate_upload_api_validate_upload_post"
    },
    "FeaturesRequest": {
     "properties": {

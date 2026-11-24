@@ -102,17 +102,50 @@ export function validSubjectId(sid) {
   return sid === "" || (/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(sid) && !sid.includes(".."));
 }
 
-/** Route from location.hash: "#/runs/abc" -> {view: "runs", arg: "abc"}. Unknown views fall back to "run". */
-export const VIEWS = ["overview", "run", "result", "history", "datasets", "dataset", "models", "pipeline", "experiments", "benchmark",
-  "audit", "about"];
-const ARG_RULE = { dataset: /^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/ };
+/** Route from location.hash: "#/result/abc" -> {view: "result", arg: "abc"}. Unknown views fall back to "overview".
+ *  Primary screens: overview, run (New analysis), recordings (+ recording/<id>), history (Results, + result/<id>), reports.
+ *  Everything technical lives under advanced/<tab>. */
+export const VIEWS = ["overview", "run", "recordings", "recording", "result", "history", "reports", "advanced", "dataset"];
+export const ADVANCED_TABS = ["discovery", "evaluation", "features", "workflow", "system"];
+const ARG_RULE = {
+  dataset: /^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/,
+  recording: /^[A-Za-z0-9_-]{1,40}$/,
+  advanced: /^(discovery|evaluation|features|workflow|system)$/,
+};
 
 export function parseRoute(hash) {
   const parts = String(hash || "").replace(/^#\/?/, "").split("/").filter(Boolean);
-  const view = VIEWS.includes(parts[0]) ? parts[0] : "run";
+  const view = VIEWS.includes(parts[0]) ? parts[0] : "overview";
   const rule = ARG_RULE[view] || /^[a-f0-9]{1,24}$/;
   const arg = parts[1] && rule.test(parts[1]) ? parts[1] : null;
   return { view, arg };
+}
+
+/** Keep a time window inside a recording: start in [0, total - dur], never negative. */
+export function clampWindow(t0, dur, total) {
+  const d = Math.min(Math.max(dur, 1), 30);
+  return Math.max(0, Math.min(t0, Math.max(0, (total || d) - d)));
+}
+
+/** Evidence-based statements about the served model, computed from the bundle (never hard-coded numbers). */
+export function honestStatus(o) {
+  if (!o || !o.available) return [];
+  const d = o.discovery, pe = o.primary_endpoint || {}, rows = o.models || [];
+  const base = rows.filter((m) => m.kind === "baseline" && typeof m.test_macro_f1 === "number");
+  const best = base.length ? Math.max(...base.map((m) => m.test_macro_f1)) : null;
+  const out = [];
+  out.push(d && d.structure_validated === false
+    ? "The subtypes are exploratory clusters. No number of clusters passed the validity checks, so no subtype structure is validated."
+    : "The subtypes are data-derived clusters; the structure passed this project's validity checks but is not clinically validated.");
+  if (best !== null && typeof pe.macro_f1 === "number") {
+    out.push(pe.macro_f1 < best
+      ? `The deep model did not beat the simple baselines on the held-out set (fusion ${pe.macro_f1.toFixed(2)}, best baseline ${best.toFixed(2)}).`
+      : `On the held-out set the deep model scored ${pe.macro_f1.toFixed(2)} against ${best.toFixed(2)} for the best baseline.`);
+  }
+  out.push("Agreement between a model and the clustering labels is not biological validity: the labels are built from the same features.");
+  out.push("Stroop is an independent behavioural comparison, not event-locked EEG.");
+  out.push("This is a research prototype. It is not a diagnostic or treatment system and gives no clinical diagnosis.");
+  return out;
 }
 
 /** A rating-scale total as typed: "" (not entered) or a whole number 0..max (the server re-checks). */
