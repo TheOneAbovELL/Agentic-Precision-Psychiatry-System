@@ -51,6 +51,9 @@ _HEADERS = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Ref
             "Permissions-Policy": "camera=(), microphone=(), geolocation=()"}
 _CSP = ("default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self'; "
         "frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+# The report is a self-contained page: inline style and data images only, no scripts, nothing loaded from anywhere. It is
+# served with its own policy because a frame filled by script would inherit the app's style-src and lose all formatting.
+_REPORT_CSP = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'"
 _STATIC_NAME = re.compile(r"^[a-z0-9_-]+\.(js|mjs|css|svg)$")
 _FIGURE_NAME = re.compile(r"^fig_[a-z0-9_]+\.png$")
 _ID_OK = set("0123456789abcdef")
@@ -612,7 +615,7 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
         p, root = Path(html).resolve(), Path(state.reports_dir).resolve()
         if root not in p.parents or not p.is_file():
             raise HTTPException(404, "report file not available")
-        headers = {"Content-Security-Policy": "sandbox"}
+        headers = {"Content-Security-Policy": _REPORT_CSP, "X-Frame-Options": "SAMEORIGIN"}   # framed by this app only
         if download:
             headers["Content-Disposition"] = f'attachment; filename="qeeg_report_{run_id}.html"'
         return HTMLResponse(p.read_text(encoding="utf-8"), headers=headers)
@@ -657,7 +660,7 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
     @app.get("/api/about")
     def about_view() -> dict[str, Any]:
         from qeeg_pipeline.api.about import about
-        return about()
+        return about((getattr(state, "provenance", {}) or {}).get("label_provenance"))
 
     @app.get("/api/experiments/figures/{name}")
     def experiment_figure(name: str) -> Response:

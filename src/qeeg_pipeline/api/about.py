@@ -88,7 +88,46 @@ FUTURE_PLANS = [
 ]
 
 
-def about() -> dict[str, Any]:
+WHAT_IT_IS_DERIVED = [
+    "A research prototype that runs a resting-state qEEG pipeline end to end: validation, preprocessing, feature "
+    "extraction, exploratory clustering, a multi-branch model (CNN, graph network, Transformer) and an evidence report.",
+    "A tool for researchers and qualified clinicians to inspect computed findings. It does not diagnose and does not "
+    "recommend or select a treatment.",
+]
+
+LIMITATIONS_DERIVED = [
+    "The data set has no diagnostic labels, rating scales or outcomes. The groups were derived by clustering the EEG "
+    "features themselves, so they have no clinical meaning and a model that reproduces them proves nothing about people.",
+    "No external data set has been used. All results come from one study sample.",
+    "The comparison group in each analysis is the study's own development participants, not healthy controls or a "
+    "normative database.",
+    "Cortical regions are estimated with a template head (fsaverage) and 31 scalp electrodes: neighbouring regions share "
+    "signal, and subcortical structures are not estimated at all.",
+    "The recording reference channel (Cz) is absent from the files, no EOG channel was recorded, and recording conditions "
+    "such as medication or vigilance are not part of the analysis.",
+    "Stroop measures were recorded on other days and are not time-locked to the EEG.",
+    "Model confidence is the classifier's probability for its output. It is not clinical certainty.",
+]
+
+VERIFIED_DERIVED = [
+    "The processing pipeline runs end to end on the study recordings and on test data (automated tests).",
+    "Subject-level splits only; the test set was set aside before clustering; scalers are fitted on training participants.",
+    "Shuffled-label controls stay at chance, so the evaluation shows no sign of leakage (results bundle).",
+]
+
+NOT_VERIFIED_DERIVED = [
+    "That any cluster is a real, stable subtype (the validity checks were not passed).",
+    "That the model generalises, or has any clinical validity.",
+]
+
+
+def about(label_provenance: str | None = None) -> dict[str, Any]:
+    """The About text for the model being served: a data-derived model is not described with the synthetic build's text."""
+    if label_provenance == "cluster_derived":
+        base = about()
+        return {**base, "what_it_is": WHAT_IT_IS_DERIVED, "limitations": LIMITATIONS_DERIVED, "verified": VERIFIED_DERIVED,
+                "not_verified": NOT_VERIFIED_DERIVED, "source": "Cluster method: this project's protocol (docs/decisions.md, "
+                "D-039 and D-042)."}
     return {"title": TITLE, "version": __version__, "source": SOURCE, "what_it_is": WHAT_IT_IS,
             "limitations": LIMITATIONS, "verified": VERIFIED, "not_verified": NOT_VERIFIED,
             "future_plans": FUTURE_PLANS}
@@ -151,14 +190,14 @@ def pipeline(cfg: Any, montage: Any) -> dict[str, Any]:
                     "calibration": f"temperature ({tr.temperature_rule})"},
          "does": "Each branch reads one view of the epoch (time series, connectivity graph, tokens); the "
                  "fusion layer combines them; epoch probabilities are averaged per subject."},
-        {"id": "recommendation", "name": "Recommendation",
+        {"id": "recommendation", "name": "Interpretation record",
          "params": {"knowledge base mode": cfg.agent.mode, "language model": cfg.agent.llm.provider,
                     "reference group": cfg.agent.reference_group or "all training subjects"},
-         "does": "Copies the predicted biotype's record from the knowledge base, compares the subject's "
-                 "biomarkers with the reference group, and writes a rationale that may not name a treatment."},
-        {"id": "report", "name": "Clinician report",
+         "does": "Copies the record of the model's output from the knowledge base, compares the record's features with "
+                 "the reference group, and writes a rationale that may not name a treatment. No treatment is shown."},
+        {"id": "report", "name": "Analysis report",
          "params": {"format": "HTML (A4 print layout), PDF when a PDF tool is installed"},
-         "does": "Self-contained report with banners, findings, the record's text, quality control and the "
-                 "disclaimer; the watermark is decided by the server."},
+         "does": "Self-contained report: quality, observations against the study's development participants, model "
+                 "output, validation status, review considerations and limitations; the watermark is decided by the server."},
     ]
     return {"stages": stages, "config_hash": cfg.hash}

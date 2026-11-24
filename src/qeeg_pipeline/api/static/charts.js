@@ -104,7 +104,7 @@ export function confusionChart(labels, m, labelOf = (k) => k) {
  * series: [{label, freqs, values, cls}], opts: {title, xmax}
  */
 export function spectrumChart(series, opts = {}) {
-  const w = 640, ht = 220, l = 52, r = 12, t = 10, b = 34;
+  const w = 640, ht = 250, l = 66, r = 12, t = 12, b = 42;
   const xmax = opts.xmax || Math.max(...series.flatMap((x) => x.freqs));
   const vals = series.flatMap((x) => x.values.filter((v) => v > 0)).map(Math.log10);
   const lo = Math.floor(Math.min(...vals)), hi = Math.ceil(Math.max(...vals));
@@ -120,7 +120,10 @@ export function spectrumChart(series, opts = {}) {
     svg.append(s("text", { x: X(f), y: ht - b + 16, "text-anchor": "middle", class: "chart-tick" }, String(f)));
   }
   svg.append(s("line", { x1: l, x2: w - r, y1: ht - b, y2: ht - b, class: "chart-axis" }),
-    s("text", { x: (l + w - r) / 2, y: ht - 4, "text-anchor": "middle", class: "chart-tick" }, "frequency (Hz) · power (µV²/Hz, log)"));
+    s("line", { x1: l, x2: l, y1: t, y2: ht - b, class: "chart-axis" }),
+    s("text", { x: (l + w - r) / 2, y: ht - 6, "text-anchor": "middle", class: "chart-label" }, "Frequency (Hz)"),
+    s("text", { transform: `translate(14,${(t + ht - b) / 2}) rotate(-90)`, "text-anchor": "middle", class: "chart-label" },
+      "Power spectral density (µV²/Hz, log)"));
   series.forEach((x, i) => {
     const d = x.freqs.map((f, k) => `${k ? "L" : "M"}${X(f).toFixed(1)},${Y(x.values[k]).toFixed(1)}`).join("");
     svg.append(s("path", { d, class: i === 0 ? "chart-line a" : "chart-line b", fill: "none" }),
@@ -129,28 +132,12 @@ export function spectrumChart(series, opts = {}) {
   return h("figure", { class: "chart-fig" }, svg, opts.caption ? h("figcaption", opts.caption) : null);
 }
 
-/** Square matrix as a colour grid (values 0..max) with the region names as a text alternative. */
-export function heatMap(labels, m, opts = {}) {
-  const n = labels.length, size = 520, cell = size / n;
-  const max = opts.max || Math.max(1e-9, ...m.flat());
-  const svg = s("svg", { viewBox: `0 0 ${size} ${size}`, class: "chart heat", role: "img", "aria-label": opts.title || "matrix" },
-    s("title", opts.title || "matrix"), s("desc", `${n} x ${n} matrix of ${labels.join(", ")}`));
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j < n; j++) {
-      const v = Math.max(0, Math.min(1, m[i][j] / max));
-      svg.append(s("rect", { x: j * cell, y: i * cell, width: cell + 0.3, height: cell + 0.3,
-        fill: `hsl(215 ${Math.round(20 + 70 * v)}% ${Math.round(14 + 52 * v)}%)` }, s("title", `${labels[i]} - ${labels[j]}: ${m[i][j].toFixed(3)}`)));
-    }
-  }
-  return h("figure", { class: "chart-fig" }, svg, opts.caption ? h("figcaption", opts.caption) : null);
-}
-
 /**
  * Stacked EEG traces on a shared time axis (viewer). sig: {fs, t0, channels, data[ch][sample], epoch_starts_s}.
  * Each trace is scaled by one common gain (opts.gain, µV per row) so amplitudes stay comparable across channels.
  */
 export function signalChart(sig, opts = {}) {
-  const w = 900, left = 56, right = 12, top = 10, rowH = 34, bottom = 28;
+  const w = 900, left = 56, right = 62, top = 10, rowH = 34, bottom = 44;
   const n = sig.channels.length, len = sig.data[0].length, ht = top + n * rowH + bottom;
   const gain = opts.gain || 100;
   const dur = len / sig.fs;
@@ -162,7 +149,7 @@ export function signalChart(sig, opts = {}) {
   for (let t = 0; t <= dur + 1e-9; t += step) {
     const x = left + (t / dur) * (w - left - right);
     svg.append(s("line", { x1: x, x2: x, y1: top, y2: top + n * rowH, class: "chart-grid" }),
-      s("text", { x, y: ht - 10, "text-anchor": "middle", class: "chart-tick" }, (sig.t0 + t).toFixed(0)));
+      s("text", { x, y: ht - 28, "text-anchor": "middle", class: "chart-tick" }, (sig.t0 + t).toFixed(0)));
   }
   (sig.epoch_starts_s || []).forEach((es) => {
     const t = es - sig.t0;
@@ -176,7 +163,74 @@ export function signalChart(sig, opts = {}) {
       s("path", { d, class: "trace", fill: "none" }));
   });
   svg.append(s("line", { x1: left, x2: w - right, y1: top + n * rowH, y2: top + n * rowH, class: "chart-axis" }),
-    s("text", { x: left - 6, y: ht - 10, "text-anchor": "end", class: "chart-tick" }, "seconds"));
+    s("text", { x: (left + w - right) / 2, y: ht - 8, "text-anchor": "middle", class: "chart-label" }, "Time (s)"));
+  const bx = w - right + 14, half = rowH * 0.45;                       // scale bar: from the row centre up to +gain µV
+  svg.append(s("line", { x1: bx, x2: bx, y1: top + rowH / 2 - half, y2: top + rowH / 2, class: "scale-bar" }),
+    s("line", { x1: bx - 4, x2: bx + 4, y1: top + rowH / 2 - half, y2: top + rowH / 2 - half, class: "scale-bar" }),
+    s("line", { x1: bx - 4, x2: bx + 4, y1: top + rowH / 2, y2: top + rowH / 2, class: "scale-bar" }),
+    s("text", { x: bx + 7, y: top + rowH / 2 - half / 2 + 4, class: "chart-tick" }, `${gain} µV`));
   return h("figure", { class: "chart-fig" }, svg,
     h("figcaption", `${opts.caption || ""} Vertical range: ±${gain} µV per channel row (values beyond it are clipped in the drawing, not in the data).`));
+}
+
+/**
+ * A labelled square matrix with a colour legend. values: n x n, null = not defined (drawn as "n/a").
+ * The colour scale spans the observed off-diagonal range (stated in the legend); cell values are printed when n <= 16.
+ */
+export function matrixChart(labels, m, opts = {}) {
+  const n = labels.length, cell = n <= 16 ? 38 : 11, font = n <= 16 ? 11 : 8;
+  const left = Math.round(Math.max(...labels.map((x) => x.length)) * font * 0.56) + 10, top = left;
+  const size = n * cell, w = left + size + 12, ht = top + size + 48;
+  const seen = m.flatMap((row, i) => row.filter((v, j) => v !== null && (n <= 16 || i !== j)));
+  const lo = Math.min(...seen), hi = Math.max(...seen);
+  const level = (v) => Math.max(0, Math.min(1, (v - lo) / Math.max(1e-9, hi - lo)));
+  const shade = (x) => (n <= 16 ? 0.05 + 0.45 * x : 0.06 + 0.94 * x).toFixed(3);   // with numbers printed, stay light enough for dark text (4.5:1)
+  const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, width: w, height: ht, class: n <= 16 ? "chart matrix" : "chart matrix full", role: "img",
+    "aria-label": opts.title || "connectivity matrix" }, s("title", opts.title || "connectivity matrix"),
+  s("desc", `${n} by ${n} matrix; values from ${lo.toFixed(3)} to ${hi.toFixed(3)}`));
+  labels.forEach((name, i) => {
+    svg.append(s("text", { x: left - 5, y: top + i * cell + cell / 2 + font / 3, "text-anchor": "end", class: "matrix-label", "font-size": font }, name),
+      s("text", { transform: `translate(${left + i * cell + cell / 2 + font / 3},${top - 5}) rotate(-90)`, class: "matrix-label", "font-size": font }, name));
+  });
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const v = m[i][j], x = left + j * cell, y = top + i * cell;
+      if (v === null) svg.append(s("rect", { x, y, width: cell - 0.5, height: cell - 0.5, class: "cell-na" }, s("title", `${labels[i]} – ${labels[j]}: not defined`)));
+      else svg.append(s("rect", { x, y, width: cell - 0.5, height: cell - 0.5, class: "cell", "fill-opacity": shade(level(v)) },
+        s("title", `${labels[i]} – ${labels[j]}: ${v.toFixed(3)}`)));
+      if (n <= 16) svg.append(s("text", { x: x + cell / 2, y: y + cell / 2 + 4, "text-anchor": "middle", class: "cell-text" },
+        v === null ? "n/a" : v.toFixed(2)));
+    }
+  }
+  for (let k = 0; k <= 20; k++) svg.append(s("rect", { x: left + k * 9, y: top + size + 14, width: 9.4, height: 10, class: "cell", "fill-opacity": shade(k / 20) }));
+  svg.append(s("text", { x: left, y: top + size + 38, class: "chart-tick" }, lo.toFixed(3)),
+    s("text", { x: left + 189, y: top + size + 38, "text-anchor": "end", class: "chart-tick" }, hi.toFixed(3)),
+    s("text", { x: left + 198, y: top + size + 23, class: "chart-tick" }, opts.legend || "index"));
+  return h("figure", { class: "chart-fig" }, h("div", { class: "matrix-scroll", tabindex: "0", role: "region", "aria-label": opts.title || "matrix" }, svg),
+    opts.caption ? h("figcaption", opts.caption) : null);
+}
+
+/** Histogram of the comparison participants with this recording marked. m: a measure from the evidence endpoint. */
+export function distributionChart(m) {
+  const ref = m.reference;
+  if (!ref) return h("p", { class: "muted small" }, "No comparison group is available for this measure.");
+  const scale = m.unit === "share" ? 100 : 1, unit = m.unit === "share" ? "% of 1–45 Hz power" : m.unit === "Hz" ? "Hz" : "index";
+  const edges = ref.histogram.edges.map((e) => e * scale), counts = ref.histogram.counts, value = m.value * scale;
+  const w = 460, ht = 170, l = 40, r = 12, t = 20, b = 40;
+  const lo = edges[0], hi = edges[edges.length - 1], top = Math.max(...counts, 1);
+  const X = (v) => l + ((v - lo) / Math.max(1e-9, hi - lo)) * (w - l - r), Y = (c) => t + (1 - c / top) * (ht - t - b);
+  const fmt = (v) => (Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(3));
+  const label = `${m.title}: this recording ${fmt(value)}, comparison median ${fmt(ref.median * scale)} (${unit})`;
+  const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, class: "chart dist", role: "img", "aria-label": label }, s("title", label));
+  counts.forEach((c, i) => svg.append(s("rect", { x: X(edges[i]) + 0.5, y: Y(c), width: Math.max(0.5, X(edges[i + 1]) - X(edges[i]) - 1), height: ht - b - Y(c), class: "dist-bar" })));
+  const anchor = X(value) > w * 0.7 ? "end" : X(value) < w * 0.3 ? "start" : "middle";
+  svg.append(s("line", { x1: l, x2: w - r, y1: ht - b, y2: ht - b, class: "chart-axis" }),
+    s("line", { x1: X(value), x2: X(value), y1: t - 4, y2: ht - b, class: "dist-mark" }),
+    s("text", { x: X(value), y: 11, "text-anchor": anchor, class: "chart-label" }, "this recording"),
+    s("text", { x: l, y: ht - b + 14, class: "chart-tick" }, fmt(lo)),
+    s("text", { x: w - r, y: ht - b + 14, "text-anchor": "end", class: "chart-tick" }, fmt(hi)),
+    s("text", { x: (l + w - r) / 2, y: ht - 6, "text-anchor": "middle", class: "chart-label" }, unit),
+    s("text", { x: l - 5, y: Y(top) + 4, "text-anchor": "end", class: "chart-tick" }, String(top)),
+    s("text", { transform: `translate(11,${(t + ht - b) / 2}) rotate(-90)`, "text-anchor": "middle", class: "chart-tick" }, "participants"));
+  return h("figure", { class: "chart-fig" }, svg);
 }

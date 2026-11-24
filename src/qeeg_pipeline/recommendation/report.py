@@ -18,6 +18,7 @@ from __future__ import annotations
 import base64
 import io
 import logging
+import re
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -221,6 +222,8 @@ def render_report(rec: Recommendation, *, qc: dict[str, Any] | None, band_rel: d
         generated_at=generated_at or datetime.now(UTC).isoformat(timespec="seconds"),
         required_sections=REQUIRED_SECTIONS, run_id=run_id, version=__version__,
     )
+    if rec.provenance.label_source and "cluster" in rec.provenance.label_source:
+        html = cluster_wording(html)
     check_report(html, expect_watermark=show_watermark)
     return html
 
@@ -229,6 +232,16 @@ def _conn_for_page(matrix: np.ndarray, names: list[str], nodes: dict[str, Any] |
     if nodes and nodes.get("lobes") and len(names) > 40:
         return lobe_matrix(np.asarray(matrix, float), names, nodes["lobes"])
     return np.asarray(matrix, float), names
+
+
+def _cluster_name(match: re.Match[str]) -> str:
+    return f"Exploratory cluster {match.group(1)}"
+
+
+def cluster_wording(text: str) -> str:
+    """Display wording for data-derived groups: an unvalidated cluster is never called a subtype (D-044). The knowledge-base
+    record and its hash are unchanged; only what the reader sees differs."""
+    return re.sub(r"Subtype ([0-9]+)(?: [(]data-derived[)])?", _cluster_name, text)
 
 
 def check_report(html: str, expect_watermark: bool | None = None) -> None:

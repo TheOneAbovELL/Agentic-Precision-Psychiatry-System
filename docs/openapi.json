@@ -734,6 +734,69 @@
     }
    }
   },
+  "/api/validation": {
+   "get": {
+    "summary": "Validation",
+    "description": "What the study behind the served model has and has not established (from its artifacts).",
+    "operationId": "validation_api_validation_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Validation Api Validation Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/runs/{run_id}/evidence": {
+   "get": {
+    "summary": "Run Evidence",
+    "description": "Observations of one completed run against the comparison participants, with processing and validation.",
+    "operationId": "run_evidence_api_runs__run_id__evidence_get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Run Evidence Api Runs  Run Id  Evidence Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/runs/{run_id}/cancel": {
    "post": {
     "summary": "Cancel Run",

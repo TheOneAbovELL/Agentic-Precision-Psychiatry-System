@@ -71,7 +71,8 @@ def test_analyze_upload_full_pipeline_and_history(ui) -> None:
     assert detail["status"] == "completed" and detail["prediction"]["class_probabilities"] == run["prediction"]["class_probabilities"]
     rep = c.get(f"/api/runs/{run['run_id']}/report")
     assert rep.status_code == 200 and 'id="watermark"' in rep.text and "not clinical certainty" in rep.text
-    assert rep.headers["content-security-policy"] == "sandbox"
+    assert rep.headers["content-security-policy"].startswith("sandbox; default-src 'none'")
+    assert rep.headers["x-frame-options"] == "SAMEORIGIN" and "script-src" not in rep.headers["content-security-policy"]
 
 
 def test_client_cannot_remove_synthetic_or_watermark(ui) -> None:

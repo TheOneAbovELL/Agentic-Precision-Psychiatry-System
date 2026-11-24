@@ -71,6 +71,11 @@ export function appBanners(health, config) {
   return out;
 }
 
+/** Display wording for data-derived groups: an unvalidated cluster is never called a subtype. */
+export function clusterWords(text) {
+  return String(text ?? "").replace(/Subtype (\d+)(?: \(data-derived\))?/g, "Exploratory cluster $1").replace(/^cluster_(\d+)$/, "Exploratory cluster $1");
+}
+
 /** "DC+SC+AC+ - Default-mode ..." without repeating the label when the display name already starts with it. */
 export function biotypeTitle(label, name, id) {
   if (!label) return name || id || DASH;
@@ -81,7 +86,7 @@ export function biotypeTitle(label, name, id) {
 /** Stage rows for the progress view: [{name, label, status, seconds}] in server order. */
 export const STAGE_LABELS = {
   load_model: "Load model", preprocess: "Preprocess (filter, bad channels, ICA, epochs)", features: "Extract features",
-  model: "Classify (fusion model)", recommendation: "Recommendation (knowledge-base record)", report: "Clinician report",
+  model: "Classify (fusion model)", recommendation: "Interpretation (cluster record)", report: "Report",
 };
 
 export function stageRows(run) {
@@ -106,11 +111,12 @@ export function validSubjectId(sid) {
  *  Primary screens: overview, run (New analysis), recordings (+ recording/<id>), history (Results, + result/<id>), reports.
  *  Everything technical lives under advanced/<tab>. */
 export const VIEWS = ["overview", "run", "recordings", "recording", "result", "history", "reports", "advanced", "dataset"];
-export const ADVANCED_TABS = ["discovery", "evaluation", "features", "workflow", "system"];
+export const ADVANCED_TABS = ["validation", "evaluation", "features", "workflow", "system"];
+export const RESULT_TABS = ["summary", "findings", "spectral", "connectivity", "features", "model", "review", "record"];
 const ARG_RULE = {
   dataset: /^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/,
   recording: /^[A-Za-z0-9_-]{1,40}$/,
-  advanced: /^(discovery|evaluation|features|workflow|system)$/,
+  advanced: /^(validation|evaluation|features|workflow|system)$/,
 };
 
 export function parseRoute(hash) {
@@ -118,7 +124,8 @@ export function parseRoute(hash) {
   const view = VIEWS.includes(parts[0]) ? parts[0] : "overview";
   const rule = ARG_RULE[view] || /^[a-f0-9]{1,24}$/;
   const arg = parts[1] && rule.test(parts[1]) ? parts[1] : null;
-  return { view, arg };
+  const tab = view === "result" && arg && RESULT_TABS.includes(parts[2]) ? parts[2] : null;
+  return { view, arg, tab };
 }
 
 /** Keep a time window inside a recording: start in [0, total - dur], never negative. */
@@ -127,25 +134,51 @@ export function clampWindow(t0, dur, total) {
   return Math.max(0, Math.min(t0, Math.max(0, (total || d) - d)));
 }
 
-/** Evidence-based statements about the served model, computed from the bundle (never hard-coded numbers). */
-export function honestStatus(o) {
-  if (!o || !o.available) return [];
-  const d = o.discovery, pe = o.primary_endpoint || {}, rows = o.models || [];
-  const base = rows.filter((m) => m.kind === "baseline" && typeof m.test_macro_f1 === "number");
-  const best = base.length ? Math.max(...base.map((m) => m.test_macro_f1)) : null;
-  const out = [];
-  out.push(d && d.structure_validated === false
-    ? "The subtypes are exploratory clusters. No number of clusters passed the validity checks, so no subtype structure is validated."
-    : "The subtypes are data-derived clusters; the structure passed this project's validity checks but is not clinically validated.");
-  if (best !== null && typeof pe.macro_f1 === "number") {
-    out.push(pe.macro_f1 < best
-      ? `The deep model did not beat the simple baselines on the held-out set (fusion ${pe.macro_f1.toFixed(2)}, best baseline ${best.toFixed(2)}).`
-      : `On the held-out set the deep model scored ${pe.macro_f1.toFixed(2)} against ${best.toFixed(2)} for the best baseline.`);
+/** The application banners as one compact notice: a short label per server flag, with the server's full text kept. */
+export function noticeItems(banners) {
+  const short = { DATA_DERIVED: (t) => /did NOT pass/.test(t) ? "Exploratory clusters: structure not validated" : "Data-derived clusters: no clinical meaning established" };
+  return banners.map((b) => ({ level: b.level, code: b.code, label: short[b.code] ? short[b.code](b.text) : b.text, text: b.text }));
+}
+
+/**
+ * Three separate statements that must never be merged: does the processing run, can a model produce an output, and has
+ * the research established anything. health: /health; runs: /api/runs items (newest first); validation: /api/validation.
+ */
+export function researchStatus(health, runs, validation) {
+  const done = (runs || []).filter((r) => r.status === "completed" || r.status === "failed");
+  const last = done[0];
+  const pipeline = !last ? { state: "Not yet run", level: "idle", detail: "No analysis has finished on this installation." }
+    : last.status === "completed" ? { state: "Working", level: "ok", detail: `Last analysis completed ${utc(last.created_at)}.` }
+      : { state: "Last run failed", level: "bad", detail: "Open Results to see why the latest analysis did not finish." };
+  const model = health && health.checkpoint_loaded
+    ? { state: "Loaded", level: "ok", detail: "It can produce an output. That says nothing about whether the output is correct." }
+    : { state: "Not loaded", level: "bad", detail: "No model output can be produced." };
+  let science = { state: "Results unavailable", level: "warn", detail: "Treat every model output as unvalidated." };
+  if (validation && validation.available) {
+    const why = [];
+    if (validation.structure_validated === false) why.push("no number of clusters passed validation");
+    const base = (validation.models || []).filter((m) => m.kind === "baseline" && typeof m.test_macro_f1 === "number");
+    if (validation.beats_baselines === false && base.length) {
+      why.push(`the deep model (${validation.primary.macro_f1.toFixed(2)}) did not beat the best simple baseline (${Math.max(...base.map((m) => m.test_macro_f1)).toFixed(2)}) on ${validation.primary.n} held-out participants`);
+    }
+    if (!why.length) why.push("no external or clinical validation exists");
+    const text = why.join("; ");
+    science = { state: validation.established ? "Established" : "Not established", level: validation.established ? "ok" : "warn",
+      detail: text.charAt(0).toUpperCase() + text.slice(1) + "." };
   }
-  out.push("Agreement between a model and the clustering labels is not biological validity: the labels are built from the same features.");
-  out.push("Stroop is an independent behavioural comparison, not event-locked EEG.");
-  out.push("This is a research prototype. It is not a diagnostic or treatment system and gives no clinical diagnosis.");
-  return out;
+  return [{ id: "pipeline", name: "Processing pipeline", ...pipeline }, { id: "model", name: "Model", ...model },
+    { id: "science", name: "Scientific validation", ...science }];
+}
+
+/** The step of the linear workflow that a run is in (index into WORKFLOW_STEPS). */
+export const WORKFLOW_STEPS = ["Recording", "Validation", "Processing", "Features", "Model output", "Interpretation", "Report"];
+export function workflowStep(run) {
+  if (!run) return 0;
+  if (run.status === "completed") return WORKFLOW_STEPS.length;
+  const map = { load_model: 2, preprocess: 2, features: 3, model: 4, recommendation: 5, report: 6 };
+  const rows = run.stages || [];
+  const current = rows.find((x) => x.status === "running" || x.status === "failed") || [...rows].reverse().find((x) => x.status === "done");
+  return current && map[current.name] !== undefined ? map[current.name] : 2;
 }
 
 /** A rating-scale total as typed: "" (not entered) or a whole number 0..max (the server re-checks). */

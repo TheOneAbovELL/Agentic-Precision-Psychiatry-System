@@ -105,7 +105,8 @@ def test_analyze_upload_and_history(tmp_path):
     assert len(lst) == 1 and lst[0]["watermarked"] is True
     assert c.get(f"/api/runs/{run['run_id']}").json()["run_id"] == run["run_id"]
     rep = c.get(f"/api/runs/{run['run_id']}/report")
-    assert rep.status_code == 200 and "report" in rep.text and rep.headers["content-security-policy"] == "sandbox"
+    assert rep.status_code == 200 and "report" in rep.text and rep.headers["content-security-policy"].startswith("sandbox; default-src 'none'")
+    assert rep.headers["x-frame-options"] == "SAMEORIGIN" and "script-src" not in rep.headers["content-security-policy"]
 
 
 def test_upload_too_large(tmp_path):

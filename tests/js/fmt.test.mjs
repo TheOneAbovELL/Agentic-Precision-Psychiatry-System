@@ -59,16 +59,18 @@ test("subject ids follow the server's safe-name rule", () => {
 });
 
 test("routes", () => {
-  assert.deepEqual(F.parseRoute("#/result/abc123"), { view: "result", arg: "abc123" });
-  assert.deepEqual(F.parseRoute("#/experiments"), { view: "overview", arg: null });     // old routes are not primary screens
-  assert.deepEqual(F.parseRoute("#/nope"), { view: "overview", arg: null });
-  assert.deepEqual(F.parseRoute("#/result/../../etc"), { view: "result", arg: null });
-  assert.deepEqual(F.parseRoute(""), { view: "overview", arg: null });
-  assert.deepEqual(F.parseRoute("#/recording/ICMR10"), { view: "recording", arg: "ICMR10" });
-  assert.deepEqual(F.parseRoute("#/recording/../x"), { view: "recording", arg: null });
-  assert.deepEqual(F.parseRoute("#/advanced/discovery"), { view: "advanced", arg: "discovery" });
-  assert.deepEqual(F.parseRoute("#/advanced/evil"), { view: "advanced", arg: null });
-  assert.deepEqual(F.parseRoute("#/reports/abc123"), { view: "reports", arg: "abc123" });
+  assert.deepEqual(F.parseRoute("#/result/abc123"), { view: "result", arg: "abc123", tab: null });
+  assert.deepEqual(F.parseRoute("#/experiments"), { view: "overview", arg: null, tab: null });     // old routes are not primary screens
+  assert.deepEqual(F.parseRoute("#/nope"), { view: "overview", arg: null, tab: null });
+  assert.deepEqual(F.parseRoute("#/result/../../etc"), { view: "result", arg: null, tab: null });
+  assert.deepEqual(F.parseRoute(""), { view: "overview", arg: null, tab: null });
+  assert.deepEqual(F.parseRoute("#/recording/ICMR10"), { view: "recording", arg: "ICMR10", tab: null });
+  assert.deepEqual(F.parseRoute("#/recording/../x"), { view: "recording", arg: null, tab: null });
+  assert.deepEqual(F.parseRoute("#/advanced/validation"), { view: "advanced", arg: "validation", tab: null });
+  assert.deepEqual(F.parseRoute("#/result/abc123/spectral"), { view: "result", arg: "abc123", tab: "spectral" });
+  assert.deepEqual(F.parseRoute("#/result/abc123/evil"), { view: "result", arg: "abc123", tab: null });
+  assert.deepEqual(F.parseRoute("#/advanced/evil"), { view: "advanced", arg: null, tab: null });
+  assert.deepEqual(F.parseRoute("#/reports/abc123"), { view: "reports", arg: "abc123", tab: null });
 });
 
 test("stages and probabilities", () => {
@@ -97,9 +99,9 @@ test("biotype titles do not repeat the label", () => {
 });
 
 test("data-set routes, names, verdicts and rating scales", () => {
-  assert.deepEqual(F.parseRoute("#/dataset/aiims_2027"), { view: "dataset", arg: "aiims_2027" });
-  assert.deepEqual(F.parseRoute("#/dataset/../x"), { view: "dataset", arg: null });
-  assert.deepEqual(F.parseRoute("#/models"), { view: "overview", arg: null });
+  assert.deepEqual(F.parseRoute("#/dataset/aiims_2027"), { view: "dataset", arg: "aiims_2027", tab: null });
+  assert.deepEqual(F.parseRoute("#/dataset/../x"), { view: "dataset", arg: null, tab: null });
+  assert.deepEqual(F.parseRoute("#/models"), { view: "overview", arg: null, tab: null });
   assert.ok(F.validDatasetName("site-A_1") && !F.validDatasetName("-x") && !F.validDatasetName("a b") && !F.validDatasetName(""));
   assert.equal(F.verdictInfo("READY_TO_TRAIN").level, "ok");
   assert.equal(F.verdictInfo("BLOCKED").level, "bad");
@@ -128,16 +130,39 @@ test("signal window is clamped inside the recording", () => {
   assert.equal(F.clampWindow(5, 10, 4), 0);
 });
 
-test("scientific status is computed from the bundle, never hard-coded", () => {
-  const o = { available: true, discovery: { structure_validated: false }, primary_endpoint: { macro_f1: 0.654 },
-    models: [{ kind: "baseline", test_macro_f1: 0.92 }, { kind: "baseline", test_macro_f1: 0.85 }, { kind: "fusion", test_macro_f1: 0.654 }] };
-  const t = F.honestStatus(o).join(" ");
-  assert.match(t, /No number of clusters passed/);
-  assert.match(t, /did not beat the simple baselines.*0\.65.*0\.92/);
-  assert.match(t, /not biological validity/);
-  assert.match(t, /Stroop is an independent behavioural comparison, not event-locked EEG/);
-  assert.match(t, /not a diagnostic or treatment system/);
-  const better = F.honestStatus({ ...o, primary_endpoint: { macro_f1: 0.95 } }).join(" ");
-  assert.doesNotMatch(better, /did not beat/);
-  assert.deepEqual(F.honestStatus({ available: false }), []);
+test("pipeline, model and scientific validation are reported separately", () => {
+  const v = { available: true, established: false, structure_validated: false, beats_baselines: false,
+    primary: { macro_f1: 0.654, n: 39 }, models: [{ kind: "baseline", test_macro_f1: 0.92 }, { kind: "baseline", test_macro_f1: 0.85 }] };
+  const [p, m, sci] = F.researchStatus({ checkpoint_loaded: true }, [{ status: "completed", created_at: "2026-11-25T00:00:00Z" }], v);
+  assert.equal(p.state, "Working");
+  assert.equal(m.state, "Loaded");
+  assert.match(m.detail, /says nothing about whether the output is correct/);
+  assert.equal(sci.state, "Not established");                       // a loaded model and a working pipeline do not change this
+  assert.match(sci.detail, /passed validation.*0\.65.*0\.92.*39 held-out/);
+  const none = F.researchStatus(null, [], null);
+  assert.deepEqual(none.map((x) => x.state), ["Not yet run", "Not loaded", "Results unavailable"]);
+  assert.equal(F.researchStatus({ checkpoint_loaded: true }, [{ status: "failed" }], v)[0].level, "bad");
+});
+
+test("the compact notice keeps the server's full text and every flag", () => {
+  const banners = F.appBanners({ checkpoint_loaded: true }, { kb_watermark: true, kb_watermark_text: "DRAFT KNOWLEDGE BASE - NOT CLINICALLY VERIFIED",
+    subtype_structure: { derived: true, validated: false } });
+  const items = F.noticeItems(banners);
+  assert.deepEqual(items.map((i) => i.code), banners.map((b) => b.code));
+  assert.equal(items[0].label, "DRAFT KNOWLEDGE BASE - NOT CLINICALLY VERIFIED");
+  assert.equal(items[1].label, "Exploratory clusters: structure not validated");
+  assert.equal(items[1].text, banners[1].text);
+});
+
+test("workflow steps follow the run stages", () => {
+  assert.equal(F.workflowStep(null), 0);
+  assert.equal(F.workflowStep({ status: "running", stages: [{ name: "preprocess", status: "running" }] }), 2);
+  assert.equal(F.workflowStep({ status: "running", stages: [{ name: "preprocess", status: "done" }, { name: "features", status: "running" }] }), 3);
+  assert.equal(F.workflowStep({ status: "completed", stages: [] }), F.WORKFLOW_STEPS.length);
+});
+
+test("an unvalidated cluster is never displayed as a subtype", () => {
+  assert.equal(F.clusterWords("Subtype 0"), "Exploratory cluster 0");
+  assert.equal(F.clusterWords("assigned 'cluster_0' (Subtype 1 (data-derived)) ..."), "assigned 'cluster_0' (Exploratory cluster 1) ...");
+  assert.equal(F.clusterWords("cluster_1"), "Exploratory cluster 1");
 });

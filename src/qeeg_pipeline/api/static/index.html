@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>qEEG Research Framework</title>
+<meta name="color-scheme" content="light">
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
   <div class="wrap">
-    <div class="brand">qEEG Research Framework<small>research prototype</small></div>
+    <a class="brand" href="#/overview">qEEG Research</a>
     <nav class="primary" aria-label="Main">
       <a href="#/overview" data-view="overview">Overview</a>
       <a href="#/run" data-view="run">New Analysis</a>
@@ -19,22 +20,20 @@
       <a href="#/reports" data-view="reports">Reports</a>
     </nav>
     <a class="advanced-link" href="#/advanced" data-view="advanced">Advanced</a>
-    <button type="button" class="themebtn" id="theme" aria-label="Switch between light and dark theme">Theme</button>
   </div>
 </header>
 <div class="wrap">
-  <div id="status" class="statusline" aria-live="polite"></div>
   <div id="app-banners"></div>
 </div>
 <main id="main" class="wrap">
   <section id="view-overview" data-view="overview" hidden></section>
   <section id="view-run" data-view="run" hidden>
     <h1 class="view-title" tabindex="-1">New analysis</h1>
-    <p class="lede">Choose a recording, check it, and run the pipeline. Everything runs on this computer.</p>
+    <ol id="steps" class="steps-bar" aria-label="Analysis steps"></ol>
     <div class="card" id="sample-box"></div>
     <div id="progress" class="card progress" aria-live="polite" hidden></div>
     <div class="card">
-      <h2>Or analyse your own recording</h2>
+      <details id="own"><summary>Analyse your own recording</summary>
       <form id="run-form" novalidate>
         <fieldset class="source">
           <legend>Recording</legend>
@@ -85,6 +84,7 @@
         </details>
         <div id="run-error" class="error" role="alert" hidden></div>
       </form>
+      </details>
     </div>
   </section>
   <section id="view-recordings" data-view="recordings" hidden></section>
@@ -96,8 +96,7 @@
   <section id="view-dataset" data-view="dataset" hidden></section>
 </main>
 <footer class="wrap foot">
-  <p id="disclaimer">Research prototype. Not a diagnostic or treatment system.</p>
-  <p class="small"><span id="version"></span></p>
+  <p id="disclaimer">Research prototype. Not a diagnostic or treatment system. <span id="version" class="muted"></span></p>
 </footer>
 <script type="module" src="/static/app.js"></script>
 </body>

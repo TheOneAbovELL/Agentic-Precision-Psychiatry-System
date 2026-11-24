@@ -98,3 +98,15 @@ def test_validation_summary_reads_artifacts_and_never_claims_validity(tmp_path) 
     (tmp_path / "bundle.json").write_text(json.dumps(bundle), encoding="utf-8")
     better = validation_summary(tmp_path, None)
     assert better["beats_baselines"] is True and better["established"] is False and better["structure_validated"] is None
+
+
+def test_an_unvalidated_cluster_is_never_worded_as_a_subtype() -> None:
+    from qeeg_pipeline.recommendation.report import cluster_wording
+    assert cluster_wording("Subtype 0 (data-derived) and Subtype 1") == "Exploratory cluster 0 and Exploratory cluster 1"
+
+
+def test_about_text_follows_the_served_model() -> None:
+    from qeeg_pipeline.api.about import about
+    derived = " ".join(about("cluster_derived")["limitations"])
+    assert "no diagnostic labels" in derived and "SYNTHETIC recordings" not in derived and "TMS" not in derived
+    assert "SYNTHETIC recordings" in " ".join(about("synthetic_generator")["limitations"])

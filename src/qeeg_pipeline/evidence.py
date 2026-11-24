@@ -352,6 +352,11 @@ def _lobe_connectivity(pred: dict[str, Any]) -> dict[str, Any] | None:
             "matrix": [[None if np.isnan(v) else round(float(v), 4) for v in row] for row in out]}
 
 
+def rule_text(criteria: str | None) -> str:
+    """The stored validity rule in words a reader can follow."""
+    return str(criteria or "").replace("p_null <= 0.05", "p against the null ≤ 0.05").replace("split_half_r >= 0.5", "split-half r ≥ 0.5")
+
+
 def validation_summary(bundle_dir: Path | None, processed_dir: Path | None) -> dict[str, Any]:
     """What the study has and has not established, read from the results bundle and the discovery file."""
     def read(p: Path | None) -> Any:
@@ -381,7 +386,7 @@ def validation_summary(bundle_dir: Path | None, processed_dir: Path | None) -> d
     cluster_labels = b.get("label_provenance") == "cluster_derived"
     statements = []
     if structure is False:
-        statements.append(f"No number of clusters passed the validity checks ({disc.get('criteria')}). The clusters are "
+        statements.append(f"No number of clusters passed the validity checks ({rule_text(disc.get('criteria'))}). The clusters are "
                           "exploratory and unconfirmed.")
     elif structure:
         statements.append(f"The cluster structure passed this project's validity checks (k = {disc.get('chosen_k')}). It "
@@ -407,8 +412,9 @@ def validation_summary(bundle_dir: Path | None, processed_dir: Path | None) -> d
             "cohort": b.get("cohort"), "run_id": b.get("run_id"), "seed": b.get("seed"), "n_subjects": b.get("n_subjects"),
             "n_test": b.get("n_test"), "n_folds": b.get("n_folds"), "test_policy": b.get("test_policy"),
             "structure_validated": structure,
-            "clusters": None if not disc else {k: disc.get(k) for k in (
-                "criteria", "chosen_k", "cluster_sizes", "solutions", "n_development", "n_test", "caveat", "associations")},
+            "clusters": None if not disc else {**{k: disc.get(k) for k in (
+                "chosen_k", "cluster_sizes", "solutions", "associations", "n_development", "n_test", "caveat")},
+                "criteria": rule_text(disc.get("criteria"))},
             "primary": pe or None, "chance": (b.get("chance") or {}).get("macro_f1_guessing"), "models": rows,
             "beats_baselines": beats,
             "calibration": None if not test else {"ece_raw": test.get("ece"), "brier_raw": test.get("brier"),
