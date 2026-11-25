@@ -33,19 +33,19 @@ python scripts/onboard_dataset.py train icmr
 Start: `python start.py` (the page is served about 8 s after launch on this laptop; it serves the model in `experiments/ACTIVE`).
 Server-side time for one analysis of ICMR4 is about 25-30 s; the report and its PDF take about 2 s.
 
-1. **Overview** (1 min): what the project is, the dataset in four rows, and **Research status**: processing pipeline, model
-   and scientific validation as three separate statements. Say the third one first: *not established*.
-2. **New Analysis** (2 min): choose ICMR4 (held-out test). Its quality-control record appears before anything runs. Press
-   *Analyse this recording*; the step bar follows the run (preprocessing about 20-25 s).
-3. **Result → Summary** (1 min): what was analysed, what was measured against the study's development participants, the
-   exploratory model output, how reliable it is, the first review considerations, and *no clinical diagnosis*.
-4. **Result tabs** (3 min): *Findings & evidence* (distribution, lobe table and definition per measure), *Spectral* (raw vs
-   cleaned spectrum with axes), *Connectivity* (labelled lobe matrix; the full 68 x 68 matrix on demand), *Model &
-   reliability* (calibration, held-out comparison), *Review & interpretation*, *Record* (settings and hashes).
-5. **Signal Explorer** (1 min): *Record → Open this recording*, or Recordings: raw and preprocessed traces.
-6. **Reports** (1 min): view the watermarked 11-section report and *Download PDF* (printed by the local Edge/Chrome, offline).
-7. **Advanced → Cluster Validation** (1 min): method, candidate k, stability, held-out and baselines, shuffled-label controls,
-   limitations. **Advanced → System Information** shows how a new data set is added and the served model switched.
+1. **Overview** (1 min): the first screen is the analysis itself. Point at the drop zone, then at **Research status** below:
+   pipeline, model and scientific validation are three separate statements. Say the third one: *not established*.
+2. **Analyse** (2 min): drop `data/demo/SYNTHETIC_demo_31ch.edf` (flagged as synthetic automatically) or your own file, show
+   the recording check, press *Analyse Recording*; or choose sample ICMR4 (held out). Narrate the live stages (artefact
+   handling is the longest).
+3. **Result → Summary** (1 min): the main observation, what was analysed and measured, the exploratory model output, how
+   reliable it is, review considerations, and *no clinical diagnosis*.
+4. **EEG signal** (1 min): raw, then *After preprocessing*; change the window and channels.
+5. **Evidence tabs** (3 min): *Findings & evidence*, *Spectral*, *Connectivity*, then *Reliability & model*: the seven
+   questions, the calibration plot and the comparison with the baselines.
+6. **Reports** (1 min): the watermarked 11-section report and *Download PDF*.
+7. **Advanced → Subtype Discovery** (1 min): method, candidate k, stability and separation charts, held-out results,
+   shuffled-label controls, limitations.
 
 Optional automation: `powershell -ExecutionPolicy Bypass -File scripts\n8n_local.ps1 -Import` starts n8n (portable Node 24)
 on the same app; see [n8n_setup.md](n8n_setup.md).

@@ -674,3 +674,13 @@ The report frame is served by the report endpoint with its own policy (`sandbox;
 'unsafe-inline'; img-src data:; frame-ancestors 'self'`) and `X-Frame-Options: SAMEORIGIN`; the frame has
 `allow-same-origin` without `allow-scripts` (a fully sandboxed frame stayed unpainted). Scripts cannot run in it. With an API
 key set, the preview falls back to an unstyled inline copy; the downloads are complete.
+
+## D-045 - The landing page analyses your own recording; a short signal excerpt is kept with each run — **DECIDED** (product, privacy)
+*2026-11-25*
+
+Analysing the user's own recording is the main task, so it is the first screen, uploads are checked automatically and the limit
+is 500 MB (the old 50 MB was below many real recordings). An uploaded file is still deleted after the run. Without something
+kept, nobody could look at the signal behind their own result, so the first 60 s (raw and preprocessed, montage channel names,
+no header or file name) are stored with the run under the git-ignored work folder and removed with the run record.
+`api.signal_excerpt_s: 0` turns this off. Processing stages shown to the user are callbacks from the backend steps themselves;
+no percentage is estimated.

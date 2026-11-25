@@ -1,15 +1,16 @@
-# UI capability map (v2.2)
+# UI capability map (final)
 
 Where every capability lives. Nothing from the earlier ten-screen UI was dropped; entry points moved.
-Primary navigation: **Overview, New Analysis, Recordings, Results, Reports**, plus one **Advanced** link.
+Primary navigation: **Overview, New Analysis, Recordings, Results, Reports**, plus the **Advanced** menu.
 
 | Capability | Where | Endpoint(s) |
 |---|---|---|
-| Purpose, dataset, research status | **Overview**: two actions, a four-row dataset list, and three separate statuses (processing pipeline, model, scientific validation) | `/api/overview`, `/api/validation`, `/api/runs` |
-| Pick a study recording, see its quality-control record, analyse | **New Analysis** (steps: Recording, Validation, Processing, Features, Model output, Interpretation, Report) | `/api/samples`, `/api/recordings/{id}`, `/api/samples/{id}/analyze` |
-| Upload or server path, check before running | **New Analysis → Analyse your own recording** | `/api/analyze`, `/api/analyze_path`, `/api/validate_upload` |
-| Subject id, operator, synthetic flag, HAM-A / MADRS, API key | **Analyse your own recording → Advanced options** | same |
-| Live stages, cancel | **New Analysis** progress panel (cancel takes effect after the current stage) | `/api/runs/{id}`, `.../cancel` |
+| **Analyse your own recording**: drop or choose a file, automatic check, summary, upload progress | **Overview** (first screen) and **Analyse EEG** | `/api/validate_upload`, `/api/analyze` |
+| Study sample with its quality-control record | same screen, right-hand panel | `/api/samples`, `/api/recordings/{id}`, `/api/samples/{id}/analyze` |
+| Server path, subject id, operator, synthetic flag, HAM-A / MADRS, API key | **Advanced options** under the drop zone | `/api/analyze_path` |
+| Live stages, cancel, retry, recovery after reload | **Analyse EEG** processing screen | `/api/runs/{id}`, `.../cancel` |
+| Dataset facts and research status | **Overview**, below the analysis panel | `/api/overview`, `/api/validation`, `/api/runs` |
+| EEG traces behind a result (raw and preprocessed) | **Results → EEG signal** | `/api/runs/{id}/signal` |
 | Recording list and filters | **Recordings** | `/api/recordings` |
 | Signal Explorer and Preprocessing Details | **Recordings → one recording** | `/api/recordings/{id}`, `.../signal` |
 | Essential result (about 30 seconds) | **Results → Summary**: what was analysed, measured, model output, reliability, first considerations, no diagnosis | `/api/runs/{id}`, `/api/runs/{id}/evidence` |
@@ -17,16 +18,16 @@ Primary navigation: **Overview, New Analysis, Recordings, Results, Reports**, pl
 | Spectrum before/after, band power by lobe, band distributions | **Results → Spectral** | run, evidence |
 | Lobe matrix, full labelled 68 x 68 matrix, connectivity distributions | **Results → Connectivity** | run, evidence |
 | Cortical map, largest single-feature differences | **Results → Features** | run, evidence |
-| Probabilities, checkpoint, calibration, model comparison | **Results → Model & reliability** | run, evidence |
+| Probabilities, checkpoint, calibration, model comparison | **Results → Reliability & model** | run, evidence |
 | Review considerations, interpretation record, rationale, rating scales | **Results → Review & interpretation** | run, evidence |
 | Recording metadata, processing configuration, provenance hashes | **Results → Record** | run, evidence |
 | Report viewer, PDF, HTML | **Reports** (also from Results → Summary) | `/api/runs/{id}/report`, `.../report.pdf` |
 | Run history | **Results** | `/api/runs` |
 | Spectral Analysis / Connectivity for the latest run | **Advanced** index (deep links `#/result/<id>/spectral`) | |
-| Cluster Validation: method, candidate k, metrics, stability, held-out and baselines, shuffled-label controls, limitations | **Advanced → Cluster Validation** | `/api/validation`, `/api/overview`, `/api/about` |
+| Subtype Discovery: method, candidate k, metrics, stability, held-out and baselines, shuffled-label controls, limitations | **Advanced → Subtype Discovery** | `/api/validation`, `/api/overview`, `/api/about` |
 | Model Evaluation (ablations, confusion matrix, figures) | **Advanced → Model Evaluation** | `/api/experiments` |
 | Feature Explorer | **Advanced → Feature Explorer** | `/api/overview` |
-| Workflow Information (stages, benchmark, n8n note) | **Advanced → Workflow Information** | `/api/pipeline`, `/api/benchmark` |
+| Research Methodology (stages, benchmark, n8n note) | **Advanced → Research Methodology** | `/api/pipeline`, `/api/benchmark` |
 | Models, data sets, audit trail, About, technical metadata | **Advanced → System Information** | `/api/models`, `/api/datasets`, `/api/audit`, `/api/about` |
 
 ## Wording and boundaries

@@ -65,6 +65,7 @@ inside `data/`.
 | n8n | 2.42.7 in `%USERPROFILE%\.n8n-app` (`npm rebuild sqlite3` for Node 24), own data in `%USERPROFILE%\.n8n-qeeg`; started by `scripts/n8n_local.ps1 -Import` (imports and publishes workflow `qeegPipelineAuto1`) |
 | Two generator defects found by running it | n8n 2.x refuses an import without a workflow id (fixed: `id`); the Local File Trigger needs `triggerOn: folder` (fixed; without it the trigger failed to activate) |
 | Triggers | webhook, watch folder and manual trigger all report `activated` |
+| Re-verified after the final build (2026-11-25) | webhook success (36 s) and a corrupt file ending in a 422 error record |
 | Re-verified after the final redesign (2026-11-25) | webhook success on one study recording (about 30 s, summary and report written) and a corrupt file ending in a 422 error record |
 | Success case | `POST /webhook/qeeg-analyze {"path": "ICMR/ICMR100.edf"}` -> summary JSON and watermarked HTML report in `reports/n8n/` (completed, 38.5 s) - [redacted summary](orchestration_evidence/n8n_live_success_summary_REDACTED.json) (the prediction itself is participant-derived and stays local) |
 | Failure cases | a corrupt `.edf` through the webhook and through the watch folder -> the API answers 422 ("Bad EDF file provided"), the workflow writes `errors/<subject>_<ms>_error.json` with the path, subject and reason - [webhook](orchestration_evidence/n8n_live_failure_n8n-broken_1795552019444_error.json), [folder drop](orchestration_evidence/n8n_live_failure_dropped_bad_1795552041576_error.json) |

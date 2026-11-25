@@ -6,6 +6,19 @@ and every number below comes from synthetic recordings.
 ## [Unreleased] - ICMR integration
 
 ### Added
+- Landing page built around analysing your own recording: drop zone, automatic validation with a recording summary, real
+  upload progress, study samples beside it; initial loading screen; Advanced dropdown menu.
+- Live processing stages from real backend callbacks (validation, filtering, artefact handling, epoching, features, model,
+  interpretation, report); cancel between preprocessing steps; retry; recovery of a running analysis after a reload; one
+  submission at a time; reconnect after a dropped connection.
+- Signal excerpt per run (D-045), `GET /api/runs/{id}/signal`, an EEG signal tab in results and a signal figure in the report.
+- Reliability table with seven separate questions, calibration plot, held-out intervals, stability charts; each finding says
+  where, why it is reported and its limitations; absolute band power; band shading on spectra.
+
+### Fixed
+- Uploads were limited to 50 MB, below the size of 54 of the study recordings: now 500 MB.
+- The EEG scale bar was drawn at half the height of the traces' scale; raw traces could drift out of view.
+
 - Evidence layer (`evidence.py`, D-044): per-recording observations against the study's development participants (leave-self-out),
   distributions, lobe evidence, largest single-feature differences with the multiple-comparison caveat, review considerations
   triggered by facts of the run, and a validation summary read from the artifacts. New `GET /api/validation` and

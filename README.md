@@ -91,19 +91,23 @@ Results and limitations: [docs/ICMR_RESULTS.md](docs/ICMR_RESULTS.md) · handove
 
 ## The web UI
 
-Five screens at `http://127.0.0.1:8000/` plus **Advanced**, one light theme:
+`python start.py` opens `http://127.0.0.1:8000/`. **The first screen is for analysing your own EEG recording**: drop a file
+(or pick a study sample), read the automatic recording check (format, duration, sampling rate, channels matched), press
+**Analyse Recording**, follow the live processing stages, and read the result.
 
-* **Overview** - what the project is, the dataset, and three separate statuses: processing pipeline, model, scientific validation.
-* **New Analysis** - a linear flow: recording, quality-control record, processing, features, model output, interpretation, report.
-* **Recordings** - list and Signal Explorer (raw or preprocessed traces, channels, window, scale bar, preprocessing record).
-* **Results** - a summary readable in about half a minute, then findings with their evidence, spectra, labelled connectivity
-  matrices, features, model and reliability, review considerations and the full processing record.
-* **Reports** - an 11-section analysis report (HTML and PDF).
+* **Result** - the main observation first; raw and preprocessed EEG traces; findings with where they are, why they are
+  reported and what limits them; spectra with frequency bands; labelled connectivity matrices; cortical map; a reliability
+  table that keeps seven questions apart (signal quality, model score, calibration, cluster assignment, cluster stability,
+  independent validation, clinical validity); held-out intervals and a calibration plot; review considerations.
+* **Recordings**, **Results**, **Reports** (11 sections, HTML and PDF).
+* **Advanced** menu - Signal Explorer, Preprocessing Details, Spectral and Connectivity Analysis, Feature Explorer, Model
+  Evaluation, Subtype Discovery, Research Methodology, System Information.
 
-Observations compare a recording with the study's own development participants, which are not healthy controls (D-044).
-Nothing is called abnormal, no diagnosis is given and no treatment is recommended. **Advanced** holds Cluster Validation, Model
-Evaluation, Feature Explorer, Workflow Information and System Information. Where everything lives:
-[docs/UI_CAPABILITY_MAP.md](docs/UI_CAPABILITY_MAP.md). Plain ES modules, no build step, no `innerHTML`, works offline (D-026).
+Uploads up to 500 MB. The uploaded file is deleted after the run; a 60 s signal excerpt stays with the result so it can be
+inspected (D-045). Observations compare a recording with the study's own development participants, which are not healthy
+controls (D-044). Nothing is called abnormal, no diagnosis is given and no treatment is recommended. Architecture:
+[docs/APPLICATION_ARCHITECTURE.md](docs/APPLICATION_ARCHITECTURE.md) · where everything lives:
+[docs/UI_CAPABILITY_MAP.md](docs/UI_CAPABILITY_MAP.md). Plain ES modules, no build step, works offline (D-026).
 
 ## Reproduce the results
 
