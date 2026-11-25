@@ -112,6 +112,11 @@ export function spectrumChart(series, opts = {}) {
   const Y = (v) => t + (1 - (Math.log10(Math.max(v, 1e-12)) - lo) / Math.max(1e-9, hi - lo)) * (ht - t - b);
   const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, class: "chart", role: "img", "aria-label": opts.title || "spectrum" },
     s("title", opts.title || "spectrum"), s("desc", series.map((x) => x.label).join(" vs ")));
+  (opts.bands || []).forEach((band, i) => {                      // frequency bands behind the lines
+    if (band.lo >= xmax) return;
+    svg.append(s("rect", { x: X(band.lo), y: t, width: X(band.hi) - X(band.lo), height: ht - t - b, class: i % 2 ? "band-shade odd" : "band-shade" }),
+      s("text", { x: (X(band.lo) + X(band.hi)) / 2, y: ht - b - 5, "text-anchor": "middle", class: "chart-tick" }, band.name));
+  });
   for (let e = lo; e <= hi; e++) {
     svg.append(s("line", { x1: l, x2: w - r, y1: Y(10 ** e), y2: Y(10 ** e), class: "chart-grid" }),
       s("text", { x: l - 6, y: Y(10 ** e) + 4, "text-anchor": "end", class: "chart-tick" }, `1e${e}`));
@@ -157,7 +162,7 @@ export function signalChart(sig, opts = {}) {
       y1: top, y2: top + n * rowH, class: "epoch-mark" }));
   });
   sig.channels.forEach((name, c) => {
-    const mid = top + c * rowH + rowH / 2, k = (rowH * 0.9) / gain;
+    const mid = top + c * rowH + rowH / 2, k = (rowH * 0.45) / gain;      // +-gain fills the row; matches the scale bar
     const d = sig.data[c].map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${(mid - Math.max(-gain, Math.min(gain, v)) * k).toFixed(1)}`).join("");
     svg.append(s("text", { x: left - 6, y: mid + 4, "text-anchor": "end", class: "chart-label" }, name),
       s("path", { d, class: "trace", fill: "none" }));
@@ -233,4 +238,22 @@ export function distributionChart(m) {
     s("text", { x: l - 5, y: Y(top) + 4, "text-anchor": "end", class: "chart-tick" }, String(top)),
     s("text", { transform: `translate(11,${(t + ht - b) / 2}) rotate(-90)`, "text-anchor": "middle", class: "chart-tick" }, "participants"));
   return h("figure", { class: "chart-fig" }, svg);
+}
+
+/** Reliability diagram: for each score bin, the mean stated score against the share that agreed with the label. */
+export function reliabilityChart(bins, opts = {}) {
+  const w = 300, ht = 284, l = 46, r = 16, t = 24, b = 40;
+  const X = (v) => l + v * (w - l - r), Y = (v) => t + (1 - v) * (ht - t - b);
+  const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, class: "chart calib", role: "img", "aria-label": opts.title || "calibration" },
+    s("title", opts.title || "calibration"), s("desc", bins.confidence.map((c, i) => `score ${c.toFixed(2)}: agreement ${bins.accuracy[i].toFixed(2)} (n=${bins.count[i]})`).join("; ")));
+  [0, 0.5, 1].forEach((v) => svg.append(s("text", { x: X(v), y: ht - b + 14, "text-anchor": "middle", class: "chart-tick" }, String(v)),
+    s("text", { x: l - 6, y: Y(v) + 4, "text-anchor": "end", class: "chart-tick" }, String(v)),
+    s("line", { x1: l, x2: w - r, y1: Y(v), y2: Y(v), class: "chart-grid" })));
+  svg.append(s("line", { x1: X(0), y1: Y(0), x2: X(1), y2: Y(1), class: "chart-ref" }));
+  bins.confidence.forEach((c, i) => svg.append(
+    s("circle", { cx: X(c), cy: Y(bins.accuracy[i]), r: 3 + Math.sqrt(bins.count[i]), class: "calib-point" }, s("title", `stated ${c.toFixed(2)}, agreed ${bins.accuracy[i].toFixed(2)}, ${bins.count[i]} participants`)),
+    s("text", { x: X(c), y: Y(bins.accuracy[i]) - 9, "text-anchor": "middle", class: "chart-tick" }, `n=${bins.count[i]}`)));
+  svg.append(s("text", { x: (l + w - r) / 2, y: ht - 6, "text-anchor": "middle", class: "chart-label" }, "Stated score"),
+    s("text", { transform: `translate(11,${(t + ht - b) / 2}) rotate(-90)`, "text-anchor": "middle", class: "chart-label" }, "Share agreeing with label"));
+  return h("figure", { class: "chart-fig" }, svg, h("figcaption", "Dashed line: perfect calibration. Dot size follows the number of participants; bins this small are very uncertain."));
 }

@@ -77,7 +77,8 @@ def make(tmp_path):
             seen.setdefault("work", []).append(work)
             if gate is not None:
                 gate.wait(10)
-            progress("preprocess")
+            for name in ("validate", "filter", "artifacts", "epochs"):
+                progress(name)
             progress("features")
             progress("model")
             return Pred({"subject_id": req.subject_id or "S1", "predicted_subtype": "ca_plus", "model_confidence": 0.8,

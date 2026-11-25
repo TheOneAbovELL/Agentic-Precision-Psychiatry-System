@@ -67,6 +67,40 @@ EXPLANATIONS = {
 }
 
 
+# Why a measure is part of the analysis (a methodological reason, never a clinical one) and what limits reading it.
+FAMILIES = {
+    "rel_": ("It is one of the spectral features the model reads, and the standard description of how a resting EEG's "
+             "power is spread over frequencies.",
+             "Eyes open or closed, drowsiness, age, medication, eye movements (slow bands) and muscle tension (fast bands) "
+             "all change it. The recording conditions are not known to this analysis."),
+    "peak_freq_alpha": ("The frequency of the alpha rhythm is a basic property of a resting EEG and one of the features the "
+                        "model reads.",
+                        "It is poorly defined without a clear alpha peak and depends on eye state, age and vigilance."),
+    "conn_strength": ("Connectivity strength is the graph information the model reads about how regions relate in phase.",
+                      "Source estimates from 31 electrodes on a template head leak into each other; the index is not an "
+                      "anatomical connection and not evidence of cause and effect."),
+    "higuchi_fd": ("It is one of the nonlinear features the model reads, describing waveform irregularity.",
+                   "It rises with high-frequency noise, including muscle activity; in this study the exploratory clusters "
+                   "also partly follow recording quality."),
+    "sample_entropy": ("It is one of the nonlinear features the model reads, describing predictability of the signal.",
+                       "It depends on noise, filtering and segment length."),
+}
+
+
+def family_of(measure_id: str) -> tuple[str, str]:
+    return next((v for k, v in FAMILIES.items() if measure_id.startswith(k)), ("It is one of the extracted features.", ""))
+
+
+def where_text(measure: dict[str, Any]) -> str:
+    """Which lobes sit furthest from the middle of the comparison participants for this measure."""
+    ranked = sorted((x for x in measure.get("lobes") or [] if x.get("percentile") is not None),
+                    key=lambda x: -abs(x["percentile"] - 50))
+    if not ranked:
+        return "Averaged over all cortical regions; no regional comparison is available."
+    parts = [f"{x['lobe']} (percentile {x['percentile']:.0f}, {x['n_regions']} regions)" for x in ranked[:3]]
+    return "Furthest from the middle of the comparison group in: " + ", ".join(parts) + "."
+
+
 def region_title(node: str) -> str:
     base, _, hemi = node.rpartition("-")
     if hemi not in ("lh", "rh"):
@@ -137,6 +171,10 @@ def _distribution(ref: np.ndarray, value: float, bins: int = 14) -> dict[str, An
 
 
 def position_text(percentile: float) -> str:
+    if percentile >= 100:
+        return "higher than every one of the comparison participants"
+    if percentile <= 0:
+        return "lower than every one of the comparison participants"
     if percentile >= NOTABLE_HIGH:
         return f"higher than {percentile:.0f} % of the comparison participants"
     if percentile <= NOTABLE_LOW:
@@ -204,7 +242,9 @@ def _finding(m: dict[str, Any]) -> dict[str, Any]:
             statement += " The comparison values lie very close together, so the absolute difference is small."
     else:
         statement += ". No comparison group is available."
-    return {"id": m["id"], "title": m["title"], "statement": statement,
+    why, limits = family_of(m["id"])
+    return {"id": m["id"], "title": m["title"], "statement": statement, "where": where_text(m), "why": why,
+            "limitations": limits,
             "notable": bool(r) and not NOTABLE_LOW < r["percentile"] < NOTABLE_HIGH,
             "percentile": r["percentile"] if r else None}
 
@@ -420,5 +460,6 @@ def validation_summary(bundle_dir: Path | None, processed_dir: Path | None) -> d
             "calibration": None if not test else {"ece_raw": test.get("ece"), "brier_raw": test.get("brier"),
                                                   "ece_calibrated": (test.get("calibrated") or {}).get("ece"),
                                                   "brier_calibrated": (test.get("calibrated") or {}).get("brier"),
-                                                  "n": test.get("n")},
+                                                  "n": test.get("n"), "reliability": test.get("reliability"),
+                                                  "reliability_calibrated": (test.get("calibrated") or {}).get("reliability")},
             "shuffle_controls": b.get("shuffle_controls") or None}

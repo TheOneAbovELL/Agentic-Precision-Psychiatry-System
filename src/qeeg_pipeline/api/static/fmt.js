@@ -85,12 +85,25 @@ export function biotypeTitle(label, name, id) {
 
 /** Stage rows for the progress view: [{name, label, status, seconds}] in server order. */
 export const STAGE_LABELS = {
-  load_model: "Load model", preprocess: "Preprocess (filter, bad channels, ICA, epochs)", features: "Extract features",
-  model: "Classify (fusion model)", recommendation: "Interpretation (cluster record)", report: "Report",
+  load_model: "Load the trained model", validate: "Recording validation", filter: "Filtering and resampling",
+  artifacts: "Artefact handling", epochs: "Epoching and rejection", features: "Feature extraction and connectivity",
+  model: "Model inference", recommendation: "Interpretation record", report: "Result and report preparation",
+  preprocess: "Signal preprocessing",
+};
+/** What each real backend step does. */
+export const STAGE_DETAILS = {
+  validate: "File format, channel names, sampling rate and amplitude.",
+  filter: "Band-pass and mains notch filters, then resampling.",
+  artifacts: "Bad channels, average reference and ICA removal of eye, muscle and other artefacts.",
+  epochs: "Cuts 2-second segments and rejects the ones that still contain artefact.",
+  features: "Projection to cortical regions, then spectral, connectivity and nonlinear features.",
+  model: "The CNN, graph network and Transformer produce an output.",
+  recommendation: "Matches the output to its knowledge-base record. No treatment is chosen.",
+  report: "Computes the observations and writes the report.",
 };
 
 export function stageRows(run) {
-  return ((run && run.stages) || []).map((st) => ({ ...st, label: STAGE_LABELS[st.name] || st.name }));
+  return ((run && run.stages) || []).map((st) => ({ ...st, label: STAGE_LABELS[st.name] || st.name, detail: STAGE_DETAILS[st.name] || "" }));
 }
 
 export function isActive(run) {
@@ -111,12 +124,12 @@ export function validSubjectId(sid) {
  *  Primary screens: overview, run (New analysis), recordings (+ recording/<id>), history (Results, + result/<id>), reports.
  *  Everything technical lives under advanced/<tab>. */
 export const VIEWS = ["overview", "run", "recordings", "recording", "result", "history", "reports", "advanced", "dataset"];
-export const ADVANCED_TABS = ["validation", "evaluation", "features", "workflow", "system"];
-export const RESULT_TABS = ["summary", "findings", "spectral", "connectivity", "features", "model", "review", "record"];
+export const ADVANCED_TABS = ["validation", "evaluation", "features", "methodology", "system", "spectral", "connectivity"];
+export const RESULT_TABS = ["summary", "signal", "findings", "spectral", "connectivity", "features", "model", "review", "record"];
 const ARG_RULE = {
   dataset: /^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/,
   recording: /^[A-Za-z0-9_-]{1,40}$/,
-  advanced: /^(validation|evaluation|features|workflow|system)$/,
+  advanced: /^(validation|evaluation|features|methodology|system|spectral|connectivity)$/,
 };
 
 export function parseRoute(hash) {
@@ -175,7 +188,7 @@ export const WORKFLOW_STEPS = ["Recording", "Validation", "Processing", "Feature
 export function workflowStep(run) {
   if (!run) return 0;
   if (run.status === "completed") return WORKFLOW_STEPS.length;
-  const map = { load_model: 2, preprocess: 2, features: 3, model: 4, recommendation: 5, report: 6 };
+  const map = { load_model: 1, validate: 1, filter: 2, artifacts: 2, epochs: 2, preprocess: 2, features: 3, model: 4, recommendation: 5, report: 6 };
   const rows = run.stages || [];
   const current = rows.find((x) => x.status === "running" || x.status === "failed") || [...rows].reverse().find((x) => x.status === "done");
   return current && map[current.name] !== undefined ? map[current.name] : 2;

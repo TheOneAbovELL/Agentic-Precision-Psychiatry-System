@@ -42,6 +42,8 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from pydantic import ValidationError
 
+from qeeg_pipeline.api.signals import prune_excerpts, save_run_excerpt
+
 logger = logging.getLogger(__name__)
 
 STATIC = Path(__file__).parent / "static"
@@ -59,7 +61,7 @@ _FIGURE_NAME = re.compile(r"^fig_[a-z0-9_]+\.png$")
 _ID_OK = set("0123456789abcdef")
 RUN_ID_HEX_CHARS = 12          # uuid4 prefix; 48 bits - collisions are negligible for a run log  # not-a-channel-count
 _RUN_ID_MAX_LEN = 2 * RUN_ID_HEX_CHARS
-STAGES = ["load_model", "preprocess", "features", "model", "recommendation", "report"]
+STAGES = ["load_model", "validate", "filter", "artifacts", "epochs", "features", "model", "recommendation", "report"]
 CONFIDENCE_NOTE = "Model confidence is the classifier's probability for the predicted subtype. It is not clinical certainty."
 _SAFE = re.compile(r"[^A-Za-z0-9_.-]+")
 
@@ -244,6 +246,7 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
             st.pop("_t0", None)
         rec.update(status=status, stage=None, finished_at=_now(), **({"error": error} if error else {}))
         _save_run(state, rec, max_runs)
+        prune_excerpts(Path(state.work_dir), _runs_dir(state))
 
     def _cleanup(rec: dict[str, Any], upload: Path | None, work: Path | None) -> None:
         if upload is not None and not keep_uploads:
@@ -276,10 +279,12 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
             if staged_predict:
                 pred = predict(req, progress=progress, work=work).to_dict()
             else:                                  # a predict without stage reporting (stubs, older callers)
-                _stage(rec, "preprocess")
+                _stage(rec, "validate")
                 pred = predict(req).to_dict()
             if clinical:
                 pred["clinical_scales"] = clinical      # entered by the clinician; shown in the report, never a model input
+            # a short local copy of the signal for the viewer and report, taken before the upload and work files are removed
+            rec["signal_excerpt"] = save_run_excerpt(state, cfg, montage, run_id, path, pred)
             t1 = time.perf_counter()
             if cancel.is_set():
                 raise _Cancelled()
@@ -392,7 +397,8 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
                 "biotypes": registry.public()["biotypes"] if registry else [],
                 "recoverability_levels": registry.recoverability_levels if registry else {},
                 "source": registry.source if registry else {},
-                "max_upload_mb": cfg.api.max_upload_mb, "max_runs": max_runs, "auth_required": api_key is not None,
+                "max_upload_mb": cfg.api.max_upload_mb, "channels": list(getattr(montage, "channels", [])),
+                "max_runs": max_runs, "auth_required": api_key is not None,
                 "keep_uploads": keep_uploads, "stages": STAGES,
                 "provenance": getattr(state, "provenance", {}),
                 "disclaimer": cfg.agent.disclaimer, "confidence_note": CONFIDENCE_NOTE}
@@ -535,6 +541,9 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
         if not rec.is_file():
             raise HTTPException(404, "the recording of this sample is not available")
         return analyze_path(request, SimpleNamespace(path=str(rec), subject_id=sample_id, synthetic=None), wait=False)
+
+    from qeeg_pipeline.api.signals import register_run_signals
+    register_run_signals(app, state, _load_run)
 
     from qeeg_pipeline.api.recordings import register_recordings
     register_recordings(app, state, cfg, montage, _dataset_context)

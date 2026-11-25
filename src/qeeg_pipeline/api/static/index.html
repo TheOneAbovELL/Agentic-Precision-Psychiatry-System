@@ -3,89 +3,131 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>qEEG Research Framework</title>
+<title>qEEG Research - analyse an EEG recording</title>
 <meta name="color-scheme" content="light">
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
+<div id="boot" role="status">
+  <div class="boot-mark">qEEG Research</div>
+  <div class="boot-line" aria-hidden="true"><span></span></div>
+  <p>Preparing the research environment</p>
+  <noscript><p>This application needs JavaScript.</p></noscript>
+</div>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
   <div class="wrap">
-    <a class="brand" href="#/overview">qEEG Research</a>
+    <a class="brand" href="#/overview"><span class="brand-mark" aria-hidden="true"></span>qEEG Research</a>
     <nav class="primary" aria-label="Main">
       <a href="#/overview" data-view="overview">Overview</a>
-      <a href="#/run" data-view="run">New Analysis</a>
+      <a href="#/run" data-view="run">Analyse EEG</a>
       <a href="#/recordings" data-view="recordings">Recordings</a>
       <a href="#/history" data-view="history">Results</a>
       <a href="#/reports" data-view="reports">Reports</a>
     </nav>
-    <a class="advanced-link" href="#/advanced" data-view="advanced">Advanced</a>
+    <details class="menu" id="more-menu">
+      <summary data-view="advanced">Advanced</summary>
+      <nav class="menu-panel" aria-label="Advanced">
+        <p>One recording</p>
+        <a href="#/recordings">Signal Explorer</a>
+        <a href="#/recordings">Preprocessing Details</a>
+        <a href="#/advanced/spectral">Spectral Analysis</a>
+        <a href="#/advanced/connectivity">Connectivity Analysis</a>
+        <p>The study</p>
+        <a href="#/advanced/features">Feature Explorer</a>
+        <a href="#/advanced/evaluation">Model Evaluation</a>
+        <a href="#/advanced/validation">Subtype Discovery</a>
+        <a href="#/advanced/methodology">Research Methodology</a>
+        <a href="#/advanced/system">System Information</a>
+      </nav>
+    </details>
   </div>
 </header>
 <div class="wrap">
   <div id="app-banners"></div>
 </div>
 <main id="main" class="wrap">
-  <section id="view-overview" data-view="overview" hidden></section>
-  <section id="view-run" data-view="run" hidden>
-    <h1 class="view-title" tabindex="-1">New analysis</h1>
-    <ol id="steps" class="steps-bar" aria-label="Analysis steps"></ol>
-    <div class="card" id="sample-box"></div>
-    <div id="progress" class="card progress" aria-live="polite" hidden></div>
-    <div class="card">
-      <details id="own"><summary>Analyse your own recording</summary>
-      <form id="run-form" novalidate>
-        <fieldset class="source">
-          <legend>Recording</legend>
-          <label class="check"><input type="radio" name="source" value="upload" checked> Upload a file</label>
-          <label class="check"><input type="radio" name="source" value="path"> A file already on the server</label>
-        </fieldset>
-        <div id="drop" class="drop" tabindex="0" role="button" aria-describedby="drop-help">
-          <input id="file" type="file" accept=".edf,.bdf,.gdf,.fif,.set,.csv" hidden>
-          <span id="file-label">Drop an EEG file here, or press Enter to choose one (EDF, BDF, GDF, FIF, EEGLAB .set, CSV)</span>
-          <small id="drop-help" class="muted block">The file is stored under a random name, checksummed and deleted after the run. Its original name is not recorded.</small>
-        </div>
-        <label for="server-path" id="path-box" hidden>Path on the server <small class="muted">inside the folders the server allows; BrainVision .vhdr files go here</small>
-          <input id="server-path" maxlength="400" autocomplete="off" spellcheck="false" placeholder="data/raw/example/recording.edf">
-        </label>
-        <div class="actions">
-          <button id="check" type="button" class="secondary" disabled>Check this file</button>
-          <button id="go" type="submit" disabled>Run analysis</button>
-        </div>
-        <div id="check-result" role="status"></div>
-        <details class="more">
-          <summary>Advanced options</summary>
-          <div class="inner">
-            <div class="fields">
-              <label for="subject">Subject ID <small class="muted">optional, pseudonymous - no names</small>
-                <input id="subject" maxlength="64" autocomplete="off" spellcheck="false" placeholder="generated from the file checksum">
-                <small id="subject-hint" class="field-error" hidden>Letters, digits, ".", "_" and "-" only; must start with a letter or digit; no "..".</small>
-              </label>
-              <label for="operator">Operator <small class="muted">optional, pseudonymous</small>
-                <input id="operator" maxlength="64" autocomplete="off" spellcheck="false" placeholder="e.g. reviewer-01">
-              </label>
-              <label class="check"><input id="synthetic" type="checkbox"> Mark the recording as synthetic test data</label>
-            </div>
-            <fieldset class="fields scales">
-              <legend>Clinical rating scales <small class="muted">optional - shown in the report as entered, never used by the model</small></legend>
-              <label for="ham_a_total">HAM-A total <small class="muted">0-56</small>
-                <input id="ham_a_total" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="not entered">
-              </label>
-              <label for="madrs_total">MADRS total <small class="muted">0-60</small>
-                <input id="madrs_total" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="not entered">
-              </label>
-              <small id="scale-hint" class="field-error" hidden>Totals are whole numbers: HAM-A 0-56, MADRS 0-60.</small>
-            </fieldset>
-            <label for="apikey" id="keybox" hidden>API key <small class="muted">kept for this browser tab only</small>
-              <input id="apikey" type="password" autocomplete="off">
-            </label>
-            <p id="key-hint" class="error" hidden>This server requires an API key. Enter it to load the configuration and the run history.</p>
-          </div>
-        </details>
-        <div id="run-error" class="error" role="alert" hidden></div>
-      </form>
-      </details>
+  <section id="view-overview" data-view="overview" hidden>
+    <div class="hero">
+      <h1 class="view-title" tabindex="-1">Understand your EEG. Inspect the evidence.</h1>
+      <p class="lede">Analyse an EEG recording through signal processing, neurophysiological feature extraction and computational modelling, with findings you can check against visual evidence.</p>
     </div>
+    <div id="slot-home">
+      <div id="analyse-panel" class="analyse">
+        <section class="analyse-own" aria-labelledby="own-title">
+          <h2 id="own-title">Analyse your EEG recording</h2>
+          <form id="run-form" novalidate>
+            <div id="drop" class="drop" tabindex="0" role="button" aria-describedby="drop-help">
+              <input id="file" type="file" accept=".edf,.bdf,.gdf,.fif,.set,.csv" hidden>
+              <span id="file-label" class="drop-title">Drop your recording here</span>
+              <span class="drop-button" aria-hidden="true">Choose a file</span>
+              <small id="drop-help" class="muted block">EDF, BDF, GDF, FIF, EEGLAB .set or CSV<span id="drop-limit"></span>. Analysed on this computer.</small>
+            </div>
+            <details id="requirements" class="explain">
+              <summary>What does a recording need?</summary>
+              <div><p id="channel-need">The channels of the montage the model was trained on.</p>
+                <p class="small muted">A resting recording of several minutes; at least 40 clean 2-second segments must remain after artefact rejection. BrainVision files (with their .vhdr) are opened by server path, under Advanced options.</p></div>
+            </details>
+            <div id="upload-state" class="upload-state" hidden>
+              <progress id="upload-bar" max="100" value="0" aria-label="upload progress"></progress>
+              <span id="upload-text" class="small muted" role="status"></span>
+            </div>
+            <div id="check-result" role="status"></div>
+            <div class="actions">
+              <button id="go" type="submit" disabled>Analyse Recording</button>
+              <button id="clear-file" type="button" class="secondary" hidden>Remove file</button>
+            </div>
+            <details class="more quiet">
+              <summary>Advanced options</summary>
+              <div class="inner">
+                <fieldset class="source">
+                  <legend>Where is the recording?</legend>
+                  <label class="check"><input type="radio" name="source" value="upload" checked> Upload a file</label>
+                  <label class="check"><input type="radio" name="source" value="path"> A file already on the server</label>
+                </fieldset>
+                <label for="server-path" id="path-box" hidden>Path on the server <small class="muted">inside the folders the server allows; BrainVision .vhdr files go here</small>
+                  <input id="server-path" maxlength="400" autocomplete="off" spellcheck="false" placeholder="data/raw/example/recording.edf">
+                </label>
+                <div class="fields">
+                  <label for="subject">Subject ID <small class="muted">optional, pseudonymous - no names</small>
+                    <input id="subject" maxlength="64" autocomplete="off" spellcheck="false" placeholder="generated from the file checksum">
+                    <small id="subject-hint" class="field-error" hidden>Letters, digits, ".", "_" and "-" only; must start with a letter or digit; no "..".</small>
+                  </label>
+                  <label for="operator">Operator <small class="muted">optional, pseudonymous</small>
+                    <input id="operator" maxlength="64" autocomplete="off" spellcheck="false" placeholder="e.g. reviewer-01">
+                  </label>
+                  <label class="check"><input id="synthetic" type="checkbox"> Mark the recording as synthetic test data</label>
+                </div>
+                <fieldset class="fields scales">
+                  <legend>Clinical rating scales <small class="muted">optional - shown in the report as entered, never used by the model</small></legend>
+                  <label for="ham_a_total">HAM-A total <small class="muted">0-56</small>
+                    <input id="ham_a_total" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="not entered">
+                  </label>
+                  <label for="madrs_total">MADRS total <small class="muted">0-60</small>
+                    <input id="madrs_total" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="not entered">
+                  </label>
+                  <small id="scale-hint" class="field-error" hidden>Totals are whole numbers: HAM-A 0-56, MADRS 0-60.</small>
+                </fieldset>
+                <label for="apikey" id="keybox" hidden>API key <small class="muted">kept for this browser tab only</small>
+                  <input id="apikey" type="password" autocomplete="off">
+                </label>
+                <p id="key-hint" class="error" hidden>This server requires an API key. Enter it to load the configuration and the run history.</p>
+              </div>
+            </details>
+            <div id="run-error" class="error" role="alert" hidden></div>
+          </form>
+          <p class="small muted privacy">An uploaded file is stored under a random name, its original name is not recorded, and it is deleted after the run. A short excerpt of the signal stays with the result on this computer so you can inspect it.</p>
+        </section>
+        <section id="sample-box" class="analyse-sample" aria-label="Sample recordings"></section>
+      </div>
+    </div>
+    <div id="home-info"></div>
+  </section>
+  <section id="view-run" data-view="run" hidden>
+    <h1 class="view-title" tabindex="-1">Analyse EEG</h1>
+    <ol id="steps" class="steps-bar" aria-label="Analysis steps"></ol>
+    <div id="progress" class="card progress" hidden></div>
+    <div id="slot-run"></div>
   </section>
   <section id="view-recordings" data-view="recordings" hidden></section>
   <section id="view-recording" data-view="recording" hidden></section>

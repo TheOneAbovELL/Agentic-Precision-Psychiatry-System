@@ -416,6 +416,7 @@ class ApiConfig(_Base):
     reference_stats_path: str | None = None             # ReferenceStats JSON for the agent's biomarker z-scores
     work_dir: str = "data/interim/api"                  # uploads and per-request processed files
     max_upload_mb: float = Field(50.0, gt=0)
+    signal_excerpt_s: float = Field(60.0, ge=0, le=600)  # seconds of signal kept with a UI run for the viewer; 0 keeps none
     max_runs: int = Field(500, ge=1)                    # UI run records kept under <work_dir>/runs (oldest pruned)
     allowed_input_roots: list[str] = ["data"]           # server-side paths accepted by the JSON endpoints (repo-relative)
     max_concurrent_runs: int = Field(1, ge=1)           # analysis runs at a time (CPU-bound); others wait in a queue

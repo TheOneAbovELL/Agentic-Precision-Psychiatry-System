@@ -96,6 +96,8 @@
   <tr><td>Reference</td><td>{{ qc.get("reference", "—") }}</td></tr>
   <tr><td>Validation notes</td><td>{{ qc.get("validation_notes", [])|join("; ") or "none" }}</td></tr>
 </table>
+{% if signal_png %}<h3>EEG signal excerpt</h3>
+<figure><img src="data:image/png;base64,{{ signal_png }}" alt="raw and preprocessed EEG traces of selected channels"><figcaption>First seconds of a few channels. The two panels are not time-aligned: the processed panel shows the first kept epochs. Values beyond the row spacing are clipped in the drawing.</figcaption></figure>{% endif %}
 {% if processing %}
 <h3>Processing configuration</h3>
 <table class="kv">{% for k, v in processing %}<tr><td>{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}</table>

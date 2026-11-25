@@ -23,6 +23,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 from qeeg_pipeline import __version__
+from qeeg_pipeline.api.signals import load_excerpt
 from qeeg_pipeline.config.schema import ProjectConfig
 from qeeg_pipeline.data.loader import LoadError, load_recording, validate_recording
 from qeeg_pipeline.features.assembly import FeatureArtifactError, extract_subject_features, save_subject_features
@@ -394,6 +395,7 @@ def create_app(cfg: ProjectConfig, montage: Montage, *, checkpoint_path: str | P
             html = render_report(rec, qc=pred.get("qc"), band_rel=pred.get("band_power_by_region"), conn_matrix=conn,
                                  observations=_observe(pred), validation=study.validation(),
                                  processing=processing_rows(cfg), n_channels=len(pred.get("channels") or []) or None,
+                                 signal=load_excerpt(Path(state.work_dir), run_id) if run_id else None,
                                  channels=pred.get("connectivity_nodes") or pred.get("channels"),
                                  conn_label=pred.get("connectivity_label", "connectivity"),
                                  montage_name=pred.get("montage", montage.name), data_source_real=not synthetic,

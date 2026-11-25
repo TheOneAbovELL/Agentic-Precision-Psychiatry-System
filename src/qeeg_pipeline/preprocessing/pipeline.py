@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -131,10 +132,27 @@ def load_processed(path: str | Path) -> tuple[np.ndarray, dict[str, Any]]:
     return epochs, meta
 
 
+PREPROCESS_STEPS = ("validate", "filter", "artifacts", "epochs")
+
+
+class _StepStop(BaseException):
+    """Carries an exception raised by ``on_step`` (a cancelled run) past the per-recording error handling."""
+
+
 def preprocess_recording(path: str | Path, cfg: ProjectConfig, montage: Montage, *, out_dir: str | Path,
                          subject_id: str | None = None, seed: int | None = None, save: bool = True,
-                         synthetic: bool = False, session: str = "") -> QCRecord:
-    """Run every step; never raises for a bad recording (the QC record says why), only for bugs/config."""
+                         synthetic: bool = False, session: str = "",
+                         on_step: Callable[[str], None] | None = None) -> QCRecord:
+    """Run every step; never raises for a bad recording (the QC record says why), only for bugs/config.
+    ``on_step(name)`` is called as each of ``PREPROCESS_STEPS`` starts; an exception it raises ends the run."""
+
+    def step(name: str) -> None:
+        if on_step is not None:
+            try:
+                on_step(name)
+            except Exception as exc:
+                raise _StepStop(exc) from exc
+
     p = Path(path)
     sid = safe_name(subject_id or p.stem.replace("_raw", ""), "subject_id")
     session = safe_name(session, "session") if session else ""
@@ -154,6 +172,7 @@ def preprocess_recording(path: str | Path, cfg: ProjectConfig, montage: Montage,
         return qc
 
     try:
+        step("validate")
         t0 = time.perf_counter()
         raw, info = load_recording(p)
         if (raw.info.get("subject_info") or {}).get("his_id") == "SYNTHETIC":   # written by the generator (WU-05)
@@ -168,6 +187,7 @@ def preprocess_recording(path: str | Path, cfg: ProjectConfig, montage: Montage,
         raw = align_to_montage(raw, res, montage)
         qc.timing_s["load_validate"] = round(time.perf_counter() - t0, 3)
 
+        step("filter")
         t0 = time.perf_counter()
         raw, log = filter_and_resample(raw, pre)
         if eog is not None:
@@ -177,6 +197,7 @@ def preprocess_recording(path: str | Path, cfg: ProjectConfig, montage: Montage,
         qc.psd_before = _mean_psd(raw)
         qc.timing_s["filter"] = round(time.perf_counter() - t0, 3)
 
+        step("artifacts")
         t0 = time.perf_counter()
         report = detect_bad_channels(raw, pre.bad_channels, montage)
         raw, log = interpolate_bad_channels(raw, report, pre.bad_channels)
@@ -203,6 +224,7 @@ def preprocess_recording(path: str | Path, cfg: ProjectConfig, montage: Montage,
         qc.psd_after = _mean_psd(raw)
         qc.timing_s["ica"] = round(time.perf_counter() - t0, 3)
 
+        step("epochs")
         t0 = time.perf_counter()
         try:
             epochs, log = make_epochs(raw, pre.epoch, pre.min_clean_epochs_per_subject)
@@ -234,6 +256,8 @@ def preprocess_recording(path: str | Path, cfg: ProjectConfig, montage: Montage,
                     qc.epochs_kept, qc.epochs_total, len(qc.channels_interpolated), len(qc.ica_removed),
                     sum(qc.timing_s.values()))
         return qc
+    except _StepStop as stop:
+        raise stop.args[0] from None
     except LoadError as exc:
         return fail("load", str(exc))
     except PreprocessingError as exc:

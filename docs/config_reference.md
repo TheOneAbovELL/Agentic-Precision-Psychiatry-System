@@ -170,6 +170,7 @@ Generated from `src/qeeg_pipeline/config/schema.py` by `scripts/gen_docs.py`. Ba
 | `api.reference_stats_path` | str, null | `None` | ReferenceStats JSON for the agent's biomarker z-scores |
 | `api.work_dir` | str | `'data/interim/api'` | uploads and per-request processed files |
 | `api.max_upload_mb` | float | `50.0` |  |
+| `api.signal_excerpt_s` | float | `60.0` | seconds of signal kept with a UI run for the viewer; 0 keeps none |
 | `api.max_runs` | int | `500` | UI run records kept under <work_dir>/runs (oldest pruned) |
 | `api.allowed_input_roots` | list[str] | `['data']` | server-side paths accepted by the JSON endpoints (repo-relative) |
 | `api.max_concurrent_runs` | int | `1` | analysis runs at a time (CPU-bound); others wait in a queue |

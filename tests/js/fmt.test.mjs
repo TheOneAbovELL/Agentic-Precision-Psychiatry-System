@@ -69,13 +69,16 @@ test("routes", () => {
   assert.deepEqual(F.parseRoute("#/advanced/validation"), { view: "advanced", arg: "validation", tab: null });
   assert.deepEqual(F.parseRoute("#/result/abc123/spectral"), { view: "result", arg: "abc123", tab: "spectral" });
   assert.deepEqual(F.parseRoute("#/result/abc123/evil"), { view: "result", arg: "abc123", tab: null });
+  assert.deepEqual(F.parseRoute("#/result/abc123/signal"), { view: "result", arg: "abc123", tab: "signal" });
+  assert.deepEqual(F.parseRoute("#/advanced/methodology"), { view: "advanced", arg: "methodology", tab: null });
   assert.deepEqual(F.parseRoute("#/advanced/evil"), { view: "advanced", arg: null, tab: null });
   assert.deepEqual(F.parseRoute("#/reports/abc123"), { view: "reports", arg: "abc123", tab: null });
 });
 
 test("stages and probabilities", () => {
-  const rows = F.stageRows({ stages: [{ name: "preprocess", status: "running", seconds: null }, { name: "x", status: "pending" }] });
-  assert.equal(rows[0].label.startsWith("Preprocess"), true);
+  const rows = F.stageRows({ stages: [{ name: "artifacts", status: "running", seconds: null }, { name: "x", status: "pending" }] });
+  assert.equal(rows[0].label, "Artefact handling");
+  assert.match(rows[0].detail, /ICA/);
   assert.equal(rows[1].label, "x");
   assert.ok(F.isActive({ status: "queued" }) && !F.isActive({ status: "completed" }));
   assert.deepEqual(F.sortedProbabilities({ a: 0.2, b: 0.7, c: "x" }), [["b", 0.7], ["a", 0.2]]);
@@ -156,7 +159,8 @@ test("the compact notice keeps the server's full text and every flag", () => {
 
 test("workflow steps follow the run stages", () => {
   assert.equal(F.workflowStep(null), 0);
-  assert.equal(F.workflowStep({ status: "running", stages: [{ name: "preprocess", status: "running" }] }), 2);
+  assert.equal(F.workflowStep({ status: "running", stages: [{ name: "validate", status: "running" }] }), 1);
+  assert.equal(F.workflowStep({ status: "running", stages: [{ name: "artifacts", status: "running" }] }), 2);
   assert.equal(F.workflowStep({ status: "running", stages: [{ name: "preprocess", status: "done" }, { name: "features", status: "running" }] }), 3);
   assert.equal(F.workflowStep({ status: "completed", stages: [] }), F.WORKFLOW_STEPS.length);
 });
@@ -165,4 +169,11 @@ test("an unvalidated cluster is never displayed as a subtype", () => {
   assert.equal(F.clusterWords("Subtype 0"), "Exploratory cluster 0");
   assert.equal(F.clusterWords("assigned 'cluster_0' (Subtype 1 (data-derived)) ..."), "assigned 'cluster_0' (Exploratory cluster 1) ...");
   assert.equal(F.clusterWords("cluster_1"), "Exploratory cluster 1");
+});
+
+test("the EEG scale bar and the traces use the same microvolts per pixel", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../../src/qeeg_pipeline/api/static/charts.js", import.meta.url), "utf8");
+  const trace = Number(/k = \(rowH \* ([0-9.]+)\) \/ gain/.exec(src)[1]), bar = Number(/half = rowH \* ([0-9.]+);/.exec(src)[1]);
+  assert.equal(trace, bar);                 // `gain` microvolts must be as tall as the bar labelled with `gain`
 });

@@ -42,7 +42,7 @@ class RunCancelled(RuntimeError):
 
 
 ProgressFn = Callable[[str], None]
-STAGES = ("load_model", "preprocess", "features", "model")   # reported to the progress callback in this order
+STAGES = ("load_model", "validate", "filter", "artifacts", "epochs", "features", "model")   # progress callback order
 
 
 @dataclass
@@ -117,12 +117,11 @@ def predict_subject(path: str | Path, cfg: ProjectConfig, montage: Montage, chec
     class_names = list(meta["class_names"])
     timing["load_checkpoint"] = round(time.perf_counter() - t0, 3)
 
-    step("preprocess")
     t1 = time.perf_counter()
     work = Path(work_dir) if work_dir else cfg.resolve(cfg.api.work_dir) / "infer" / uuid.uuid4().hex[:8]
     # synthetic: an explicit flag wins; otherwise the preprocessing step reads the generator's header mark
     qc: QCRecord = preprocess_recording(path, cfg, montage, out_dir=work, subject_id=subject_id,
-                                        synthetic=bool(synthetic) if synthetic is not None else False)
+                                        synthetic=bool(synthetic) if synthetic is not None else False, on_step=step)
     if qc.status != "ok":
         raise InferenceError(f"{qc.subject_id} rejected at {qc.reject_stage}: {qc.reject_reason}")
     if qc.preprocess_config_hash != meta["preprocess_config_hash"]:

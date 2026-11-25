@@ -1,5 +1,7 @@
 # FastAPI service config (Phase 11).
 host: 127.0.0.1
 port: 8000
+max_upload_mb: 500             # a 20-minute 31-channel 1000 Hz EDF is about 75 MB (54 of the study files exceed 50 MB)
+signal_excerpt_s: 60           # seconds of raw and processed signal kept with each run (git-ignored work folder); 0 = none
 watched_folder: null           # n8n watched folder, set in Phase 12
 reports_dir: reports

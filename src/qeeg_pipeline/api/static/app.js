@@ -2,10 +2,10 @@
 // Safety: banners, watermark, synthetic flag and every treatment text come from the server; the browser only
 // displays them. Nothing is inserted as markup (dom.js); the report is shown in a sandboxed frame.
 import { $, h, clear, kvGrid, table } from "./dom.js";
-import { barChart, brainMap, probabilityChart, confusionChart, spectrumChart, signalChart, matrixChart, distributionChart } from "./charts.js";
+import { barChart, brainMap, probabilityChart, confusionChart, spectrumChart, signalChart, matrixChart, distributionChart, reliabilityChart } from "./charts.js";
 import * as F from "./fmt.js";
 
-const state = { health: null, config: null, chosen: null, poll: null, labels: {}, recordingIds: new Set() };
+const state = { health: null, config: null, chosen: null, check: null, checkToken: 0, poll: null, busy: false, lastSubmit: null, labels: {}, recordingIds: new Set() };
 
 // ---------------------------------------------------------------- API
 function headers() {
@@ -96,6 +96,9 @@ async function loadConfig() {
     state.config = await api("/api/config");
     state.labels = Object.fromEntries((state.config.biotypes || []).map((b) => [b.id, b.label || b.id]));
     $("keybox").hidden = !state.config.auth_required;
+    $("drop-limit").textContent = `, up to ${state.config.max_upload_mb} MB`;
+    const need = state.config.channels || [];
+    if (need.length) $("channel-need").textContent = `The ${need.length} channels the model was trained on, matched by name: ${need.join(", ")}. Extra non-EEG channels are ignored.`;
     $("key-hint").hidden = true;
     api("/api/recordings").then((r) => { state.recordingIds = new Set((r.items || []).map((i) => i.id)); }).catch(() => {});
   } catch (e) {
@@ -106,24 +109,92 @@ async function loadConfig() {
   renderAppBanners();
 }
 
-// ---------------------------------------------------------------- view: run
-function setFile(f) {
-  const lab = $("file-label"), err = $("run-error");
-  err.hidden = true;
-  state.chosen = null;
-  if (!f) { lab.textContent = "Drop an EEG file here, or press Enter to choose one (EDF, BDF, GDF, FIF, EEGLAB .set, CSV)"; updateGo(); return; }
-  const max = state.config ? state.config.max_upload_mb : null;
-  if (max && f.size > max * 1e6) {
-    err.textContent = `The file is ${(f.size / 1e6).toFixed(1)} MB; the limit is ${max} MB.`;
-    err.hidden = false;
-  } else {
-    state.chosen = f;
-  }
-  lab.textContent = `${f.name} · ${(f.size / 1e6).toFixed(1)} MB`;
+// ---------------------------------------------------------------- analyse: file selection and validation
+const source = () => (document.querySelector('input[name="source"]:checked') || {}).value || "upload";
+
+/** POST a form with real upload progress (fetch cannot report it). Same errors as api(). */
+function uploadForm(url, fd, onProgress) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", url);
+    for (const [k, v] of Object.entries(headers())) x.setRequestHeader(k, v);
+    x.upload.addEventListener("progress", (e) => { if (e.lengthComputable && onProgress) onProgress(e.loaded, e.total); });
+    x.addEventListener("load", () => {
+      let body = {};
+      try { body = JSON.parse(x.responseText); } catch (_) { /* not JSON */ }
+      if (x.status >= 200 && x.status < 300) { resolve(Object.assign(body, { _status: x.status })); return; }
+      const d = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail || x.statusText);
+      reject(new ApiError(x.status, x.status === 401 ? "This server requires an API key (enter it under Advanced options)." : d));
+    });
+    x.addEventListener("error", () => reject(new ApiError(0, "The upload was interrupted. Check that the server is running and try again.")));
+    x.addEventListener("abort", () => reject(new ApiError(0, "The upload was stopped.")));
+    x.send(fd);
+  });
+}
+
+function showUpload(loaded, total, label) {
+  const done = total ? loaded / total : 0;
+  $("upload-state").hidden = false;
+  $("upload-bar").value = Math.round(100 * done);
+  $("upload-text").textContent = done >= 1 ? `${label}: file received, being read…` : `${label}: sent ${(loaded / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`;
+}
+
+function resetFile() {
+  state.chosen = null; state.check = null; state.checkToken = (state.checkToken || 0) + 1;
+  $("file").value = "";
+  clear($("check-result"));
+  $("upload-state").hidden = true;
+  $("run-error").hidden = true;
+  $("file-label").textContent = "Drop your recording here";
   updateGo();
 }
 
-const source = () => (document.querySelector('input[name="source"]:checked') || {}).value || "upload";
+function setFile(f) {
+  if (!f) return;
+  if (state.busy) return;
+  resetFile();
+  const max = state.config ? state.config.max_upload_mb : null;
+  $("file-label").textContent = `${f.name} · ${(f.size / 1e6).toFixed(1)} MB`;
+  if (max && f.size > max * 1e6) {
+    $("run-error").textContent = `The file is ${(f.size / 1e6).toFixed(1)} MB; the limit is ${max} MB.`;
+    $("run-error").hidden = false;
+    updateGo();
+    return;
+  }
+  state.chosen = f;
+  checkUpload();
+}
+
+/** Every chosen file is validated by the server before it can be analysed; the validation copy is deleted at once. */
+async function checkUpload() {
+  const out = clear($("check-result")), file = state.chosen, token = ++state.checkToken;
+  if (!file) return;
+  state.check = null;
+  updateGo();
+  try {
+    const fd = new FormData();
+    fd.append("file", file);
+    const r = await uploadForm("/api/validate_upload", fd, (a, b) => { if (token === state.checkToken) showUpload(a, b, "Checking"); });
+    if (token !== state.checkToken) return;
+    state.check = r;
+    const level = r.ok ? (r.warnings.length ? "warn" : "") : "bad";
+    out.append(h("div", { class: "verdict " + level },
+      h("strong", r.ok ? "Recording checked: it can be analysed." : "This recording cannot be analysed."),
+      r.reasons.length ? h("ul", { class: "plain" }, r.reasons.map((t) => h("li", t))) : null,
+      r.warnings.length ? h("ul", { class: "plain" }, r.warnings.map((t) => h("li", t))) : null));
+    if (r.format) out.append(h("h3", "Recording summary"), kvGrid([["Format", r.format], ["Duration", F.secs(r.duration_s)], ["Sampling rate", r.sfreq + " Hz"],
+      ["Channels", `${r.n_channels_matched} of ${r.n_channels_required} required`, `${r.n_channels_found} channels in the file`],
+      ["Recorded eye channel", (r.recorded_eog || []).join(", ") || "none", (r.recorded_eog || []).length ? null : "frontal channels will stand in"],
+      ["File size", `${(file.size / 1e6).toFixed(1)} MB`]]));
+  } catch (e) {
+    if (token !== state.checkToken) return;
+    const again = h("button", { type: "button", class: "secondary" }, "Check again");
+    again.addEventListener("click", checkUpload);
+    out.append(errorBox(e), h("div", { class: "actions" }, again));
+  } finally {
+    if (token === state.checkToken) { $("upload-state").hidden = true; updateGo(); }
+  }
+}
 
 function scalesOk() {
   const ok = F.SCALES.every((sc) => F.validScale($(sc.key).value, sc.max));
@@ -138,14 +209,22 @@ function updateGo() {
   $("subject-hint").hidden = F.validSubjectId(sid);
   $("drop").hidden = fromPath;
   $("path-box").hidden = !fromPath;
-  const haveInput = fromPath ? $("server-path").value.trim().length > 0 : !!state.chosen;
-  $("check").disabled = fromPath || !state.chosen || !!state.poll;
-  $("go").disabled = !haveInput || !ok || !(state.health && state.health.checkpoint_loaded) || !!state.poll;
+  $("clear-file").hidden = fromPath || !state.chosen;
+  const haveInput = fromPath ? $("server-path").value.trim().length > 0 : !!(state.chosen && state.check && state.check.ok);
+  $("go").disabled = !haveInput || !ok || !(state.health && state.health.checkpoint_loaded) || state.busy;
 }
 
+// ---------------------------------------------------------------- analyse: submission and live progress
 // The panel is built once per run; each poll only updates the heading, the stage rows and the cancel state,
 // so the Cancel button keeps its identity (and keyboard focus) while the run progresses.
 const STAGE_ICON = { pending: "○", running: "◐", done: "●", failed: "✕", cancelled: "–" };
+
+function setBusy(busy) {
+  state.busy = busy;
+  $("analyse-panel").classList.toggle("busy", busy);           // the input area is hidden while a run is active
+  document.querySelectorAll("#sample-box button, #view-recording .analyse-this").forEach((b) => { b.disabled = busy || b.dataset.off === "1"; });
+  updateGo();
+}
 
 function renderProgress(run) {
   drawSteps(F.workflowStep(run));
@@ -157,21 +236,95 @@ function renderProgress(run) {
     const cancel = h("button", { type: "button", class: "secondary", id: "cancel" }, "Cancel run");
     cancel.addEventListener("click", async () => {
       cancel.disabled = true;
-      cancel.textContent = "Cancelling…";
+      cancel.textContent = "Cancelling after the current step…";
       try { await api(`/api/runs/${run.run_id}/cancel`, { method: "POST" }); } catch (e) { box.append(errorBox(e)); }
     });
-    box.append(h("h3", { id: "progress-title" }), h("ol", { class: "stages", id: "progress-stages" }),
-      h("p", { class: "muted small" }, `Run ${run.run_id}`), cancel);
+    box.append(h("h2", { id: "progress-title" }), h("p", { id: "progress-meta", class: "muted small" }),
+      h("p", { id: "progress-now", role: "status" }), h("ol", { class: "stages", id: "progress-stages" }),
+      h("div", { id: "progress-end" }), h("div", { class: "actions" }, cancel));
   }
-  const titles = { queued: "Queued - waiting for the analysis worker", running: "Running", completed: "Completed",
-    failed: "Failed", cancelled: "Cancelled" };
+  const rows = F.stageRows(run), active = F.isActive(run), current = rows.find((s) => s.status === "running");
+  const titles = { queued: "Waiting for the analysis worker", running: "Analysing your recording", completed: "Analysis complete",
+    failed: "The analysis did not finish", cancelled: "Analysis cancelled" };
   $("progress-title").textContent = titles[run.status] || run.status;
-  clear($("progress-stages")).append(...F.stageRows(run).map((st) =>
+  const started = Date.parse(run.created_at), elapsed = active && started ? Math.max(0, (Date.now() - started) / 1000) : null;
+  $("progress-meta").textContent = `Run ${run.run_id}` + (elapsed !== null ? ` · ${Math.round(elapsed)} s elapsed` : "")
+    + ` · ${rows.filter((s) => s.status === "done").length} of ${rows.length} steps finished`;
+  const now = current ? `Now: ${current.label}. ${current.detail || ""}` : "";
+  if ($("progress-now").textContent !== now) $("progress-now").textContent = now;   // announced only when it changes
+  clear($("progress-stages")).append(...rows.map((st) =>
     h("li", { class: "stage " + st.status, "aria-current": st.status === "running" ? "step" : null },
       h("span", { class: "stage-icon", "aria-hidden": "true" }, STAGE_ICON[st.status] || "○"),
-      h("span", { class: "stage-name" }, st.label),
-      h("span", { class: "stage-time" }, st.status === "running" ? "running…" : st.seconds != null ? F.secs(st.seconds) : ""))));
-  $("cancel").hidden = !F.isActive(run);
+      h("span", { class: "stage-name" }, st.label, st.detail ? h("small", { class: "muted block" }, st.detail) : null),
+      h("span", { class: "stage-time" }, st.status === "running" ? "in progress" : st.status === "pending" ? "" : st.seconds != null ? F.secs(st.seconds) : st.status))));
+  $("cancel").hidden = !active;
+}
+
+/** Retry and start-again buttons under a run that did not finish. */
+function endActions(run) {
+  const end = clear($("progress-end"));
+  const why = (run.error || {}).detail;
+  if (why) end.append(h("div", { class: "error", role: "alert" }, why));
+  const again = state.lastSubmit ? h("button", { type: "button" }, "Try again") : null;
+  if (again) again.addEventListener("click", () => { const fn = state.lastSubmit; $("progress").hidden = true; fn(); });
+  const other = h("button", { type: "button", class: "secondary" }, "Choose another recording");
+  other.addEventListener("click", () => { $("progress").hidden = true; resetFile(); drawSteps(0); });
+  end.append(h("div", { class: "actions" }, again, other));
+}
+
+function remember(runId) {
+  try { if (runId) sessionStorage.setItem("qeeg_run", runId); else sessionStorage.removeItem("qeeg_run"); } catch (_) { /* storage blocked */ }
+}
+
+/** Poll a run until it ends. A dropped connection is retried; the run itself continues on the server. */
+function follow(runId) {
+  setBusy(true);
+  remember(runId);
+  return new Promise((resolve) => {
+    let misses = 0, stopped = false;
+    const stop = () => { stopped = true; clearTimeout(state.poll); state.poll = null; setBusy(false); resolve(); };
+    const tick = async () => {
+      let run;
+      try { run = await api(`/api/runs/${runId}`); misses = 0; } catch (e) {
+        misses += 1;
+        if (e.status !== 404 && misses < 30) {
+          const n = $("progress-now");
+          if (n) n.textContent = "Connection lost. The analysis continues on the server; reconnecting…";
+          state.poll = setTimeout(tick, 2000);
+          return;
+        }
+        $("run-error").textContent = e.message; $("run-error").hidden = false; $("progress").hidden = true; remember(null); stop(); return;
+      }
+      if (stopped) return;
+      renderProgress(run);
+      if (F.isActive(run)) { state.poll = setTimeout(tick, 1000); return; }
+      remember(null);
+      stop();
+      if (run.status === "completed") { $("progress").hidden = true; location.hash = `#/result/${run.run_id}`; }
+      else endActions(run);
+    };
+    tick();
+  });
+}
+
+/** One submission at a time: shows the processing screen, then follows the run. start() returns the accepted run. */
+async function submit(start) {
+  if (state.busy) return;
+  state.lastSubmit = () => submit(start);
+  setBusy(true);
+  $("run-error").hidden = true;
+  $("progress").hidden = true;
+  delete $("progress").dataset.run;
+  try {
+    const first = await start();
+    if (location.hash !== "#/run") location.hash = "#/run";
+    await follow(first.run_id);
+  } catch (e) {
+    $("run-error").textContent = e.message;
+    $("run-error").hidden = false;
+  } finally {
+    if (!state.poll) { $("upload-state").hidden = true; setBusy(false); }
+  }
 }
 
 function submitRequest() {
@@ -191,48 +344,27 @@ function submitRequest() {
   if (synthetic) fd.append("synthetic", "true");
   if (op) fd.append("operator", op);
   for (const [k, v] of scales) fd.append(k, v);
-  return api("/api/analyze", { method: "POST", body: fd });
+  return uploadForm("/api/analyze", fd, (a, b) => showUpload(a, b, "Uploading"));
 }
 
-async function startRun(ev) {
+const analyseSample = (id) => submit(() => api(`/api/samples/${encodeURIComponent(id)}/analyze`, { method: "POST" }));
+
+function startRun(ev) {
   ev.preventDefault();
-  const err = $("run-error");
-  err.hidden = true;
-  $("go").disabled = true;
-  try {
-    const first = await submitRequest();
-    await follow(first.run_id);
-  } catch (e) {
-    err.textContent = e.message;
-    err.hidden = false;
-  } finally {
-    updateGo();
-  }
+  submit(submitRequest);
 }
 
-function follow(runId) {
-  return new Promise((resolve) => {
-    const tick = async () => {
-      let run;
-      try { run = await api(`/api/runs/${runId}`); } catch (e) {
-        clearInterval(state.poll); state.poll = null;
-        $("run-error").textContent = e.message; $("run-error").hidden = false; resolve(); return;
-      }
-      renderProgress(run);
-      if (!F.isActive(run)) {
-        clearInterval(state.poll); state.poll = null;
-        updateGo();
-        if (run.status === "completed") location.hash = `#/result/${run.run_id}`;
-        else {
-          const b = bannerList(F.runBanners(run, state.config));
-          if (b) $("progress").append(b);
-        }
-        resolve();
-      }
-    };
-    state.poll = setInterval(tick, 1000);
-    tick();
-  });
+/** After a reload, pick up the run this tab started if it is still going; otherwise forget it. */
+async function recoverRun() {
+  let id = null;
+  try { id = sessionStorage.getItem("qeeg_run"); } catch (_) { return; }
+  if (!id || !/^[a-f0-9]{1,24}$/.test(id)) return;
+  try {
+    const run = await api(`/api/runs/${id}`);
+    if (!F.isActive(run)) { remember(null); return; }
+    location.hash = "#/run";
+    follow(id);
+  } catch (_) { remember(null); }
 }
 
 // ---------------------------------------------------------------- shared: tabs, report buttons
@@ -315,6 +447,113 @@ function recordingLink(subject) {
   return subject && state.recordingIds.has(subject) ? h("a", { href: `#/recording/${subject}` }, "Open this recording in the Signal Explorer") : null;
 }
 
+// ---------------------------------------------------------------- EEG signal viewer (recordings and run excerpts)
+const FRONTAL = ["Fp1", "Fp2", "F3", "F4", "Fz", "F7", "F8"];
+
+/** opts: {id, channels, hasProcessed, load(URLSearchParams) -> signal}. Raw and processed traces with channel,
+ *  window and amplitude controls. */
+function signalViewer(opts) {
+  const st = { kind: "raw", t0: 0, dur: 10, gain: 200, total: null, channels: opts.channels.slice(0, 8) };
+  const chart = h("div", { class: "signal-box" }), note = h("p", { class: "muted small", role: "status" });
+  const kind = h("select", { id: "sv-kind" }, [h("option", { value: "raw" }, "Raw as recorded"), opts.hasProcessed ? h("option", { value: "processed" }, "After preprocessing") : null]);
+  const dur = h("select", { id: "sv-dur" }, [5, 10, 20, 30].map((x) => h("option", { value: x }, `${x} s`)));
+  dur.value = "10";
+  const gain = h("select", { id: "sv-gain" }, [25, 50, 100, 200, 500].map((x) => h("option", { value: x }, `±${x} µV`)));
+  gain.value = "200";
+  const t0 = h("input", { id: "sv-t0", type: "number", min: "0", step: "5", value: "0" });
+  const prev = h("button", { type: "button", class: "secondary" }, "◀ Earlier"), next = h("button", { type: "button", class: "secondary" }, "Later ▶");
+  const boxes = opts.channels.map((c) => h("input", { type: "checkbox", value: c, checked: st.channels.includes(c) }));
+  const chans = h("div", { class: "chanlist", role: "group", "aria-label": "channels" }, opts.channels.map((c, i) => h("label", { class: "inline" }, boxes[i], c)));
+  let token = 0;
+  async function load() {
+    const my = ++token;
+    if (!st.channels.length) { clear(chart).append(empty("Select at least one channel.")); return; }
+    if (!chart.firstChild) chart.append(loading("Loading signal…"));
+    try {
+      const sig = await opts.load(new URLSearchParams({ kind: st.kind, channels: st.channels.join(","), t0: String(st.t0), dur: String(st.dur) }));
+      if (my !== token) return;
+      st.total = sig.total_s;
+      note.textContent = `${sig.note}. Showing ${sig.t0.toFixed(0)}–${(sig.t0 + sig.dur_s).toFixed(0)} s of ${sig.total_s.toFixed(0)} s.`;
+      clear(chart).append(signalChart(sig, { gain: st.gain, title: `${st.kind} EEG, ${opts.id}`, caption: sig.kind === "raw" ? "" : "Dashed lines mark the start of each kept epoch." }));
+    } catch (e) { if (my === token) clear(chart).append(errorBox(e)); }
+  }
+  const setStart = (v) => { st.t0 = F.clampWindow(v, st.dur, st.total); t0.value = String(Math.round(st.t0)); load(); };
+  boxes.forEach((cb) => cb.addEventListener("change", () => { st.channels = boxes.filter((b) => b.checked).map((b) => b.value); load(); }));
+  kind.addEventListener("change", () => {                       // cleaned signal is much smaller than raw: rescale with it
+    st.kind = kind.value; st.t0 = 0; t0.value = "0"; st.gain = st.kind === "processed" ? 50 : 200; gain.value = String(st.gain); load();
+  });
+  dur.addEventListener("change", () => { st.dur = Number(dur.value); setStart(st.t0); });
+  gain.addEventListener("change", () => { st.gain = Number(gain.value); load(); });
+  t0.addEventListener("change", () => setStart(Number(t0.value) || 0));
+  prev.addEventListener("click", () => setStart(st.t0 - st.dur));
+  next.addEventListener("click", () => setStart(st.t0 + st.dur));
+  const quick = (label, list) => {
+    const b = h("button", { type: "button", class: "secondary small-button" }, label);
+    b.addEventListener("click", () => { boxes.forEach((x) => { x.checked = list.includes(x.value); }); st.channels = opts.channels.filter((c) => list.includes(c)); load(); });
+    return b;
+  };
+  load();
+  return h("div",
+    h("div", { class: "viewer-controls" }, h("label", { for: "sv-kind" }, "Signal", kind), h("label", { for: "sv-dur" }, "Window", dur),
+      h("label", { for: "sv-gain" }, "Amplitude", gain), h("label", { for: "sv-t0" }, "Start (s)", t0), prev, next),
+    chart, note,
+    h("details", { class: "explain" }, h("summary", "Choose channels"), h("div",
+      h("div", { class: "actions" }, quick("First 8", opts.channels.slice(0, 8)), quick("Frontal", FRONTAL), quick("All", opts.channels)), chans)));
+}
+
+/** Seven different questions that are never folded into one confidence number. */
+function reliabilityTable(run, val) {
+  const p = run.prediction || {}, qc = p.qc || {}, cal = (val && val.calibration) || {}, c = (val && val.clusters) || {};
+  const chosen = (c.solutions || []).find((x) => x.k === c.chosen_k);
+  const total = qc.epochs_total, dropped = qc.epochs_dropped;
+  const interp = Array.isArray(qc.channels_interpolated) ? qc.channels_interpolated : Object.keys(qc.channels_interpolated || {});
+  const rows = [
+    ["Signal quality", "Observed", qc.status === "ok" ? "Passed automatic checks" : String(qc.status || "unknown"),
+      `${dropped ?? "—"} of ${total ?? "—"} epochs rejected; ${interp.length} channel(s) interpolated; ${(qc.ica_removed || []).length} artefact component(s) removed. Passing automatic checks does not prove the signal is free of artefact.`],
+    ["Model score", "Model output", F.pct(p.model_confidence), "The network's own score for its output among the available classes. It is not the chance that anything is true about the person."],
+    ["Calibration", "Validation", cal.ece_raw != null ? `ECE ${F.num(cal.ece_raw)} (${F.num(cal.ece_calibrated)} after scaling), n = ${cal.n}` : "Not available",
+      "Measured against cluster labels on a small held-out set, so the score must not be read as a reliable measure of certainty."],
+    ["Cluster assignment", "Model output", words(p.predicted_subtype || "—"), "Which exploratory cluster the model chose. The clusters were defined from this study's own EEG features."],
+    ["Cluster stability", "Validation", val && val.structure_validated === false ? "Did not pass" : val && val.structure_validated ? "Passed the study's checks" : "Not available",
+      chosen ? `For k = ${c.chosen_k}: split-half r ${F.num(chosen.split_half_r, 2)}, p against the null ${F.num(chosen.p_null)}. Rule: ${c.criteria}.` : "No stability result is available."],
+    ["Independent validation", "Validation", "None", "No external data set, clinician labels or outcome measure has been used."],
+    ["Clinical validity", "Clinical interpretation", "Not established", "Judging what a finding means for a person remains with a qualified professional, using the full clinical picture."],
+  ];
+  return table([{ label: "Question", get: (r) => r[0] }, { label: "Kind", get: (r) => kindTag(r[1]) }, { label: "Status", get: (r) => h("strong", r[2]) },
+    { label: "What it means and does not mean", get: (r) => r[3] }], rows, { label: "reliability, seven separate questions", cls: "reliability" });
+}
+
+function performanceCharts(val) {
+  const tested = (val.models || []).filter((m) => m.test_macro_f1 != null);
+  const out = h("div", { class: "cols" });
+  if (tested.length) out.append(h("div", h("h4", "Held-out macro-F1 with 95 % interval"),
+    barChart(tested.map((m) => ({ label: m.model, value: m.test_macro_f1, lo: m.test_ci ? m.test_ci[0] : undefined, hi: m.test_ci ? m.test_ci[1] : undefined, highlight: m.kind === "fusion" })),
+      { max: 1, ref: val.chance, refLabel: "chance", title: "held-out macro-F1 with 95 % bootstrap interval", labelWidth: 150, caption: `Whiskers: 95 % bootstrap interval over ${val.n_test} participants. The highlighted bar is the deep fusion model.` })));
+  const bins = val.calibration && val.calibration.reliability;
+  if (bins) out.append(h("div", h("h4", "Calibration on held-out participants"), reliabilityChart(bins, { title: "calibration: stated score against observed agreement" })));
+  return out;
+}
+
+const KIND_CLASS = { Observed: "observed", "Model output": "model", Validation: "validation", "Clinical interpretation": "clinical" };
+function kindTag(kind) {
+  return h("span", { class: "kind " + KIND_CLASS[kind] }, kind);
+}
+function section(title, kind) {
+  return h("div", { class: "section-head" }, h("h2", title), kindTag(kind));
+}
+
+/** Absolute band power from the cleaned mean spectrum (trapezoid over each band), µV². */
+function absoluteBandPower(psd, bands) {
+  return bands.map(({ name, lo, hi }) => {
+    let sum = 0;
+    for (let i = 1; i < psd.freqs_hz.length; i++) {
+      const a = psd.freqs_hz[i - 1], b = psd.freqs_hz[i];
+      if (a >= lo && b <= hi) sum += (b - a) * (psd.psd_uv2_hz[i] + psd.psd_uv2_hz[i - 1]) / 2;
+    }
+    return { name, lo, hi, power: sum };
+  });
+}
+
 // ---------------------------------------------------------------- view: result
 const MODEL_EXPLAINED = "The model has three branches that are combined: a convolutional network (CNN) reads the short EEG segments, "
   + "a graph network (GCN) reads connectivity between cortical regions, and a Transformer relates the segments to each other. "
@@ -340,6 +579,8 @@ function measureBlock(m, finding, open) {
     h("summary", h("span", { class: "finding-title" }, m.title),
       h("span", { class: "finding-pos" }, m.reference ? `percentile ${m.reference.percentile.toFixed(0)}` : "no comparison")),
     h("div", { class: "inner" }, h("p", finding.statement),
+      h("dl", { class: "explain-list" }, [["Where", finding.where], ["Supporting feature", `${m.title.toLowerCase()}, mean over cortical regions${m.band_hz ? `, ${m.band_hz[0]}–${m.band_hz[1]} Hz` : ""}`],
+        ["Why it is reported", finding.why], ["Limitations", finding.limitations]].filter(([, v]) => v).map(([k, v]) => h("div", h("dt", k), h("dd", v)))),
       h("div", { class: "cols" }, h("div", h("h4", "Where it sits among the comparison participants"), distributionChart(m)),
         h("div", h("h4", "What this measure is"), h("p", { class: "small" }, m.explanation),
           m.band_hz ? h("p", { class: "small muted" }, `Frequency band: ${m.band_hz[0]}–${m.band_hz[1]} Hz.`) : null)),
@@ -391,7 +632,7 @@ async function viewResult(arg, tab) {
   root.append(statusStrip([
     { name: "This analysis", state: "Completed", level: "ok", detail: "Every processing step finished." },
     { name: "Model output", state: "Produced, exploratory", level: "idle", detail: "An output is not a verified finding." },
-    { name: "Scientific validation", state: science.state, level: science.level, detail: "See Model & reliability." }]));
+    { name: "Scientific validation", state: science.state, level: science.level, detail: "See the Reliability & model tab." }]));
 
   const missing = () => empty(evError || (ev && ev.unavailable_reason) || "Observations could not be computed for this run.");
   const findingById = obs ? Object.fromEntries(obs.findings.map((f) => [f.id, f])) : {};
@@ -400,10 +641,14 @@ async function viewResult(arg, tab) {
   const linkTo = (id, label) => { const x = h("button", { type: "button", class: "linklike" }, label); x.addEventListener("click", go(id)); return x; };
 
   const summary = (panel) => {
+    const first = obs && (findingById[obs.key_findings[0]] || null);
+    panel.append(h("div", { class: "primary-finding" }, kindTag("Observed"),
+      h("p", { class: "primary-text" }, first ? first.statement : obs ? obs.headline : "Observations could not be computed for this run."),
+      h("p", { class: "muted small" }, "Recording ", h("strong", p.subject_id || "—"), ` · analysed ${F.utc(run.created_at)}. This is the measure furthest from the middle of the comparison group, not a finding of illness.`)));
     panel.append(h("h2", "What was analysed"), h("p", `A ${qc.duration_s != null ? F.secs(qc.duration_s) : ""} resting EEG recording `
       + `(${(p.channels || []).length || "—"} channels, ${qc.sfreq_in ?? "—"} Hz, analysed at ${qc.sfreq_out ?? "—"} Hz). `
       + `${p.n_epochs ?? "—"} clean 2-second segments were used; ${qc.epochs_dropped ?? "—"} of ${qc.epochs_total ?? "—"} were rejected as artefact.`));
-    panel.append(h("h2", "What was measured"));
+    panel.append(section("What was measured", "Observed"));
     if (obs) {
       panel.append(h("p", obs.headline));
       const keys = obs.key_findings.map((id) => findingById[id]).filter(Boolean);
@@ -411,20 +656,36 @@ async function viewResult(arg, tab) {
       if (obs.reference) panel.append(h("p", { class: "muted small" }, "Compared with " + obs.reference.description + " A difference is not an abnormality."));
       panel.append(h("p", linkTo("findings", "See the supporting evidence")));
     } else panel.append(missing());
-    panel.append(h("h2", "Model output (exploratory)"), h("div", { class: "result-head" }, h("div", { class: "assign" }, outputName),
+    panel.append(section("Model output (exploratory)", "Model output"), h("div", { class: "result-head" }, h("div", { class: "assign" }, outputName),
       h("div", { class: "muted" }, `Classifier probability ${F.pct(p.model_confidence)}. This is not clinical certainty.`
         + (derived ? " The cluster has no clinical label and is not a psychiatric subtype." : ""))));
-    panel.append(h("h2", "How reliable is this?"), val && val.available
+    panel.append(section("How reliable is this?", "Validation"), val && val.available
       ? h("div", { class: "verdict warn" }, h("strong", val.summary), h("ul", { class: "plain" }, val.statements.slice(0, 3).map((t) => h("li", t))),
         linkTo("model", "Validation detail"))
       : empty("Validation results are not available. Treat the model output as unvalidated."));
     if (obs) {
-      panel.append(h("h2", "Before interpreting"), considerationList(obs.considerations.slice(0, 2)),
+      panel.append(section("Before interpreting", "Clinical interpretation"), considerationList(obs.considerations.slice(0, 2)),
         h("p", linkTo("review", `All ${obs.considerations.length} review considerations`)));
     }
     panel.append(h("p", { class: "diagnosis" }, h("strong", "Clinical diagnosis: not provided. "),
       "The application does not diagnose and does not recommend or select a treatment."),
     h("div", { class: "actions" }, h("a", { href: `#/reports/${run.run_id}`, class: "button" }, "View full report"), pdfButton(run.run_id)));
+  };
+
+  const signalTab = (panel) => {
+    panel.append(section("The signal behind this result", "Observed"));
+    const box = h("div", loading("Looking for the signal…"));
+    panel.append(box);
+    const chans = p.channels || [];
+    const runLoad = (q) => api(`/api/runs/${run.run_id}/signal?${q}`);
+    runLoad(new URLSearchParams({ kind: "raw", channels: chans.slice(0, 1).join(","), dur: "1" })).then(() => {
+      clear(box).append(signalViewer({ id: p.subject_id, channels: chans, hasProcessed: true, load: runLoad }));
+    }).catch((e) => {
+      if (e.status === 404 && state.recordingIds.has(p.subject_id)) {
+        clear(box).append(signalViewer({ id: p.subject_id, channels: chans, hasProcessed: true,
+          load: (q) => api(`/api/recordings/${encodeURIComponent(p.subject_id)}/signal?${q}`) }));
+      } else clear(box).append(e.status === 404 ? empty("No signal was kept for this run. The uploaded file is deleted after analysis; runs made now keep a short excerpt.") : errorBox(e));
+    });
   };
 
   const findings = (panel) => {
@@ -437,12 +698,18 @@ async function viewResult(arg, tab) {
   };
 
   const spectral = (panel) => {
+    const bands = (obs ? obs.measures : []).filter((m) => m.band_hz).map((m) => ({ name: m.id.replace("rel_", ""), lo: m.band_hz[0], hi: m.band_hz[1] }));
     if (qc.psd_before && qc.psd_after) {
-      panel.append(h("h2", "Power spectrum before and after cleaning"),
+      panel.append(section("Power spectrum before and after cleaning", "Observed"),
         spectrumChart([{ label: "before cleaning", freqs: qc.psd_before.freqs_hz, values: qc.psd_before.psd_uv2_hz },
-          { label: "after cleaning", freqs: qc.psd_after.freqs_hz, values: qc.psd_after.psd_uv2_hz }], { xmax: 50, title: "mean channel power spectrum before and after cleaning" }),
+          { label: "after cleaning", freqs: qc.psd_after.freqs_hz, values: qc.psd_after.psd_uv2_hz }], { xmax: 50, bands, title: "mean channel power spectrum before and after cleaning" }),
         h("p", { class: "muted small" }, "Mean over channels. The difference shows what bad-channel handling, artefact removal and epoch rejection changed."));
     } else panel.append(empty("No spectrum was stored for this run."));
+    if (bands.length && qc.psd_after) {
+      panel.append(h("h2", "Absolute band power after cleaning"), table([{ label: "Band", get: (x) => x.name }, { label: "Range (Hz)", get: (x) => `${x.lo}–${x.hi}` },
+        { label: "Power (µV²)", get: (x) => x.power.toPrecision(3), cls: "num" }], absoluteBandPower(qc.psd_after, bands), { label: "absolute band power" }),
+      h("p", { class: "muted small" }, "Integrated from the mean spectrum over the scalp channels. It depends on amplitude, reference and electrode contact, so it is not compared between people here."));
+    }
     const lobes = p.band_power_by_region || {};
     if (Object.keys(lobes).length) {
       const bands = Object.keys(Object.values(lobes)[0] || {});
@@ -486,14 +753,17 @@ async function viewResult(arg, tab) {
 
   const model = (panel) => {
     const pv = run.provenance || {};
-    panel.append(h("h2", "Model output"), h("p", outputName + `, classifier probability ${F.pct(p.model_confidence)}.`),
+    panel.append(h("h2", "How much weight can this carry?"), h("p", { class: "muted" }, "Seven separate questions. They are deliberately not combined into one confidence figure."),
+      reliabilityTable(run, val));
+    panel.append(section("Model output", "Model output"), h("p", outputName + `, classifier probability ${F.pct(p.model_confidence)}.`),
       probabilityChart(F.sortedProbabilities(p.class_probabilities), p.predicted_subtype, labelOf),
       kvGrid([["Checkpoint", p.checkpoint_id, pv.checkpoint_sha256 ? "SHA-256 " + F.shortHash(pv.checkpoint_sha256, 16) : null],
         ["Training labels", pv.label_provenance || (val && val.label_provenance)], ["Segments combined", p.n_epochs, p.aggregation],
         ["Temperature scaling", p.temperature ? p.temperature.toFixed(2) : null]]),
       explain("What do the CNN, GCN and Transformer do?", MODEL_EXPLAINED));
-    panel.append(h("h2", "Validation and reliability"));
+    panel.append(section("Validation evidence", "Validation"));
     if (val && val.available) {
+      panel.append(performanceCharts(val));
       panel.append(h("div", { class: "verdict warn" }, h("strong", val.summary), h("ul", { class: "plain" }, val.statements.map((t) => h("li", t)))));
       if (val.calibration && val.calibration.ece_raw != null) panel.append(h("p", `Calibration on ${val.calibration.n} held-out participants: expected calibration error `
         + `${F.num(val.calibration.ece_raw)} before and ${F.num(val.calibration.ece_calibrated)} after temperature scaling. Do not read the probability as a precise likelihood.`),
@@ -537,9 +807,10 @@ async function viewResult(arg, tab) {
       ["Time", `total ${F.secs(t.total)} (analysis ${F.secs(t.predict)}, record ${F.secs(t.recommend)}, report ${F.secs(t.report)})`]]));
   };
 
-  tabs = tabset([{ id: "summary", label: "Summary", render: summary }, { id: "findings", label: "Findings & evidence", render: findings },
+  tabs = tabset([{ id: "summary", label: "Summary", render: summary }, { id: "signal", label: "EEG signal", render: signalTab },
+    { id: "findings", label: "Findings & evidence", render: findings },
     { id: "spectral", label: "Spectral", render: spectral }, { id: "connectivity", label: "Connectivity", render: connectivity },
-    { id: "features", label: "Features", render: features }, { id: "model", label: "Model & reliability", render: model },
+    { id: "features", label: "Features", render: features }, { id: "model", label: "Reliability & model", render: model },
     { id: "review", label: "Review & interpretation", render: review }, { id: "record", label: "Record", render: record }],
   tab, (id) => history.replaceState(null, "", `#/result/${run.run_id}${id === "summary" ? "" : "/" + id}`));
   root.append(tabs.element);
@@ -880,11 +1151,11 @@ function discoveryPanel(o, panel) {
   if (!d) { panel.append(empty("No subtype discovery was run for this model.")); return; }
   const ok = d.structure_validated;
   panel.append(h("p", { class: ok ? "" : "verdict warn", role: ok ? null : "status" }, ok ? `The cluster structure passed the validity checks (k = ${d.chosen_k}).`
-    : `No number of clusters passed the validity checks (${d.criteria}). k = ${d.chosen_k} was used only so the pipeline can run: read every subtype as unconfirmed.`),
+    : `k = ${d.chosen_k} is used only so the pipeline can run; no number of clusters passed the checks. Read every cluster as unconfirmed.`),
   table([{ label: "k", get: (r) => r.k, cls: "num" }, { label: "Silhouette", get: (r) => F.num(r.silhouette), cls: "num" },
     { label: "Null mean", get: (r) => F.num(r.silhouette_null_mean), cls: "num" }, { label: "p vs null", get: (r) => F.num(r.p_null), cls: "num" },
     { label: "Split-half r", get: (r) => F.num(r.split_half_r, 2), cls: "num" }], d.solutions || [], { label: "cluster validity by k" }),
-  h("p", { class: "muted small" }, d.caveat),
+  h("p", { class: "muted small" }, words(d.caveat)),
   h("p", { class: "muted small" }, `Development set ${d.n_development}, held-out test set ${d.n_test} (drawn before any clustering).`));
   if ((d.associations || []).length) {
     panel.append(h("h3", "Independent behavioural comparison (exploratory)"),
@@ -903,7 +1174,8 @@ function evaluationSummary(o) {
   if (!rows.length) return empty("No model results are available.");
   return h("div",
     barChart(rows.map((m) => ({ label: m.model, value: m.cv_macro_f1, lo: m.cv_macro_f1 - (m.cv_macro_f1_sd || 0), hi: m.cv_macro_f1 + (m.cv_macro_f1_sd || 0), highlight: m.kind === "fusion" })),
-      { max: 1, ref: (o.chance || {}).macro_f1_guessing, refLabel: "chance", title: "cross-validated macro-F1 (mean ± sd over folds)" }),
+      { max: 1, ref: (o.chance || {}).macro_f1_guessing, refLabel: "chance", title: "cross-validated macro-F1 (mean ± sd over folds)",
+        caption: "Bars: cross-validation on the development participants (mean ± sd over folds). Held-out results are in the table." }),
     table([{ label: "Model", get: (m) => m.model }, { label: "CV macro-F1", get: (m) => F.num(m.cv_macro_f1), cls: "num" },
       { label: "Held-out macro-F1", get: (m) => (m.test_macro_f1 === null || m.test_macro_f1 === undefined ? null : F.num(m.test_macro_f1)), cls: "num" }], rows, { label: "model comparison" }),
     h("p", { class: "muted small" }, `Fusion model on the held-out participants: ${F.num(pe.macro_f1)} ${F.ci(pe.ci_low, pe.ci_high)} (n = ${pe.n}). Labels come from the same EEG features, so a score measures re-learning of the clustering, not clinical truth.`));
@@ -911,29 +1183,25 @@ function evaluationSummary(o) {
 
 // ---------------------------------------------------------------- overview
 async function viewOverview() {
-  const root = clear($("view-overview"));
-  root.append(h("section", { class: "hero" },
-    h("h1", { tabindex: "-1", class: "view-title" }, "Resting-state qEEG research framework"),
-    h("p", { class: "lede" }, "An EEG-based research framework for exploring neurophysiological patterns through signal processing, feature analysis, and computational modelling."),
-    h("div", { class: "actions" }, h("a", { href: "#/run", class: "button" }, "Start EEG Analysis"),
-      h("a", { href: "#/recordings", class: "button secondary" }, "Browse Recordings"))), loading());
+  renderSampleBox();
+  const root = $("home-info");
+  clear(root).append(loading("Loading the study overview…"));
   let o, v = null, runs = [];
   try {
     [o, v, runs] = await Promise.all([api("/api/overview"), api("/api/validation").catch(() => null),
       api("/api/runs?limit=20").then((r) => r.runs).catch(() => [])]);
-  } catch (e) { root.lastChild.remove(); root.append(errorBox(e)); return; }
-  root.lastChild.remove();
+  } catch (e) { clear(root).append(errorBox(e)); return; }
   const columns = h("div", { class: "overview-grid" });
-  root.append(columns);
+  clear(root).append(columns);
   if (o.available) {
     const f = o.features || {}, dur = (o.inventory || {}).duration_s;
-    const rows = [["Data", o.synthetic ? `${o.dataset} (SYNTHETIC recordings)` : `${String(o.dataset).toUpperCase()} resting-state EEG`],
+    const rows = [["Study data", o.synthetic ? `${o.dataset} (SYNTHETIC recordings)` : `${String(o.dataset).toUpperCase()} resting-state EEG`],
       ["Recordings in the study", `${f.n_ok ?? o.n_subjects}${o.n_test ? ` (${o.n_test} held out for testing)` : ""}`],
       ["Recording", `${o.n_channels} channels, analysed at ${o.sfreq_hz ?? "—"} Hz${dur ? `, median ${(dur.median / 60).toFixed(0)} minutes` : ""}`],
       ["Diagnostic labels", o.label_provenance === "cluster_derived" ? "None. Groups were derived from the EEG itself." : o.label_provenance]];
-    columns.append(h("section", { "aria-labelledby": "ov-data" }, h("h2", { id: "ov-data" }, "Dataset"),
+    columns.append(h("section", { "aria-labelledby": "ov-data" }, h("h2", { id: "ov-data" }, "What the model learned from"),
       h("dl", { class: "facts-list" }, rows.map(([k, val]) => h("div", h("dt", k), h("dd", val ?? "—"))))));
-  } else columns.append(h("section", h("h2", "Dataset"), empty(o.reason)));
+  } else columns.append(h("section", h("h2", "Study data"), empty(o.reason)));
   columns.append(h("section", { "aria-labelledby": "ov-status" }, h("h2", { id: "ov-status" }, "Research status"),
     statusStrip(F.researchStatus(state.health, runs, v)), h("p", h("a", { href: "#/advanced/validation" }, "View the validation evidence"))));
 }
@@ -946,69 +1214,43 @@ function drawSteps(current) {
 }
 
 async function renderSampleBox() {
-  if (!state.poll) drawSteps(0);
-  const box = clear($("sample-box"));
+  const box = $("sample-box");
+  if (box.dataset.ready === "1") return;
   let s;
   try { s = await api("/api/samples"); } catch (_) { box.hidden = true; return; }
-  const items = s.items || [];
+  const items = (s.items || []).filter((i) => !/rejected/.test(i.split));
   box.hidden = !s.available || !items.length;
-  $("go").classList.toggle("secondary", !box.hidden);
   if (box.hidden) return;
-  const sel = h("select", { id: "sample-id" }, h("option", { value: "" }, "Choose a recording…"), items.map((i) => h("option", { value: i.id }, `${i.id} · ${i.split}`)));
+  box.dataset.ready = "1";
+  const sel = h("select", { id: "sample-id" }, h("option", { value: "" }, "Choose a sample…"), items.map((i) => h("option", { value: i.id }, `${i.id} · ${i.split}`)));
   const info = h("div", { role: "status" });
-  const btn = h("button", { type: "button", disabled: true }, "Analyse this recording");
-  const msg = h("p", { class: "error", role: "alert", hidden: true });
+  const btn = h("button", { type: "button", class: "secondary", disabled: true, dataset: { off: "1" } }, "Analyse sample");
+  const off = (v) => { btn.disabled = v || state.busy; btn.dataset.off = v ? "1" : "0"; };
   let token = 0;
   sel.addEventListener("change", async () => {
     const my = ++token, id = sel.value;
-    clear(info); btn.disabled = true; msg.hidden = true;
-    if (!state.poll) { $("progress").hidden = true; drawSteps(id ? 1 : 0); }
+    clear(info); off(true);
     if (!id) return;
-    info.append(loading("Reading the recording's quality-control record…"));
+    info.append(loading("Reading the quality-control record…"));
     try {
       const d = await api(`/api/recordings/${encodeURIComponent(id)}`);
       if (my !== token) return;
       const qc = d.qc || {}, ok = qc.status === "ok";
       clear(info).append(h("div", { class: "verdict " + (ok ? "" : "warn") },
-        h("strong", ok ? "Passed quality control in the study processing." : `Quality control: ${qc.status || "not processed"}. ${qc.reject_reason || ""}`)),
-      qc.status ? kvGrid([["Duration", F.secs(qc.duration_s)], ["Channels", `${d.channels.length} required channels`],
-        ["Sampling rate", `${qc.sfreq_in} Hz`], ["Clean epochs", `${qc.epochs_kept} (${qc.epochs_dropped} rejected of ${qc.epochs_total})`],
-        ["Used in model development", d.split === "held-out test" ? "No, held out" : d.split === "development" ? "Yes: expect an optimistic output" : "No"]]) : "",
-      h("p", h("a", { href: `#/recording/${id}` }, "Inspect the signal first")));
-      btn.disabled = false;
+        h("strong", ok ? "Passed quality control in the study processing." : `Quality control: ${qc.status || "not processed"}. ${qc.reject_reason || ""}`)));
+      if (qc.status) info.append(h("dl", { class: "facts-list compact" }, [["Duration", F.secs(qc.duration_s)], ["Sampling rate", `${qc.sfreq_in} Hz`],
+        ["Channels", `${d.channels.length} required channels`], ["Clean epochs", `${qc.epochs_kept} (${qc.epochs_dropped} rejected of ${qc.epochs_total})`],
+        ["In model development", d.split === "held-out test" ? "No, held out" : d.split === "development" ? "Yes: expect an optimistic output" : "No"]]
+        .map(([k, v]) => h("div", h("dt", k), h("dd", v)))));
+      info.append(h("p", h("a", { href: `#/recording/${id}` }, "Inspect the signal first")));
+      off(!ok);
     } catch (e) { if (my === token) clear(info).append(errorBox(e)); }
   });
-  btn.addEventListener("click", async () => {
-    msg.hidden = true; btn.disabled = true;
-    try {
-      const run = await api(`/api/samples/${encodeURIComponent(sel.value)}/analyze`, { method: "POST" });
-      await follow(run.run_id);
-    } catch (e) { msg.textContent = e.message; msg.hidden = false; } finally { btn.disabled = !sel.value; }
-  });
-  box.append(h("h2", "Choose a study recording"),
-    h("p", { class: "muted small" }, "Recordings are listed by pseudonymous identifier. Analysis takes about half a minute on a laptop."),
-    h("label", { for: "sample-id", class: "inline" }, "Recording ", sel), info, h("div", { class: "actions" }, btn), msg);
-}
-
-// ---------------------------------------------------------------- upload check
-async function checkUpload() {
-  const out = clear($("check-result"));
-  if (!state.chosen) return;
-  const btn = $("check");
-  btn.disabled = true; btn.textContent = "Checking…";
-  try {
-    const fd = new FormData();
-    fd.append("file", state.chosen);
-    const r = await api("/api/validate_upload", { method: "POST", body: fd });
-    const level = r.ok ? (r.warnings.length ? "warn" : "") : "bad";
-    out.append(h("div", { class: "verdict " + level },
-      h("strong", r.ok ? "This recording can be analysed." : "This recording cannot be analysed."),
-      r.reasons.length ? h("ul", { class: "plain" }, r.reasons.map((t) => h("li", t))) : null,
-      r.warnings.length ? h("ul", { class: "plain" }, r.warnings.map((t) => h("li", t))) : null),
-    r.format ? kvGrid([["Format", r.format], ["Sampling rate", r.sfreq + " Hz"], ["Duration", F.secs(r.duration_s)],
-      ["Channels matched", `${r.n_channels_matched} of ${r.n_channels_required} required (${r.n_channels_found} in the file)`],
-      ["Recorded EOG", (r.recorded_eog || []).join(", ") || "none (a frontal-channel proxy is used)"]]) : "");
-  } catch (e) { out.append(errorBox(e)); } finally { btn.textContent = "Check this file"; updateGo(); }
+  btn.addEventListener("click", () => analyseSample(sel.value));
+  clear(box).append(h("h2", "Or explore a sample recording"),
+    h("p", { class: "muted small" }, `Recordings of the study (${String(s.dataset).toUpperCase()}), listed by pseudonymous identifier.`),
+    h("label", { for: "sample-id" }, "Sample recording", sel), info, h("div", { class: "actions" }, btn),
+    h("p", { class: "small" }, h("a", { href: "#/recordings" }, "Browse all recordings")));
 }
 
 // ---------------------------------------------------------------- recordings
@@ -1041,8 +1283,6 @@ async function viewRecordings() {
   draw();
 }
 
-const FRONTAL = ["Fp1", "Fp2", "F3", "F4", "Fz", "F7", "F8"];
-
 async function viewRecording(id) {
   const root = clear($("view-recording"));
   if (!id) { root.append(card("Recording", empty("Choose a recording on the Recordings screen."))); return; }
@@ -1052,64 +1292,14 @@ async function viewRecording(id) {
   root.lastChild.remove();
   const qc = d.qc || {};
   root.append(h("h1", { tabindex: "-1", class: "view-title" }, "Recording ", h("code", d.id)));
-  const go = h("button", { type: "button" }, "Analyse this recording"), msg = h("p", { class: "error", role: "alert", hidden: true });
-  go.addEventListener("click", async () => {
-    msg.hidden = true; go.disabled = true;
-    try {
-      const run = await api(`/api/samples/${encodeURIComponent(d.id)}/analyze`, { method: "POST" });
-      location.hash = "#/run";
-      await follow(run.run_id);
-    } catch (e) { msg.textContent = e.message; msg.hidden = false; } finally { go.disabled = false; }
-  });
+  const go = h("button", { type: "button", class: "analyse-this", disabled: state.busy }, "Analyse this recording");
+  go.addEventListener("click", () => { location.hash = "#/run"; analyseSample(d.id); });
   root.append(kvGrid([["Split", d.split, d.split === "held-out test" ? "not seen in training" : null], ["Quality control", qc.status || "not processed", qc.reject_reason],
     ["Duration", qc.duration_s != null ? F.secs(qc.duration_s) : null], ["Clean epochs", qc.epochs_kept != null ? `${qc.epochs_kept} of ${qc.epochs_total}` : null],
-    ["Exploratory cluster", d.group ? F.clusterWords(d.group) : null, "data-derived, not validated"]]), h("div", { class: "actions" }, go), msg);
+    ["Exploratory cluster", d.group ? F.clusterWords(d.group) : null, "data-derived, not validated"]]), h("div", { class: "actions" }, go));
 
-  // signal viewer
-  const state_ = { kind: "raw", t0: 0, dur: 10, gain: 200, total: null, channels: d.channels.slice(0, 8) };
-  const chart = h("div", { "aria-live": "polite" }), note = h("p", { class: "muted small" });
-  const kind = h("select", { id: "sv-kind", "aria-label": "signal type" }, [h("option", { value: "raw" }, "Raw as recorded"), d.has_processed ? h("option", { value: "processed" }, "After preprocessing") : null]);
-  const dur = h("select", { id: "sv-dur", "aria-label": "window length" }, [5, 10, 20, 30].map((x) => h("option", { value: x }, `${x} s`)));
-  dur.value = "10";
-  const gain = h("select", { id: "sv-gain", "aria-label": "vertical scale" }, [25, 50, 100, 200, 500].map((x) => h("option", { value: x }, `±${x} µV`)));
-  gain.value = "200";
-  const t0 = h("input", { id: "sv-t0", type: "number", min: "0", step: "5", value: "0", "aria-label": "start time in seconds" });
-  const prev = h("button", { type: "button", class: "secondary" }, "◀ Earlier"), next = h("button", { type: "button", class: "secondary" }, "Later ▶");
-  const chans = h("div", { class: "chanlist", role: "group", "aria-label": "channels" });
-  const boxes = d.channels.map((c) => {
-    const cb = h("input", { type: "checkbox", value: c, checked: state_.channels.includes(c) });
-    cb.addEventListener("change", () => { state_.channels = boxes.filter((b) => b.checked).map((b) => b.value); load(); });
-    return cb;
-  });
-  d.channels.forEach((c, i) => chans.append(h("label", { class: "inline" }, boxes[i], c)));
-  const setChannels = (list) => { boxes.forEach((b) => { b.checked = list.includes(b.value); }); state_.channels = list.filter((c) => d.channels.includes(c)); load(); };
-  let token = 0;
-  async function load() {
-    const my = ++token;
-    if (!state_.channels.length) { clear(chart).append(empty("Select at least one channel.")); return; }
-    clear(chart).append(loading("Loading signal…"));
-    try {
-      const q = new URLSearchParams({ kind: state_.kind, channels: state_.channels.join(","), t0: String(state_.t0), dur: String(state_.dur) });
-      const sig = await api(`/api/recordings/${encodeURIComponent(d.id)}/signal?${q}`);
-      if (my !== token) return;
-      state_.total = sig.total_s;
-      note.textContent = `${sig.note}. Showing ${sig.t0.toFixed(0)}–${(sig.t0 + sig.dur_s).toFixed(0)} s of ${sig.total_s.toFixed(0)} s.`;
-      clear(chart).append(signalChart(sig, { gain: state_.gain, title: `${state_.kind} EEG of ${d.id}`, caption: sig.kind === "raw" ? "Dashed lines are not drawn for raw data." : "Dashed lines mark the start of each kept epoch." }));
-    } catch (e) { if (my === token) clear(chart).append(errorBox(e)); }
-  }
-  const move = (delta) => { state_.t0 = F.clampWindow(state_.t0 + delta, state_.dur, state_.total); t0.value = String(state_.t0); load(); };
-  kind.addEventListener("change", () => { state_.kind = kind.value; state_.t0 = 0; t0.value = "0"; load(); });
-  dur.addEventListener("change", () => { state_.dur = Number(dur.value); move(0); });
-  gain.addEventListener("change", () => { state_.gain = Number(gain.value); load(); });
-  t0.addEventListener("change", () => { state_.t0 = F.clampWindow(Number(t0.value) || 0, state_.dur, state_.total); t0.value = String(state_.t0); load(); });
-  prev.addEventListener("click", () => move(-state_.dur));
-  next.addEventListener("click", () => move(state_.dur));
-  const quick = (label, list) => { const b = h("button", { type: "button", class: "secondary" }, label); b.addEventListener("click", () => setChannels(list)); return b; };
-  root.append(h("h2", { class: "section-title" }, "EEG signal"),
-    h("div", { class: "viewer-controls" }, h("label", { for: "sv-kind" }, "Signal", kind), h("label", { for: "sv-dur" }, "Window", dur), h("label", { for: "sv-gain" }, "Scale", gain),
-      h("label", { for: "sv-t0" }, "Start (s)", t0), prev, next),
-    h("div", { class: "actions" }, quick("First 8 channels", d.channels.slice(0, 8)), quick("Frontal", FRONTAL), quick("All channels", d.channels)), chans, chart, note);
-  load();
+  root.append(h("h2", { class: "section-title" }, "EEG signal"), signalViewer({ id: d.id, channels: d.channels, hasProcessed: d.has_processed,
+    load: (q) => api(`/api/recordings/${encodeURIComponent(d.id)}/signal?${q}`) }));
 
   // preprocessing and independent measures
   const pre = h("div");
@@ -1187,11 +1377,11 @@ function featuresPanel(o, panel) {
   h("p", { class: "muted small" }, "Values for one recording are on its Result page (Features and Connectivity tabs). The cortical projection uses a template head, so regions are coarse and share signal."));
 }
 
-const ADVANCED = [["validation", "Cluster Validation", "How the clusters were made, tested, and why they are unconfirmed"],
+const ADVANCED = [["validation", "Subtype Discovery", "How exploratory clusters were made and tested, and why they are unconfirmed"],
   ["evaluation", "Model Evaluation", "Held-out results, baselines, shuffled-label controls and ablations"],
   ["features", "Feature Explorer", "The feature families computed at every cortical region"],
-  ["workflow", "Workflow Information", "Pipeline stages, automation and the timing benchmark"],
-  ["system", "System Information", "Served model, data sets, audit trail and stated limitations"]];
+  ["methodology", "Research Methodology", "Processing stages, validation method, automation and limitations"],
+  ["system", "System Information", "Served model, data sets, audit trail and technical details"]];
 
 async function advancedIndex(root) {
   let latest = null;
@@ -1203,7 +1393,7 @@ async function advancedIndex(root) {
       item("#/recordings", "Signal Explorer", "Choose a recording to view raw and preprocessed traces"),
       item("#/recordings", "Preprocessing Details", "Choose a recording to see its quality-control record"),
       item(latest ? `#/result/${latest.run_id}/spectral` : null, "Spectral Analysis", "Spectra and band power: " + per),
-      item(latest ? `#/result/${latest.run_id}/connectivity` : null, "Connectivity", "Labelled matrices: " + per))),
+      item(latest ? `#/result/${latest.run_id}/connectivity` : null, "Connectivity Analysis", "Labelled matrices: " + per))),
     h("section", h("h2", "For the study"), h("ul", { class: "index-list" }, ADVANCED.map(([id, label, text]) => item(`#/advanced/${id}`, label, text))))));
 }
 
@@ -1221,7 +1411,12 @@ function validationPage(o, v, body) {
       h("li", `A solution counts as validated only if ${c.criteria}.`)));
   } else body.append(empty("The cluster validation file is not available, so the method's results cannot be shown."));
   if (o && o.available) discoveryPanel(o, body);
-  body.append(h("h2", "Held-out evaluation and baselines"), o && o.available ? evaluationSummary(o) : empty("Not available."));
+  if (c && (c.solutions || []).length) {
+    body.append(h("h2", "Stability and separation by number of clusters"), h("div", { class: "cols" },
+      barChart(c.solutions.map((x) => ({ label: `k = ${x.k}`, value: Math.max(0, x.split_half_r) })), { max: 1, ref: 0.5, refLabel: "needed", title: "split-half r by k", labelWidth: 60, caption: "Split-half r (stability). Needed: at least 0.5." }),
+      barChart(c.solutions.map((x) => ({ label: `k = ${x.k}`, value: x.p_null })), { max: Math.max(0.5, ...c.solutions.map((x) => x.p_null)), ref: 0.05, refLabel: "limit", title: "p against the null by k", labelWidth: 60, caption: "p against the null (separation). Needed: at most 0.05, together with stability." })));
+  }
+  body.append(h("h2", "Held-out evaluation and baselines"), o && o.available ? evaluationSummary(o) : empty("Not available."), performanceCharts(v));
   body.append(h("h2", "Shuffled-label controls (leakage check)"));
   const sc = Object.entries(v.shuffle_controls || {});
   body.append(sc.length ? table([{ label: "Control", get: ([k]) => k }, { label: "Seeds", get: ([, x]) => x.n_seeds, cls: "num" },
@@ -1236,6 +1431,15 @@ function validationPage(o, v, body) {
 
 async function viewAdvanced(arg) {
   const root = clear($("view-advanced"));
+  if (arg === "spectral" || arg === "connectivity") {                    // shortcuts to the latest finished analysis
+    root.append(h("h1", { tabindex: "-1", class: "view-title" }, arg === "spectral" ? "Spectral Analysis" : "Connectivity Analysis"), loading());
+    let latest = null;
+    try { latest = (await api("/api/runs?limit=50")).runs.find((r) => r.status === "completed") || null; } catch (e) { root.lastChild.remove(); root.append(errorBox(e)); return; }
+    if (latest) { location.replace(`#/result/${latest.run_id}/${arg}`); return; }
+    root.lastChild.remove();
+    root.append(empty("This is shown for a finished analysis. None exists yet."), h("div", { class: "actions" }, h("a", { href: "#/overview", class: "button" }, "Analyse a recording")));
+    return;
+  }
   const entry = ADVANCED.find(([id]) => id === arg);
   if (!entry) {
     root.append(h("h1", { tabindex: "-1", class: "view-title" }, "Advanced analysis"),
@@ -1251,8 +1455,10 @@ async function viewAdvanced(arg) {
   root.append(body);
   const nested = (items) => tabset(items.map(([id, label, fn]) => ({ id, label, render: (p) => { fn(null, p); p.querySelector(".view-title")?.remove(); } }))).element;
   if (arg === "evaluation") { const done = viewExperiments(null, body); body.querySelector(".view-title")?.remove(); await done; return; }
-  if (arg === "workflow") {
-    body.append(nested([["pipeline", "Pipeline stages", viewPipeline], ["benchmark", "Automated vs manual", viewBenchmark]]),
+  if (arg === "methodology") {
+    body.append(h("p", "Each recording is validated, filtered, cleaned of artefacts and cut into 2-second epochs; it is projected onto cortical regions, described by spectral, connectivity and nonlinear features, and scored by the model. Findings are then placed against the study's development participants."),
+      nested([["pipeline", "Processing stages", viewPipeline], ["benchmark", "Timing benchmark", viewBenchmark], ["about", "Scope and limitations", viewAbout]]),
+      h("p", h("a", { href: "#/advanced/validation" }, "How the exploratory clusters were validated")),
       h("p", { class: "muted small" }, "Automation: the n8n workflow and the watch-folder runner call the same analysis endpoint as this application (docs/n8n_setup.md)."));
     return;
   }
@@ -1270,16 +1476,26 @@ async function viewAdvanced(arg) {
   if (arg === "features") { if (o.available) featuresPanel(o, body); else body.append(empty(o.reason)); } else validationPage(o, v, body);
 }
 
+function viewRun() {
+  if (!state.busy && $("progress").hidden) drawSteps(0);
+  return renderSampleBox();
+}
+
 // ---------------------------------------------------------------- router
-const VIEWS = { overview: viewOverview, run: renderSampleBox, recordings: viewRecordings, recording: viewRecording, result: viewResult,
+const VIEWS = { overview: viewOverview, run: viewRun, recordings: viewRecordings, recording: viewRecording, result: viewResult,
   history: viewHistory, reports: viewReports, advanced: viewAdvanced, dataset: viewDataset };
 const PARENT = { recording: "recordings", result: "history", dataset: "advanced" };
 
 async function route() {
   const { view, arg, tab } = F.parseRoute(location.hash);
   for (const name of Object.keys(VIEWS)) $("view-" + name).hidden = name !== view;
+  if (view === "overview" || view === "run") {
+    const slot = $(view === "run" ? "slot-run" : "slot-home");
+    if ($("analyse-panel").parentNode !== slot) slot.append($("analyse-panel"));
+  }
+  $("more-menu").open = false;
   const current = PARENT[view] || view;
-  document.querySelectorAll("header a[data-view]").forEach((a) => a.setAttribute("aria-current", a.dataset.view === current ? "page" : "false"));
+  document.querySelectorAll("header [data-view]").forEach((a) => a.setAttribute("aria-current", a.dataset.view === current ? "page" : "false"));
   if (VIEWS[view]) await VIEWS[view](arg, tab);
   const title = $("view-" + view).querySelector(".view-title");
   if (title && document.activeElement && document.activeElement.tagName !== "INPUT") title.focus({ preventScroll: false });
@@ -1299,7 +1515,13 @@ function wire() {
   $("server-path").addEventListener("input", updateGo);
   document.querySelectorAll('input[name="source"]').forEach((r) => r.addEventListener("change", updateGo));
   $("run-form").addEventListener("submit", startRun);
-  $("check").addEventListener("click", checkUpload);
+  $("clear-file").addEventListener("click", resetFile);
+  const menu = $("more-menu");
+  document.addEventListener("click", (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+  menu.addEventListener("keydown", (e) => { if (e.key === "Escape") { menu.open = false; menu.querySelector("summary").focus(); } });
+  menu.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => { menu.open = false; }));
+  window.addEventListener("dragover", (e) => e.preventDefault());                // a file dropped outside the box must not
+  window.addEventListener("drop", (e) => e.preventDefault());                    // navigate away from the application
   $("apikey").addEventListener("change", async () => {
     try { sessionStorage.setItem("qeeg_key", $("apikey").value); } catch (_) { /* storage blocked */ }
     await loadConfig();
@@ -1309,4 +1531,6 @@ function wire() {
 }
 
 wire();
-loadConfig().then(() => { updateGo(); route(); });
+loadConfig()
+  .then(() => { updateGo(); return Promise.race([route(), new Promise((r) => setTimeout(r, 4000))]); })
+  .finally(() => { $("boot").classList.add("done"); setTimeout(() => $("boot").remove(), 250); recoverRun(); });

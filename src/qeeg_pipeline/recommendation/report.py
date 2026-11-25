@@ -127,6 +127,40 @@ def distribution_chart(measures: list[dict[str, Any]]) -> str | None:
     return _png_b64(fig)
 
 
+def signal_chart(signal: dict[str, Any], seconds: float = 8.0, n_channels: int = 6) -> str | None:
+    """Raw (from the start of the recording) and processed (first kept epochs) traces of a few channels."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    names = [c for c in ("Fp1", "F3", "Fz", "C3", "Pz", "O1") if c in signal["channels"]]
+    names = (names or list(signal["channels"]))[:n_channels]
+    fs = float(signal["fs"])
+    panels = [(k, t) for k, t in (("raw", "As recorded (offset removed for display)"), ("processed", "After preprocessing (kept epochs joined)"))
+              if signal.get(k) is not None]
+    if not panels:
+        return None
+    fig, axes = plt.subplots(1, len(panels), figsize=(7.2, 0.42 * len(names) + 1.0), squeeze=False, sharey=True)
+    step = 150.0
+    for ax, (kind, title) in zip(axes[0], panels, strict=True):
+        data = signal[kind][[signal["channels"].index(c) for c in names], : int(seconds * fs)]
+        data = data - np.median(data, axis=1, keepdims=True)     # centre on the shown seconds: drift must not hide traces
+        t = np.arange(data.shape[1]) / fs
+        for i, row in enumerate(data):
+            ax.plot(t, np.clip(row, -step / 2, step / 2) - i * step, color="#2f5f5b", linewidth=0.5)
+        ax.set_title(title, fontsize=8)
+        ax.set_xlabel("time (s)", fontsize=7)
+        ax.tick_params(labelsize=6.5)
+        ax.set_yticks([-i * step for i in range(len(names))])
+        ax.set_yticklabels(names)
+        ax.spines[["top", "right"]].set_visible(False)
+    last = axes[0][-1]
+    x = float(seconds) * 1.01
+    last.plot([x, x], [-25.0, 25.0], color="#1c2b31", linewidth=1.5, clip_on=False)
+    last.text(x * 1.01, 0, "50 uV", fontsize=6.5, va="center", clip_on=False)
+    fig.tight_layout()
+    return _png_b64(fig)
+
+
 def lobe_matrix(matrix: np.ndarray, nodes: list[str], lobes: dict[str, str | None]) -> tuple[np.ndarray, list[str]]:
     """Mean connectivity between lobe x hemisphere groups (a 68-region matrix is unreadable on an A4 page)."""
     groups: dict[str, list[int]] = {}
@@ -183,7 +217,8 @@ def render_report(rec: Recommendation, *, qc: dict[str, Any] | None, band_rel: d
                   kb_verified: bool | None = None, kb_watermark: str | None = None, run_id: str | None = None,
                   clinical: list[dict[str, Any]] | None = None, nodes: dict[str, Any] | None = None,
                   observations: dict[str, Any] | None = None, validation: dict[str, Any] | None = None,
-                  processing: list[tuple[str, str]] | None = None, n_channels: int | None = None) -> str:
+                  processing: list[tuple[str, str]] | None = None, n_channels: int | None = None,
+                  signal: dict[str, Any] | None = None) -> str:
     """Render the self-contained HTML. ``data_source_real`` must be True only for real (non-synthetic) data.
     ``kb_verified`` / ``kb_watermark`` are the SERVER's knowledge of the knowledge base (VERIFIED in clinical_review;
     its banner text); when given they override whatever the recommendation object claims, so a client cannot talk
@@ -218,6 +253,7 @@ def render_report(rec: Recommendation, *, qc: dict[str, Any] | None, band_rel: d
         psd_png=spectrum_chart(before, after) if before and after else None,
         dist_png=distribution_chart(chosen), conn_png=conn_png, conn_caption=conn_caption,
         observations=observations, validation=validation, processing=processing, channels_n=n_channels,
+        signal_png=signal_chart(signal) if signal else None,
         clinical=clinical or [], nodes=nodes,
         generated_at=generated_at or datetime.now(UTC).isoformat(timespec="seconds"),
         required_sections=REQUIRED_SECTIONS, run_id=run_id, version=__version__,

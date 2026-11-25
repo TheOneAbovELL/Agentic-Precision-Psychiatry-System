@@ -48,6 +48,8 @@ def test_observations_are_relative_to_the_study_and_exclude_the_recording_itself
     assert alpha["value"] == 0.5 and alpha["reference"]["percentile"] == 100.0
     assert sum(alpha["reference"]["histogram"]["counts"]) == 39
     assert "rel_alpha" in obs["key_findings"]
+    alpha_finding = next(f for f in obs["findings"] if f["id"] == "rel_alpha")
+    assert "percentile" in alpha_finding["where"] and alpha_finding["why"] and "medication" in alpha_finding["limitations"]
     assert {lobe["lobe"] for lobe in alpha["lobes"]} >= {"frontal", "occipital"}
     assert obs["deviations"]["top"][0]["feature"] == "rel_alpha" and obs["deviations"]["n_evaluated"] == len(NAMES)
     assert "not a test" in obs["deviations"]["note"]
@@ -75,6 +77,7 @@ def test_no_reference_means_no_high_or_low_statement() -> None:
 def test_words() -> None:
     assert "higher than 95 %" in position_text(95) and "lower than 95 %" in position_text(5)
     assert "middle half" in position_text(50)
+    assert "every one" in position_text(100) and "100 %" not in position_text(100) and "every one" in position_text(0)
     assert region_title("isthmuscingulate-rh") == "right isthmus cingulate" and region_title("Fz") == "Fz"
 
 
@@ -93,6 +96,7 @@ def test_validation_summary_reads_artifacts_and_never_claims_validity(tmp_path) 
     assert v["established"] is False and v["beats_baselines"] is False and v["structure_validated"] is False
     joined = " ".join(v["statements"])
     assert "No number of clusters passed" in joined and "did not beat" in joined and "not biological validity" in joined
+    assert v["calibration"]["reliability"] is None
     assert v["calibration"]["ece_raw"] == 0.1 and v["shuffle_controls"] is None
     bundle["models"]["fusion"]["test"]["macro_f1"] = bundle["primary_endpoint"]["macro_f1"] = 0.95
     (tmp_path / "bundle.json").write_text(json.dumps(bundle), encoding="utf-8")
