@@ -1,0 +1,92 @@
+\chapter{Related Work}
+
+\section{Biotypes of Depression and Anxiety}
+Drysdale et al. clustered resting-state fMRI connectivity of patients with depression and proposed four neurophysiological subtypes that were related to the response to transcranial magnetic stimulation \cite{drysdale2017}. Dinga et al. repeated and extended that analysis on an independent sample and found that the evidence for distinct subtypes was weak once the clustering was tested statistically and for stability \cite{dinga2019}. This replication is important for the present work: a clustering algorithm will always return groups, so the groups must be tested against what would appear in data without any real structure.
+
+Tozzi et al. derived personalised brain circuit scores from task-free and task-evoked fMRI and identified six biotypes (Table~\ref{tab:biotypes}) in 801 patients, with 137 healthy participants for comparison \cite{tozzi2024}. They also reported that clustering the task-free scores alone did not do better than a model without clusters, and that task-evoked measures were needed. These six biotypes form the target classes of the six-class framework in this project.
+
+\begin{table}[H]
+  \centering\footnotesize
+  \caption[The six biotypes used as classes]{The six biotypes reported by Tozzi et al.\ \cite{tozzi2024} from fMRI, used as the classes of the six-class framework}
+  \label{tab:biotypes}
+  \begin{tabularx}{\textwidth}{@{}l X l r@{}}
+    \toprule
+    Label & Defining description (paraphrased) & Resting EEG (project view) & Patients\\
+    \midrule
+    DC+SC+AC+ & Higher intrinsic connectivity in default-mode, salience and attention circuits & Approximation plausible & 169\\
+    AC$-$ & Lower intrinsic connectivity in the attention circuit & Approximation plausible & 161\\
+    NSA+PA+ & Higher activity in affect circuits during sad and happy stimuli & Needs a task & 154\\
+    CA+ & Higher activity in the cognitive control circuit during response inhibition & Needs a task & 258\\
+    NTCC$-$CA$-$ & Lower threat-related connectivity and lower cognitive control activity & Needs a task & 15\\
+    Intact & No substantial circuit dysfunction relative to the other groups & Partly possible & 44\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The third column is a judgement made in this project, not a finding of the source study. It records how much of each definition a resting, scalp-level EEG could possibly capture. Subcortical parts of the fMRI circuits cannot be resolved from scalp EEG.
+\clearpage
+
+\section{Quantitative EEG Features}
+Spectral power is commonly estimated with Welch's method, which averages the spectra of overlapping signal segments \cite{welch1967}. Hjorth introduced activity, mobility and complexity as compact time-domain descriptors \cite{hjorth1970}. Sample entropy measures how unpredictable a series is \cite{richman2000}, and the Higuchi fractal dimension measures the irregularity of a waveform \cite{higuchi1988}.
+
+Connectivity between two signals can be distorted by volume conduction, in which one source appears at several sensors at the same time. The weighted phase-lag index (wPLI) reduces this effect by giving weight to consistent non-zero phase differences, and it also reduces bias from noise and sample size \cite{vinck2011}. It is the connectivity measure used in this work.
+
+\section{Artefact Removal and Source Estimation}
+Independent component analysis (ICA) separates a multichannel recording into components, some of which correspond to eye movements, muscle activity or heartbeats. The Picard algorithm accelerates the computation by preconditioning with Hessian approximations \cite{ablin2018}, and ICLabel is a trained classifier that estimates the likely origin of each component \cite{pion2019}. MNE-Python provides a widely used implementation of EEG processing operations \cite{gramfort2013}.
+
+Scalp signals can be projected onto the cortex with distributed inverse methods. Exact low-resolution electromagnetic tomography (eLORETA) is one such method \cite{pascual2007}. In this project the projection uses the \emph{fsaverage} template head distributed with FreeSurfer \cite{fischl2012} and the 68 cortical regions of the Desikan--Killiany atlas \cite{desikan2006}. With a limited number of electrodes and a template head, neighbouring regions share signal, so regional values are estimates.
+
+\section{Deep Learning for EEG}
+Convolutional networks can learn temporal and spatial filters directly from the signal; EEGNet showed that a compact network can perform well across several EEG tasks \cite{lawhern2018}. Graph convolutional networks extend convolution to data defined on a graph \cite{kipf2017}, which suits EEG when regions are treated as nodes and their connectivity as edges. The Transformer uses self-attention to relate distant parts of a sequence \cite{vaswani2017}. Modern neural networks are often poorly calibrated, meaning that their output probabilities do not match how often they are correct, and temperature scaling is a simple correction \cite{guo2017}.
+
+Evaluation with small samples needs particular care. Varoquaux showed that cross-validation estimates from small neuroimaging samples carry large error bars \cite{varoquaux2018}. For this reason the present work reports confidence intervals, compares the network with classical baselines and runs controls with shuffled labels.
+
+\section{Comparison and Research Gap}
+\begin{table}[H]
+  \centering\footnotesize
+  \caption[Comparison with closely related studies]{Position of this project relative to the most closely related studies}
+  \label{tab:related}
+  \begin{tabularx}{\textwidth}{@{}p{3.1cm} p{2.4cm} X@{}}
+    \toprule
+    Work & Data & Relevance to this project\\
+    \midrule
+    Drysdale et al.\ \cite{drysdale2017} & Resting fMRI & Proposed four connectivity-based subtypes of depression\\
+    Dinga et al.\ \cite{dinga2019} & Resting fMRI & Showed the need to test whether clusters are real and stable\\
+    Tozzi et al.\ \cite{tozzi2024} & Resting and task fMRI & Six circuit biotypes; source of the six target classes\\
+    Lawhern et al.\ \cite{lawhern2018} & EEG tasks & Compact convolutional learning from EEG\\
+    This project & Resting EEG & End-to-end qEEG pipeline, three-branch fusion, tested clustering, evidence-based reporting\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The gap is practical: moving fMRI-defined biotypes to EEG needs reliable preprocessing, features at brain regions, tested subgroups, protection against leakage and a report that claims no more than the data support. This project builds these parts as one system (Figure~\ref{fig:gap}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=5mm and 6mm]
+  \node[plain,text width=3.4cm] (a) {\textbf{fMRI biotypes}\\ \scriptsize circuit scores from rest and tasks};
+  \node[warn,right=of a,text width=3.4cm] (b) {\textbf{Open step}\\ \scriptsize what can resting EEG capture, and how is it tested?};
+  \node[box,right=of b,text width=3.4cm] (c) {\textbf{qEEG subtyping}\\ \scriptsize regional features and tested groups};
+  \node[box,fill=white,below=7mm of b,text width=11.6cm] (d) {\textbf{Needed together:} reliable cleaning \quad$\cdot$\quad regional features \quad$\cdot$\quad leakage protection \quad$\cdot$\quad validity tests \quad$\cdot$\quad honest reporting};
+  \draw[ar] (a)--(b); \draw[ar] (b)--(c); \draw[ar] (d)--(b);
+\end{tikzpicture}
+\caption{The research gap addressed by this project}
+\label{fig:gap}
+\end{figure}
+
+\begin{table}[H]
+  \centering\footnotesize
+  \caption{How this project responds to each difficulty}
+  \label{tab:response}
+  \begin{tabularx}{\textwidth}{@{}X X@{}}
+    \toprule
+    Difficulty & Response in this project\\
+    \midrule
+    Clustering always returns groups & Compare with structure-free data and test split-half reliability\\
+    Few participants, many features & Participant-level splits, intervals and baselines\\
+    fMRI circuits are not directly visible in EEG & Treat the mapping as an assumption and label it\\
+    Generated text can overstate a result & Fixed records, rule checks and visible warnings\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+\clearpage

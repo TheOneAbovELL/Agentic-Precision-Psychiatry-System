@@ -1,0 +1,148 @@
+\chapter{Proposed System}
+
+\section{System Overview}
+The system is organised in five layers. The \emph{signal layer} reads, validates and cleans a recording. The \emph{feature layer} converts the cleaned signal into measurements at cortical regions. The \emph{learning layer} contains the multi-branch model and the subgroup analysis. The \emph{agent layer} compares the findings with stored records and writes the report. The \emph{application layer} gives access to all of these through a web interface, a programming interface and workflow automation. Figure~\ref{fig:arch} shows the arrangement.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=5mm and 5mm]
+  \node[plain,text width=2.5cm] (in) {EEG recording\\ \scriptsize EDF, BDF, GDF, FIF, SET, CSV};
+  \node[box,right=of in,text width=2.5cm] (sig) {\textbf{Signal layer}\\ \scriptsize validate, filter, clean, epoch};
+  \node[box,right=of sig,text width=2.5cm] (feat) {\textbf{Feature layer}\\ \scriptsize 68 regions, three feature families};
+  \node[box,below=9mm of feat,text width=2.5cm] (ml) {\textbf{Learning layer}\\ \scriptsize CNN + GCN + Transformer; subgroups};
+  \node[box,left=of ml,text width=2.5cm] (ag) {\textbf{Agent layer}\\ \scriptsize evidence, rules, rationale};
+  \node[plain,left=of ag,text width=2.5cm] (rep) {Report\\ \scriptsize HTML and PDF};
+  \node[box,fill=white,below=9mm of ag,text width=9.4cm] (app) {\textbf{Application layer:} web application, FastAPI service, watch-folder runner and n8n workflow};
+  \node[warn,below=5mm of app,text width=9.4cm] (store) {\textbf{Local storage only:} run records, signal excerpt, reports. No data is sent to an external service.};
+  \draw[ar] (in)--(sig); \draw[ar] (sig)--(feat); \draw[ar] (feat)--(ml);
+  \draw[ar] (ml)--(ag); \draw[ar] (ag)--(rep);
+  \draw[ar,<->] (ag)--(app); \draw[ar] (app)--(store);
+\end{tikzpicture}
+\caption{Layered architecture of the proposed system}
+\label{fig:arch}
+\end{figure}
+
+\section{Design Principles}
+\begin{itemize}
+  \item \textbf{Nothing is assumed about a file.} Channel count, sampling rate and duration are read from each recording, and electrode layouts are defined in configuration files.
+  \item \textbf{No leakage.} Data are split by participant. Feature scaling and clustering are fitted on training participants only.
+  \item \textbf{Everything is traceable.} Each run stores its input checksum, configuration hashes and model checkpoint hash.
+  \item \textbf{The agent cannot invent content.} It works only from computed values and stored records.
+  \item \textbf{Reliability is shown, not hidden.} Warnings are decided by the server and travel with every result and report.
+\end{itemize}
+\clearpage
+
+\section{System Requirements}
+The objectives of Section~1.4 were turned into requirements that can be checked. Table~\ref{tab:freq} lists what the system must do, and Table~\ref{tab:nfreq} lists the qualities it must keep while doing it.
+
+\begin{table}[H]
+  \centering\footnotesize
+  \caption{Functional requirements}
+  \label{tab:freq}
+  \begin{tabularx}{\textwidth}{@{}l X p{3.6cm}@{}}
+    \toprule
+    ID & The system shall & How it is met\\
+    \midrule
+    FR1 & read recordings in common EEG formats and match channels by name & Loader and electrode layout files\\
+    FR2 & reject an unusable recording and state the reason & Validation before processing\\
+    FR3 & remove artefacts and record every decision & Quality record for each run\\
+    FR4 & compute spectral, connectivity and nonlinear features at cortical regions & 1565 values per participant\\
+    FR5 & train and compare a fused model, its branches and baselines & Shared participant-level splits\\
+    FR6 & discover subgroups in unlabelled data and test them & Null model and split-half test\\
+    FR7 & show evidence and reliability next to each result & Evidence layer and reliability view\\
+    FR8 & produce a report that can be saved & HTML and PDF report\\
+    FR9 & be usable by hand, by program and by automation & Web page, API and n8n\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{table}[H]
+  \centering\footnotesize
+  \caption{Non-functional requirements}
+  \label{tab:nfreq}
+  \begin{tabularx}{\textwidth}{@{}p{2.8cm} X@{}}
+    \toprule
+    Quality & Requirement\\
+    \midrule
+    Privacy & Processing stays on the local computer; uploaded files are removed after analysis (a short signal excerpt is kept for inspection)\\
+    Safety & No diagnosis, certainty claim, treatment choice, dose or stimulation setting in generated text\\
+    Reproducibility & Fixed random seeds and stored hashes of settings, layout and model\\
+    Leakage control & Participants never appear on both sides of a split\\
+    Hardware & Runs on a laptop processor without a graphics card\\
+    Maintainability & Behaviour set in checked configuration files and covered by automated tests\\
+    Honesty & Synthetic, exploratory and unvalidated results are labelled wherever they appear\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+\clearpage
+
+\section{Processing Pipeline}
+Figure~\ref{fig:pipeline} follows one recording through the system. While an analysis runs, the start of each processing stage is reported to the user. A recording that fails a check stops at that stage with a stated reason; it is never silently skipped.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=4.3mm]
+  \node[plain,text width=6.2cm] (a) {1. Upload or select a recording};
+  \node[box,below=of a,text width=6.2cm] (b) {2. Validation: format, channels, rate, amplitude, duration};
+  \node[dec,below=of b] (ok) {valid?};
+  \node[warn,right=16mm of ok,text width=3.1cm] (rej) {Rejected with the reason shown};
+  \node[box,below=of ok,text width=6.2cm] (c) {3. Filtering (0.5--50 Hz, 50 Hz notch), 250 Hz};
+  \node[box,below=of c,text width=6.2cm] (d) {4. Artefact handling: bad channels, reference, ICA};
+  \node[box,below=of d,text width=6.2cm] (e) {5. Two-second epochs and epoch rejection};
+  \node[box,below=of e,text width=6.2cm] (f) {6. Cortical projection and feature extraction};
+  \node[box,below=of f,text width=6.2cm] (g) {7. Model inference (three branches and fusion)};
+  \node[box,below=of g,text width=6.2cm] (h) {8. Agent: record, evidence, rationale, safety checks};
+  \node[plain,below=of h,text width=6.2cm] (i) {9. Results on screen and PDF report};
+  \draw[ar] (a)--(b); \draw[ar] (b)--(ok); \draw[ar] (ok)--node[lab,above]{no} (rej);
+  \draw[ar] (ok)--node[lab,right]{yes} (c);
+  \foreach \x/\y in {c/d,d/e,e/f,f/g,g/h,h/i} \draw[ar] (\x)--(\y);
+\end{tikzpicture}
+\caption{Flowchart of the processing pipeline for one recording}
+\label{fig:pipeline}
+\end{figure}
+
+An epoch is a short, fixed-length piece of the cleaned signal. If fewer than 40 clean two-second epochs remain after rejection, the recording is excluded, because averages from very little data are unreliable.
+\clearpage
+
+\section{Six-Subtype Classification Design}
+The system was designed around six output classes, taken from the biotypes in Table~\ref{tab:biotypes}. A single registry file defines the six identifiers and their names, and the model, the synthetic data generator, the knowledge base, the report and the interface all read the classes from it. This prevents two parts of the system from using different class definitions.
+
+The design supports two routes to class labels, shown in Figure~\ref{fig:routes}. When expert or protocol labels are available, the model is trained to predict them. When a data set has no labels, candidate subgroups are discovered by clustering and must pass validity tests before they can be treated as established.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=5mm and 7mm]
+  \node[dec] (q) {labels available?};
+  \node[box,below left=7mm and 6mm of q,text width=4.7cm] (l) {\textbf{Labelled route}\\ \scriptsize six defined classes; supervised training};
+  \node[box,below right=7mm and 6mm of q,text width=4.7cm] (u) {\textbf{Unlabelled route}\\ \scriptsize hierarchical clustering for $k = 2$ to $6$};
+  \node[plain,below=of l,text width=4.7cm] (lm) {Six-class model\\ \scriptsize demonstrated on synthetic data};
+  \node[plain,below=of u,text width=4.7cm] (um) {Exploratory subgroups and validity tests\\ \scriptsize applied to ICMR recordings};
+  \draw[ar] (q)-|node[lab,above,pos=0.25]{yes} (l); \draw[ar] (q)-|node[lab,above,pos=0.25]{no} (u);
+  \draw[ar] (l)--(lm); \draw[ar] (u)--(um);
+\end{tikzpicture}
+\caption{The two labelling routes supported by the system}
+\label{fig:routes}
+\end{figure}
+
+\section{Implementation Status}
+\begin{table}[H]
+  \centering\footnotesize
+  \caption{Status of the main components at the time of this report}
+  \label{tab:status}
+  \begin{tabularx}{\textwidth}{@{}p{4.2cm} X@{}}
+    \toprule
+    Component & Status\\
+    \midrule
+    Loading, validation, preprocessing & Implemented and applied to synthetic and real recordings\\
+    Cortical feature extraction & Implemented (68 regions, 1565 features per participant)\\
+    Three-branch fusion model & Implemented, trained and compared with branches and baselines\\
+    Six-class framework & Implemented and demonstrated on synthetic data\\
+    Six exploratory subgroups (real data) & Computed and profiled; validation still open\\
+    Reporting agent & Implemented with safety rules; knowledge base not clinically verified\\
+    Web application, API, PDF & Implemented and tested\\
+    n8n automation & Executed with a successful run and a handled failure\\
+    Clinical validation & Not yet performed (future work)\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+\clearpage

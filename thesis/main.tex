@@ -1,0 +1,86 @@
+% ============================================================================
+%  Minor project thesis - BIT Mesra format
+%  Compile:  tectonic main.tex        (or upload the folder to Overleaf; pdfLaTeX works too)
+%  Names, roll number and titles are set once in the block below.
+% ============================================================================
+\documentclass[12pt,a4paper,oneside]{report}
+
+\usepackage[a4paper,left=3cm,right=2.2cm,top=2.1cm,bottom=2.1cm,footskip=1cm]{geometry}
+\usepackage{newtxtext,newtxmath}              % Times Roman, as in the institute sample
+\usepackage{graphicx,booktabs,tabularx,array,float,amsmath,enumitem,setspace,fancyhdr,titlesec,url}
+\usepackage[font=small,labelfont=bf,labelsep=period,skip=5pt]{caption}
+\usepackage[titles]{tocloft}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc,backgrounds}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+
+% ---------------------------------------------------------------- details to edit
+\newcommand{\ThesisTitle}{Agentic Precision-Psychiatry Recommendation System on Multi-Branch qEEG Subtyping}
+\newcommand{\StudentName}{Omjee R Giri}
+\newcommand{\RollNo}{BTECH/15011/24}
+\newcommand{\GuideName}{Dr. Gyanendra Tiwary}
+\newcommand{\HodName}{Dr. Ravi Shankar Pandey}
+\newcommand{\DegreeName}{Bachelor of Technology in Computer Science and Engineering (Artificial Intelligence and Machine Learning)}
+\newcommand{\DeptName}{Department of Computer Science and Engineering}
+\newcommand{\CampusLine}{Birla Institute of Technology, Mesra, Off-Campus Patna}
+\newcommand{\Session}{Monsoon Semester 2026 (PROJECT-I, AI24300)}
+
+% ---------------------------------------------------------------- layout
+\setstretch{1.2}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt plus 1pt}
+\setlist{nosep,leftmargin=1.4em,topsep=3pt,itemsep=2pt}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\textfloatsep}{8pt}\setlength{\intextsep}{6pt}
+\emergencystretch=2em
+\clubpenalty=10000 \widowpenalty=10000
+
+\titleformat{\chapter}[display]{\centering\bfseries}{\large CHAPTER \thechapter}{2pt}{\Large\MakeUppercase}
+\titlespacing*{\chapter}{0pt}{-28pt}{12pt}
+\titleformat{\section}{\bfseries\normalsize}{\thesection}{0.7em}{\MakeUppercase}
+\titlespacing*{\section}{0pt}{6pt plus 2pt}{2pt}
+\titleformat{\subsection}{\bfseries\normalsize}{\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{4pt plus 1pt}{1pt}
+\newcommand{\frontheading}[1]{\begin{center}\bfseries\large #1\end{center}\vspace{4pt}}
+
+\fancypagestyle{front}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\thepage}}
+\fancypagestyle{body}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[R]{\small Page $\mid$ \thepage}}
+\fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[R]{\small Page $\mid$ \thepage}}
+
+\renewcommand{\cftchapfont}{\bfseries}
+\renewcommand{\cftchappagefont}{\bfseries}
+\setlength{\cftbeforechapskip}{5pt}
+\setlength{\cftbeforesecskip}{0pt}
+\setlength{\cftfignumwidth}{2.8em}
+\setlength{\cfttabnumwidth}{2.8em}
+\setcounter{tocdepth}{1}
+
+% ---------------------------------------------------------------- flowchart styles
+\definecolor{ink}{HTML}{203A43}
+\definecolor{teal}{HTML}{56877F}
+\definecolor{sage}{HTML}{E1E9E5}
+\definecolor{sand}{HTML}{F6ECE3}
+\definecolor{amberc}{HTML}{B98255}
+\tikzset{
+  box/.style={draw=ink,rounded corners=2pt,fill=sage,align=center,font=\footnotesize,inner sep=4pt,minimum height=7mm},
+  plain/.style={box,fill=white},
+  warn/.style={box,fill=sand,draw=amberc},
+  dec/.style={draw=ink,diamond,aspect=2.4,fill=white,align=center,font=\footnotesize,inner sep=1pt},
+  ar/.style={-{Stealth[length=2.2mm]},draw=ink,line width=0.6pt},
+  lab/.style={font=\scriptsize,inner sep=1.5pt}
+}
+
+\begin{document}
+\input{front}
+\pagestyle{body}
+\pagenumbering{arabic}
+\input{ch1}
+\input{ch2}
+\input{ch3}
+\input{ch4}
+\input{ch5}
+\input{ch6}
+\input{ch7}
+\input{refs}
+\end{document}

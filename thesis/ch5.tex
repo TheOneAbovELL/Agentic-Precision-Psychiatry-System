@@ -1,0 +1,159 @@
+\chapter{Programming Language and Tools Used}
+
+\section{Programming Language and Libraries}
+The system is written in Python, with a web interface in plain JavaScript, HTML and CSS. All computation runs on a laptop without a graphics processor. Table~\ref{tab:tools} lists the main tools.
+
+\begin{table}[H]
+  \centering\footnotesize
+  \caption{Software tools and their roles}
+  \label{tab:tools}
+  \begin{tabularx}{\textwidth}{@{}p{3.1cm} p{4.2cm} X@{}}
+    \toprule
+    Area & Tools & Role\\
+    \midrule
+    Signal processing & MNE-Python \cite{gramfort2013}, NumPy, SciPy & Reading files, filtering, ICA, source projection\\
+    Artefact labelling & Picard \cite{ablin2018}, ICLabel \cite{pion2019} & Independent components and their likely origin\\
+    Learning & PyTorch \cite{paszke2019}, scikit-learn \cite{pedregosa2011} & Fusion network, baselines, clustering support\\
+    Service & FastAPI, Uvicorn, Pydantic & Programming interface and configuration checks\\
+    Interface & JavaScript modules, SVG & Offline web application without external libraries\\
+    Reports & Jinja2, Matplotlib & HTML report and figures; PDF printed by a local browser\\
+    Automation & n8n & Workflow triggered by a web request or a watched folder\\
+    Quality & pytest, Ruff, mypy & Tests, style checks and type checks\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Software Design}
+Behaviour is set in validated configuration files, not in the program text. Electrode layouts are defined as separate files, and a test searches the code to ensure that no channel count is written into it. A new data set is added by placing recordings and a participant sheet in a folder; the system checks readiness, prepares the data, trains the models and registers the result. A saved model stores hashes of its layout, preprocessing, features and projection matrix, and the application refuses a mismatch instead of producing an unreliable output.
+
+The programming interface has 42 paths covering health, file checking, analysis, progress, cancellation, results, evidence, signals, reports, data sets, models and validation results. Long analyses run in a background queue, so the interface stays responsive.
+
+\section{Privacy and Safety Measures}
+\begin{itemize}
+  \item The server runs on the local computer, and no EEG is uploaded to an external service.
+  \item An uploaded file is stored under a random name and deleted after analysis; its original name is not recorded. A one-minute signal excerpt is kept locally with the result so it can be inspected, and this can be switched off.
+  \item Recordings are addressed only by pseudonymous identifiers, and participant data are excluded from version control.
+  \item The report is displayed in a sandboxed frame in which no scripts can run.
+\end{itemize}
+\clearpage
+
+\section{The Web Application}
+The first screen of the application is the analysis itself (Figure~\ref{fig:apphome}). A user drops in a recording or chooses a study sample. The file is checked at once, and its format, duration, sampling rate and matched channels are shown before the analysis can start. While it runs, the nine real processing stages are displayed; a failed run states its reason and can be retried, and a running analysis is recovered after a page reload.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.80\textwidth]{app_home.png}
+  \caption{Opening screen of the application, with upload, study samples and research status}
+  \label{fig:apphome}
+\end{figure}
+
+After the run, the result is organised into views that a reader can open one at a time (Table~\ref{tab:views}).
+
+\begin{table}[H]
+  \centering\footnotesize
+  \caption{Views of one analysed recording}
+  \label{tab:views}
+  \begin{tabularx}{\textwidth}{@{}p{3.4cm} X@{}}
+    \toprule
+    View & What it shows\\
+    \midrule
+    Summary & Most prominent observation, recording details, model output and warnings\\
+    Signals & Excerpt of the recording before and after preprocessing\\
+    Evidence & The measurements behind each finding, compared with study participants\\
+    Spectra and connectivity & Power spectra, regional values and connections between lobes\\
+    Features and record & Computed values, settings and hashes of the run\\
+    Review points & Facts a reader should check, such as rejected epochs\\
+    Reliability & Seven separate questions about how far the result can be trusted\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+\clearpage
+
+\section{Programming Interface and Workflow Automation}
+The web page and the automation use the same programming interface, so both give the same result for the same file. Table~\ref{tab:api} groups its main paths.
+
+\begin{table}[H]
+  \centering\footnotesize
+  \caption{Main groups of the programming interface}
+  \label{tab:api}
+  \begin{tabularx}{\textwidth}{@{}p{3.1cm} p{5.3cm} X@{}}
+    \toprule
+    Group & Example paths & Purpose\\
+    \midrule
+    Health and information & \path{/health}, \path{/api/about} & Check the service and its settings\\
+    File checking & \path{/api/validate_upload} & Inspect a file before analysis\\
+    Analysis & \path{/api/analyze}, \path{/run_all} & Run the complete pipeline\\
+    Run results & \path{/api/runs/{run_id}} and its signal, evidence, report and cancel paths & Follow and read one run\\
+    Study data & \path{/api/recordings}, \path{/api/samples} & Browse pseudonymous study recordings\\
+    Data sets and models & \path{/api/datasets}, \path{/api/models}, \path{/api/jobs} & Add data, train and select a model\\
+    Research status & \path{/api/validation}, \path{/api/experiments} & Show validation results\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The n8n workflow (Figure~\ref{fig:n8n}) can be started by a watched folder, a web request or a manual test. It first asks whether the service and a model are ready. A successful analysis saves the report and a short summary; a failed one saves a record of the error. Notification is optional.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=4.5mm and 6mm]
+  \node[plain,text width=7.4cm] (t) {Triggers: watched folder \ $\cdot$\ web request \ $\cdot$\ manual test};
+  \node[box,below=of t,text width=5cm] (n) {Normalise the request};
+  \node[box,below=of n,text width=5cm] (h) {Check service health};
+  \node[dec,below=of h] (r) {model ready?};
+  \node[box,below=of r,text width=5cm] (a) {Analyse the recording};
+  \node[box,below=of a,text width=5cm] (s) {Build summary and download report};
+  \node[plain,below=of s,text width=5cm] (ok) {Save report and summary};
+  \node[warn,right=14mm of a,text width=3.2cm] (f) {Save a failure record};
+  \node[plain,below=of ok,text width=5cm] (m) {Notify, if configured};
+  \foreach \x/\y in {t/n,n/h,h/r,a/s,s/ok,ok/m} \draw[ar] (\x)--(\y);
+  \draw[ar] (r)--node[lab,right]{yes} (a);
+  \draw[ar] (r)-|node[lab,above,pos=0.25]{no} (f);
+  \draw[ar] (a)--node[lab,above]{error} (f);
+  \draw[ar] (f)|-(m);
+\end{tikzpicture}
+\caption{Flow of the n8n automation workflow}
+\label{fig:n8n}
+\end{figure}
+\clearpage
+
+\section{Testing}
+The automated tests cover file loading, preprocessing, features, the models, data splitting, clustering reproducibility, the agent's safety rules, the programming interface and the interface helpers. At the final run all 461 tests passed with 83\,\% statement coverage. A 64~MB study recording submitted as a user upload completed the whole analysis, including the report, in 36 seconds on the development laptop. The n8n workflow was executed on a real recording through its web trigger and, with a corrupt file, correctly produced an error record. These tests show that the software behaves as specified; they do not measure the scientific accuracy of the findings.
+
+\begin{table}[H]
+  \centering\footnotesize
+  \caption{The 461 automated tests grouped by area}
+  \label{tab:tests}
+  \begin{tabularx}{0.9\textwidth}{@{}X r@{}}
+    \toprule
+    Area & Tests\\
+    \midrule
+    Loading, file formats, electrode layouts and participant tables & 62\\
+    Preprocessing & 57\\
+    Features and cortical projection & 52\\
+    Models, training, splits, metrics and clustering & 65\\
+    Agent, evidence and report & 40\\
+    Service, interface and automation & 78\\
+    Synthetic data and end-to-end runs & 35\\
+    Configuration, provenance and project checks & 72\\
+    \textbf{Total} (449 fast and 12 slow tests) & \textbf{461}\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+A further 18 tests cover the JavaScript of the web interface. Several tests exist to protect research rules rather than features: one fails if a channel count is written into the code, and others check that the splits do not share participants and that the agent's text contains no disallowed statements.
+
+\begin{table}[H]
+  \centering\footnotesize
+  \caption{End-to-end checks of the running system}
+  \label{tab:runs}
+  \begin{tabularx}{\textwidth}{@{}X X@{}}
+    \toprule
+    Check & Observed outcome\\
+    \midrule
+    Upload of a 64~MB study recording & Complete analysis and report in 36~s\\
+    n8n run through the web trigger & Report and summary saved\\
+    n8n run with a corrupt file & Failure record produced\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+\clearpage

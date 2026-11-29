@@ -1,0 +1,362 @@
+\chapter{Material and Methodologies}
+
+\section{Material}
+Two sources of EEG were used (Table~\ref{tab:data}). The \textbf{synthetic cohort} was produced by a signal generator written for this project. Each of the six classes is given its own pattern of coupling between regions or of rhythm strength, and artefacts such as blinks, muscle bursts, mains interference and noisy channels are added. It is used to verify that the six-class system works as designed. The \textbf{ICMR data set} consists of real resting EEG recordings made available for this project.
+
+\begin{table}[H]
+  \centering\footnotesize
+  \caption{Data used in this project}
+  \label{tab:data}
+  \begin{tabularx}{\textwidth}{@{}p{3.4cm} X X@{}}
+    \toprule
+    Property & Synthetic cohort & ICMR resting EEG\\
+    \midrule
+    Participants & 48 generated (8 per class) & 163 after de-duplication; 157 usable\\
+    Channels & 32 (10--10 layout) & 31 (Cz was the recording reference)\\
+    Sampling and length & 100 s per recording & 1000 Hz; median about 12 minutes\\
+    Labels & Six generated classes & No diagnosis, subtype or rating-scale labels\\
+    Purpose & Verify the six-class system & Apply the pipeline and discover subgroups\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The ICMR folder was only read, never changed. It held 297 EEG files; comparing file contents showed 168 unique recordings, and recordings whose owner could not be established were excluded instead of being guessed, leaving 163 participants. Pseudonymous identifiers were used, no data left the computer, and no participant's signal is reproduced in this report. A Stroop task log was available for 105 participants. It had been recorded on a different day, so it was used only as a separate behavioural comparison.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.38\textwidth]{montage}
+  \caption[Positions of the 31 electrodes in the ICMR recordings]{Positions of the 31 electrodes in the ICMR recordings (top view, nose upwards), drawn from standard 10--5 positions}
+  \label{fig:montage}
+\end{figure}
+\clearpage
+
+\section{Synthetic Signal Generator}
+Real recordings with six verified subtype labels are not available, so a generator makes test signals whose class patterns are known. Each signal starts from a $1/f$ background. Rhythms are added for the five bands, part of the activity is shared by all channels, and some pairs of regions are coupled with a time lag. A class then changes these quantities as listed in Table~\ref{tab:gen}. These patterns are assumptions made in this project to exercise the software; they are not measured properties of the published biotypes.
+
+\begin{table}[H]
+  \centering\footnotesize
+  \caption[Patterns planted in the synthetic classes]{Pattern planted in each synthetic class}
+  \label{tab:gen}
+  \begin{tabularx}{\textwidth}{@{}p{2.7cm} X@{}}
+    \toprule
+    Class & Change applied by the generator\\
+    \midrule
+    DC+SC+AC+ & Stronger lagged fronto-parietal alpha coupling and centro-parietal beta coupling\\
+    AC$-$ & Much weaker fronto-parietal alpha coupling\\
+    NSA+PA+ & More frontal gamma and a shift of alpha between the hemispheres\\
+    CA+ & More theta at Fz and over frontal channels\\
+    NTCC$-$CA$-$ & Less theta at Fz and frontally, and much weaker fronto-temporal theta coupling\\
+    No dysfunction & Baseline coupling only\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{table}[H]
+  \centering\footnotesize
+  \caption{Artefacts and variation added to the synthetic recordings}
+  \label{tab:genart}
+  \begin{tabularx}{\textwidth}{@{}p{4.2cm} X@{}}
+    \toprule
+    Item & Setting\\
+    \midrule
+    Eye blinks & About 8 per minute, 0.3~s, up to 120~$\mu$V, strongest at frontal sites\\
+    Muscle bursts & About 2 per minute, 20--45~Hz, on temporal channels\\
+    Mains interference & 50~Hz sinusoid on all channels\\
+    Faulty channel & One flat or noisy channel with probability 0.25\\
+    Shared activity & A fraction of 0.3, imitating volume conduction\\
+    Participant variation & Random overall gain and random strength of each class effect, so classes overlap\\
+    Study settings & 32 channels, 250~Hz, 100~s, 8 participants per class\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Varying the effect strength between participants stops every member of a class from looking identical. Even so, the classes remain far easier to separate than any real clinical groups should be expected to be.
+\clearpage
+
+\section{Preprocessing}
+All recordings of a data set pass through the same steps with the same settings (Table~\ref{tab:prep}). The settings are stored in configuration files, and a hash of them is saved with the trained model, so the application refuses to analyse data processed differently from the training data.
+
+\begin{table}[H]
+  \centering\footnotesize
+  \caption{Preprocessing steps and the settings used for the ICMR recordings}
+  \label{tab:prep}
+  \begin{tabularx}{\textwidth}{@{}p{3.3cm} X@{}}
+    \toprule
+    Step & Setting\\
+    \midrule
+    Validation & Channels matched by name; amplitude checked after a 0.5 Hz high-pass, because the files carry large constant offsets\\
+    Filtering & Zero-phase FIR band-pass 0.5--50 Hz; 50 Hz notch and harmonics; resampling to 250 Hz\\
+    Bad channels & Flat, noisy or poorly correlated channels detected and rebuilt by spherical-spline interpolation within a fixed limit\\
+    Reference & Common average over the 31 channels\\
+    ICA & Picard on a 1 Hz high-passed copy; components removed using a frontal-channel eye proxy and ICLabel (probability $\ge 0.8$; muscle $\ge 0.99$); at most 8 removed\\
+    Epochs & 2 s; peak-to-peak above 200~$\mu$V or flat segments rejected; at least 40 clean epochs; first 150 kept\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Two settings were decided after studying the data. A first amplitude check rejected most recordings because of constant offsets of several millivolts, so the check was moved after a high-pass filter. A first limit of four removable ICA components was reached in 86\,\% of recordings; with a limit of eight and a stricter rule for muscle components it was reached in only 5\,\%. Every removal decision is written to the quality record of that recording.
+
+Figure~\ref{fig:rawclean} shows the effect of preprocessing on the synthetic demonstration recording. Slow deflections and offsets present in the raw traces are reduced, while the ongoing rhythm remains.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.86\textwidth]{raw_vs_clean}
+  \caption[A synthetic recording before and after preprocessing]{Six channels of a \textbf{synthetic} recording before and after preprocessing (offset removed for display; the two panels are not time-aligned)}
+  \label{fig:rawclean}
+\end{figure}
+\clearpage
+
+\section{Feature Extraction}
+Features are computed on signals projected to 68 cortical regions. At every region three families are calculated, giving 1565 values per participant together with pair and regional summaries.
+
+\subsection{Spectral Features}
+For each epoch the power spectral density $S(f)$ is estimated. The absolute power in band $b$ and its relative power are
+\begin{equation}
+  P_b=\int_{f\in b} S(f)\,df, \qquad R_b=\frac{P_b}{\sum_{j} P_j},
+\end{equation}
+where the sum runs over the five bands from 1 to 45 Hz. The alpha peak frequency, the theta/beta ratio and hemispheric asymmetry are also derived. Figure~\ref{fig:psd} shows the mean spectrum before and after cleaning.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.70\textwidth]{psd}
+  \caption[Power spectrum before and after cleaning (synthetic)]{Mean channel power spectrum before and after cleaning (\textbf{synthetic} demonstration recording), with the five bands shaded}
+  \label{fig:psd}
+\end{figure}
+
+\subsection{Connectivity}
+For two signals with cross-spectrum $S_{xy}$, the weighted phase-lag index uses only the imaginary part $\Im\{S_{xy}\}$:
+\begin{equation}
+  \mathrm{wPLI}=\frac{\left|\,\mathrm{E}\{\Im(S_{xy})\}\right|}{\mathrm{E}\{\left|\Im(S_{xy})\right|\}} .
+\end{equation}
+Its value lies between 0 and 1. For the graph network, each region keeps its six strongest links, and the mean strength of each region's links is also stored as a feature. wPLI measures consistency of phase relations; it does not show that one region causes activity in another.
+
+\subsection{Nonlinear Features}
+Hjorth activity is the variance of the signal $x$; mobility is $\sqrt{\mathrm{var}(x')/\mathrm{var}(x)}$; and complexity is the mobility of $x'$ divided by the mobility of $x$ \cite{hjorth1970}. Sample entropy is $-\ln(A/B)$, where $B$ and $A$ count pairs of similar subsequences of length $m$ and $m+1$ \cite{richman2000}. The Higuchi fractal dimension is the slope of $\ln L(k)$ against $\ln(1/k)$, where $L(k)$ is the mean curve length at time interval $k$ \cite{higuchi1988}.
+\clearpage
+
+\section{Feature Inventory}
+Table~\ref{tab:inventory} accounts for all 1565 values that describe one participant to the tabular models. Each value is the average over that participant's analysed epochs.
+
+\begin{table}[H]
+  \centering\footnotesize
+  \caption[Composition of the feature vector]{Composition of the 1565 features of one participant}
+  \label{tab:inventory}
+  \begin{tabularx}{\textwidth}{@{}l X r@{}}
+    \toprule
+    Family & Content & Values\\
+    \midrule
+    Spectral & Absolute and relative power in five bands at 68 regions ($68\times5\times2$) & 680\\
+    Spectral & Alpha peak frequency and theta/beta ratio at 68 regions ($68\times2$) & 136\\
+    Spectral & Left--right alpha asymmetry for 34 region pairs & 34\\
+    Spectral & Absolute band power in six broader region groups ($6\times5$) & 30\\
+    Connectivity & Mean wPLI strength of each region in five bands ($68\times5$) & 340\\
+    Connectivity & Overall mean wPLI in each band & 5\\
+    Nonlinear & Hjorth activity, mobility, complexity, sample entropy and Higuchi dimension ($68\times5$) & 340\\
+    \textbf{Total} & Spectral 880, connectivity 345, nonlinear 340 & \textbf{1565}\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=5mm and 5mm]
+  \node[plain,text width=3.2cm] (e) {Clean 2~s epochs\\ \scriptsize 31 channels};
+  \node[box,right=of e,text width=3.2cm] (c) {Cortical projection\\ \scriptsize 68 regions};
+  \node[box,below=7mm of c,text width=3.2cm] (k) {Connectivity\\ \scriptsize 345 values};
+  \node[box,left=of k,text width=3.2cm] (s) {Spectral\\ \scriptsize 880 values};
+  \node[box,right=of k,text width=3.2cm] (n) {Nonlinear\\ \scriptsize 340 values};
+  \node[plain,below=7mm of k,text width=7cm] (v) {Average over epochs: one vector of 1565 values};
+  \draw[ar] (e)--(c); \draw[ar] (c)--(k);
+  \draw[ar] (c.south)--++(0,-3mm)-|(s.north); \draw[ar] (c.south)--++(0,-3mm)-|(n.north);
+  \draw[ar] (k)--(v); \draw[ar] (s)|-(v); \draw[ar] (n)|-(v);
+\end{tikzpicture}
+\caption{From cleaned epochs to one feature vector per participant}
+\label{fig:featflow}
+\end{figure}
+
+The number of features is much larger than the number of participants. For this reason every comparison uses participant-level splits and shuffled-label controls, and single features are used only to describe groups. The full list of definitions and units is generated from the program code, which keeps the documentation and the computation consistent.
+\clearpage
+
+\section{Cortical Source Estimation}
+Scalp signals are mapped to the cortex with eLORETA \cite{pascual2007} on the \emph{fsaverage} template \cite{fischl2012} using a three-layer head model, and are summarised over the 68 regions of the Desikan--Killiany atlas \cite{desikan2006}. One projection matrix is built for each electrode layout and stored, and its hash is checked whenever the model is loaded. Figure~\ref{fig:cortex} shows how a feature is distributed over the regions.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{cortex}
+  \caption[Relative band power over 68 cortical regions (synthetic)]{Relative band power at the 68 cortical region centres for the \textbf{synthetic} demonstration recording (top view; each dot is one region)}
+  \label{fig:cortex}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.52\textwidth]{connectivity}
+  \caption[Alpha-band connectivity between lobes (synthetic)]{Alpha-band wPLI between lobes of each hemisphere (L left, R right) for the \textbf{synthetic} demonstration recording. A group with a single region has no within-group value and is left blank.}
+  \label{fig:conn}
+\end{figure}
+
+The template head is not the participant's own anatomy, and 31 or 32 electrodes cannot separate neighbouring regions fully. Subcortical structures are not estimated. These regional values are therefore used as model features and as approximate spatial evidence, not as anatomical measurements.
+\clearpage
+
+\section{Multi-Branch Fusion Model}
+Three branches examine each two-second epoch from different viewpoints (Figure~\ref{fig:model}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=4mm and 4mm]
+  \node[plain,text width=3.5cm] (r) {Regional signals\\ \scriptsize 68 regions $\times$ 500 samples};
+  \node[plain,right=of r,text width=3.5cm] (n) {Region features and wPLI graph\\ \scriptsize six strongest links};
+  \node[plain,right=of n,text width=3.5cm] (t) {Signal patches\\ \scriptsize 25-sample tokens};
+  \node[box,below=6mm of r,text width=3.5cm] (c) {\textbf{1D-CNN}\\ \scriptsize temporal convolution, channel mixing, three blocks};
+  \node[box,below=6mm of n,text width=3.5cm] (g) {\textbf{GCN}\\ \scriptsize two graph layers, attention pooling};
+  \node[box,below=6mm of t,text width=3.5cm] (tr) {\textbf{Transformer}\\ \scriptsize two encoder layers, two heads};
+  \node[box,fill=white,below=7mm of g,text width=7cm] (f) {Concatenate three 32-value embeddings};
+  \node[box,below=of f,text width=7cm] (m) {Fusion multilayer perceptron (64 units, dropout)};
+  \node[plain,below=of m,text width=7cm] (o) {Class probabilities per epoch, averaged per participant};
+  \draw[ar] (r)--(c); \draw[ar] (n)--(g); \draw[ar] (t)--(tr);
+  \draw[ar] (c)|-(f); \draw[ar] (g)--(f); \draw[ar] (tr)|-(f);
+  \draw[ar] (f)--(m); \draw[ar] (m)--(o);
+\end{tikzpicture}
+\caption{Architecture of the three-branch fusion model}
+\label{fig:model}
+\end{figure}
+
+The \textbf{convolutional branch} learns short temporal patterns such as bursts and rhythms. The \textbf{graph branch} treats regions as nodes connected by their wPLI links and applies graph convolution \cite{kipf2017}:
+\begin{equation}
+  H^{(l+1)}=\sigma\!\left(\tilde D^{-1/2}\tilde A\,\tilde D^{-1/2}H^{(l)}W^{(l)}\right),
+\end{equation}
+where $\tilde A$ is the adjacency matrix with self-connections, $\tilde D$ its degree matrix, $H^{(l)}$ the node representations and $W^{(l)}$ learned weights. The \textbf{Transformer branch} relates distant parts of the window through self-attention \cite{vaswani2017}:
+\begin{equation}
+  \mathrm{Attention}(Q,K,V)=\mathrm{softmax}\!\left(\frac{QK^{\top}}{\sqrt{d_k}}\right)V .
+\end{equation}
+The fused network is small, with about 82{,}000 parameters for the ICMR model, and trains on an ordinary laptop processor.
+\clearpage
+
+\section{Model and Training Configuration}
+Table~\ref{tab:layers} gives the internal structure of the network, and Table~\ref{tab:params} gives its size. Every branch ends in a vector of 32 values, so no branch is favoured by a longer output.
+
+\begin{table}[H]
+  \centering\footnotesize
+  \caption{Layer structure of the fusion network}
+  \label{tab:layers}
+  \begin{tabularx}{\textwidth}{@{}p{2.6cm} X@{}}
+    \toprule
+    Part & Structure\\
+    \midrule
+    1D-CNN & Temporal convolution separately for each region, $1\times1$ mixing to 16 filters, then two blocks with 32 and 64 filters; batch normalisation, GELU and max pooling; average pooling over time\\
+    GCN & Two graph layers of width 32 with layer normalisation and ReLU; attention pooling over the 68 regions; graph keeps six strongest links\\
+    Transformer & Patches of 25 samples (0.1~s), giving 20 tokens per epoch; sinusoidal positions; two encoder layers with two attention heads and width 32\\
+    Fusion head & Three embeddings joined (96 values), one hidden layer of 64 units with GELU and dropout 0.3, then one output per class\\
+    Branch dropout & During training a whole branch is occasionally removed (probability 0.1) to limit dependence on one view\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{table}[H]
+  \centering\footnotesize
+  \caption[Number of trainable parameters]{Number of trainable parameters (each model with its own output layer)}
+  \label{tab:params}
+  \begin{tabularx}{\textwidth}{@{}X r r@{}}
+    \toprule
+    Model & Synthetic (6 classes) & ICMR (2 groups)\\
+    \midrule
+    1D-CNN alone & 23{,}670 & 23{,}384\\
+    GCN alone & 5{,}511 & 5{,}251\\
+    Transformer alone & 54{,}662 & 53{,}602\\
+    Fusion of all three & 82{,}935 & 81{,}849\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{table}[H]
+  \centering\footnotesize
+  \caption{Training settings}
+  \label{tab:trainset}
+  \begin{tabularx}{\textwidth}{@{}p{4.6cm} X@{}}
+    \toprule
+    Setting & Value\\
+    \midrule
+    Held-out share & One quarter of participants, split by participant\\
+    Cross-validation & Three folds, split by participant\\
+    Optimiser & AdamW, learning rate $10^{-3}$, weight decay $10^{-4}$\\
+    Batch size and passes & 32; at most 30 passes\\
+    Early stopping & Patience of 6 passes, watching log loss\\
+    Epochs per participant & Up to 60 for training; all kept epochs for evaluation\\
+    Participant decision & Mean of the class probabilities over that participant's epochs\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+\clearpage
+
+\section{Training and Evaluation}
+Before any model is fitted, a set of participants is held out and used once for the final test. The remaining participants are used for three-fold cross-validation, with all epochs of one participant kept in the same fold. Scaling values are computed from the training participants of each fold. Training uses the AdamW optimiser (learning rate $10^{-3}$, weight decay $10^{-4}$), a batch size of 32, class weights, a cosine schedule, at most 30 passes with early stopping, up to 60 randomly selected epochs per participant, and a fixed random seed of 42.
+
+The fused model is compared with each single branch and with logistic regression, random forest and gradient boosting classifiers trained on the same features using scikit-learn \cite{pedregosa2011}. The main measure is the macro-averaged F1 score,
+\begin{equation}
+  F1_{\text{macro}}=\frac{1}{K}\sum_{c=1}^{K}\frac{2\,\mathrm{Precision}_c\,\mathrm{Recall}_c}{\mathrm{Precision}_c+\mathrm{Recall}_c},
+\end{equation}
+which gives every class equal weight. Accuracy, area under the ROC curve, bootstrap 95\,\% confidence intervals and paired tests are also reported. Calibration is measured by the expected calibration error, $\mathrm{ECE}=\sum_m \frac{|B_m|}{n}\,\big|\mathrm{acc}(B_m)-\mathrm{conf}(B_m)\big|$, and temperature scaling is fitted on out-of-fold predictions \cite{guo2017}. As a control for leakage, the whole procedure is repeated with shuffled labels; a correct pipeline should then perform at chance level.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=4mm and 6mm]
+  \node[plain,text width=3cm] (all) {All participants};
+  \node[warn,right=of all,text width=3.2cm] (test) {Held-out test set\\ \scriptsize used once, at the end};
+  \node[box,below=7mm of all,text width=3cm] (dev) {Development set};
+  \node[box,right=of dev,text width=3.2cm] (cv) {Three-fold CV by participant};
+  \node[box,right=of cv,text width=3cm] (fin) {Final model on development set};
+  \node[plain,below=6mm of fin,text width=3cm] (ev) {Evaluate on held-out set};
+  \draw[ar] (all)--(test); \draw[ar] (all)--(dev); \draw[ar] (dev)--(cv); \draw[ar] (cv)--(fin); \draw[ar] (fin)--(ev);
+  \draw[ar] (test.east) -| ([xshift=4mm]fin.east) |- (ev.east);
+\end{tikzpicture}
+\caption{Data splitting used to prevent leakage between participants}
+\label{fig:split}
+\end{figure}
+\clearpage
+
+\section{Subgroup Discovery and Validation}
+For unlabelled data the test participants are set aside first. Features of the development participants are standardised, the distance between two participants is $1-r$, where $r$ is the Pearson correlation of their feature profiles, and Ward's hierarchical method \cite{ward1963} forms the groups. Each number of groups $k$ from 2 to 6 is then tested (Figure~\ref{fig:discover}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=3.8mm]
+  \node[plain,text width=7cm] (a) {Standardised features of development participants};
+  \node[box,below=of a,text width=7cm] (b) {Hierarchical clustering ($1-r$, Ward) for $k=2,\ldots,6$};
+  \node[box,below=of b,text width=7cm] (c) {Silhouette compared with 1000 structure-free random data sets};
+  \node[box,below=of c,text width=7cm] (d) {Split-half reliability averaged over 50 random splits};
+  \node[dec,below=of d] (e) {$p\le 0.05$ and $r\ge 0.5$?};
+  \node[box,below left=6mm and -4mm of e,text width=4.1cm] (y) {Solution treated as validated};
+  \node[warn,below right=6mm and -4mm of e,text width=4.1cm] (n) {Groups kept as exploratory; validation continues};
+  \foreach \x/\y in {a/b,b/c,c/d,d/e} \draw[ar] (\x)--(\y);
+  \draw[ar] (e)-|node[lab,above,pos=0.25]{yes} (y); \draw[ar] (e)-|node[lab,above,pos=0.25]{no} (n);
+\end{tikzpicture}
+\caption{Subgroup discovery with its two validity requirements}
+\label{fig:discover}
+\end{figure}
+
+The silhouette value of a participant is $s=(b-a)/\max(a,b)$, where $a$ is the mean distance to its own group and $b$ the mean distance to the nearest other group \cite{rousseeuw1987}. Clustering methods produce silhouettes above zero even for data without groups, so the observed value is compared with random data that has the same covariance but no clusters. Split-half reliability asks whether similar group profiles appear when two random halves are clustered separately. Both requirements were fixed before the results were examined. Held-out participants are assigned to the nearest group centre. The random-data procedure was made fully reproducible after an early version gave different $p$-values on identical input.
+\clearpage
+
+\section{Recommendation Agent and Report}
+The agent receives the model output and the computed features. Its steps are fixed (Figure~\ref{fig:agent}). It first copies the stored knowledge-base record for the predicted class, before any language model is involved. It compares the biomarkers listed in that record with a reference group using $z=(x-\mu)/\sigma$. It then writes a short rationale, either from a built-in template, which is the default and works offline, or optionally from a language model. Finally the text is checked; a rationale that claims a diagnosis, states certainty or names a treatment is rejected and replaced by the template.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=4mm and 8mm]
+  \node[plain,text width=3.6cm] (m) {Model output and features};
+  \node[box,below=of m,text width=3.6cm] (k) {Copy the knowledge-base record};
+  \node[box,below=of k,text width=3.6cm] (z) {Compare biomarkers with reference group};
+  \node[box,right=of z,text width=3.6cm] (w) {Write rationale (template or language model)};
+  \node[dec,right=of k] (v) {passes checks?};
+  \node[warn,right=7mm of v,text width=2.4cm] (f) {Use template text};
+  \node[plain,above=of v,text width=3.6cm] (r) {Assemble report with warnings};
+  \draw[ar] (m)--(k); \draw[ar] (k)--(z); \draw[ar] (z)--(w); \draw[ar] (w)--(v);
+  \draw[ar] (v)--node[lab,right]{yes} (r); \draw[ar] (v)--node[lab,above]{no} (f); \draw[ar] (f)|-(r);
+\end{tikzpicture}
+\caption{Control flow of the evidence-constrained agent}
+\label{fig:agent}
+\end{figure}
+
+The original design allows the knowledge base to hold pharmacotherapy, neuromodulation and psychotherapy fields for each class, which only a clinician-verified record may fill. No such verified evidence exists yet, so the knowledge base is a draft, the application does not display treatment fields, and every report carries a warning. A clinical-review mode refuses to start while any record is unverified.
+
+For each recording the application also computes an \emph{evidence layer}: summary measures are placed against the distribution of the study's development participants (leaving the recording itself out), the lobes involved are listed, and review points are generated from facts such as rejected epochs or interpolated channels. These comparison participants are not healthy controls, so a difference is never described as abnormal. The report has eleven sections, from recording details and signal quality to model output, validation status and limitations, and is available as HTML and PDF.
+\clearpage

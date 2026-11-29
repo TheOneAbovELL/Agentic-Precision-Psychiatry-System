@@ -1,0 +1,88 @@
+\chapter{Introduction}
+
+\section{Overview}
+Depression and anxiety are usually diagnosed from reported symptoms using manuals such as DSM or ICD. One label can cover people whose symptoms, brain function and response to treatment differ widely, and with no objective biomarker in routine use, treatment often relies on judgement followed by successive trials.
+
+One line of research tries to divide patients into \emph{biotypes}: groups defined by measurements of the brain in addition to symptoms. Tozzi et al. described six biotypes from functional magnetic resonance imaging (fMRI) of 801 people with depression and anxiety, and reported that the groups differed in symptoms, task performance and treatment response \cite{tozzi2024}. The finding is encouraging, but fMRI is expensive, needs specialised facilities and is not available to most patients.
+
+Electroencephalography (EEG) records the electrical activity of the brain from the scalp. It is far cheaper than fMRI, portable and non-invasive, and it follows brain activity millisecond by millisecond. When the recording is converted into numerical measures such as band power or connectivity, the approach is called \emph{quantitative EEG} (qEEG). This project asks whether qEEG, combined with modern machine learning, can be used to study subtypes of this kind, and builds the complete system required to investigate that question.
+
+\section{Problem Statement}
+A raw EEG recording cannot be given directly to a decision-support system. It contains eye blinks, muscle activity, mains interference and faulty electrodes; recordings differ in format, channel layout, sampling rate and duration; and the useful information is spread over time, frequency and the relations between brain regions. In addition, a model's output is only useful when a reader can see the evidence behind it and understand how far it can be trusted.
+
+The problem addressed in this work is to design, implement and evaluate a pipeline that (i) validates and cleans a resting EEG recording, (ii) extracts spectral, connectivity and nonlinear features, (iii) learns from several complementary views of the signal using a multi-branch network, (iv) organises recordings into candidate subtypes and tests whether those subtypes are reliable, and (v) presents the findings as a traceable report, without allowing an automated agent to invent clinical content.
+
+The project is called \emph{agentic} because the last stage is performed by a software agent that retrieves a stored record for the model's output, compares the participant's measurements with a reference group, writes a rationale, checks that rationale against fixed safety rules and assembles the report. \emph{Precision psychiatry} names the long-term goal, describing individuals by measurable characteristics as well as symptoms; this system supports research towards it.
+\clearpage
+
+\section{EEG and Brain Rhythms}
+The voltage measured at a scalp electrode is a few tens of microvolts and arises from the summed activity of large populations of cortical neurons. The signal is a mixture of rhythms that are conventionally separated by frequency. Figure~\ref{fig:waves} illustrates this idea, and Table~\ref{tab:bands} lists the five bands used throughout this report.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.86\textwidth]{brainwaves}
+  \caption[Illustration of a mixed EEG signal and its five rhythms]{Illustration of a mixed EEG signal and the five rhythms into which it can be separated. The traces are drawn mathematically for explanation and are not a recording.}
+  \label{fig:waves}
+\end{figure}
+
+\begin{table}[H]
+  \centering\small
+  \caption{Frequency bands used in this work, with commonly described associations}
+  \label{tab:bands}
+  \begin{tabularx}{\textwidth}{@{}l l X@{}}
+    \toprule
+    Band & Range (Hz) & Commonly described association (context dependent)\\
+    \midrule
+    Delta ($\delta$) & 1--4 & Prominent in deep sleep\\
+    Theta ($\theta$) & 4--8 & Drowsiness and some memory processes\\
+    Alpha ($\alpha$) & 8--13 & Relaxed wakefulness, especially with eyes closed\\
+    Beta ($\beta$) & 13--30 & Alert, active states; also affected by muscle activity\\
+    Gamma ($\gamma$) & 30--45 & Fast local activity; sensitive to muscle artefact\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+These associations depend on age, state of alertness, medication and recording conditions. They are background knowledge about EEG and are not interpretations made by the system. The project measures three kinds of property from these signals (Table~\ref{tab:kinds}).
+
+\begin{table}[H]
+  \centering\footnotesize
+  \caption{The three kinds of qEEG measurement used}
+  \label{tab:kinds}
+  \begin{tabularx}{\textwidth}{@{}p{2.5cm} X X@{}}
+    \toprule
+    Kind & Question it answers & Main caution\\
+    \midrule
+    Spectral & How strong is each rhythm, and where? & Muscle activity can add fast-band power\\
+    Connectivity & Do two regions keep a consistent phase relation? & It does not show cause or direction\\
+    Nonlinear & How irregular or complex is the waveform? & It is sensitive to noise and filtering\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+\clearpage
+
+\section{Objectives}
+The overall objective, as set out at the start of the project, is to build and evaluate a leakage-safe pipeline that turns a resting EEG recording into a six-class subtype prediction and a traceable, clinician-facing report, without letting an artificial intelligence component invent clinical content. Three research questions guide the work:
+\begin{description}[style=nextline,leftmargin=2.6em,itemsep=4pt]
+  \item[RQ1] Can a fused CNN, graph network and Transformer model classify predefined qEEG subtypes?
+  \item[RQ2] Do spectral, connectivity and nonlinear features together add information?
+  \item[RQ3] Can an agent turn predictions into consistent, evidence-grounded reports?
+\end{description}
+The specific objectives that follow from these questions are:
+\begin{enumerate}
+  \item Load EEG recordings in common formats, validate them and reject unusable files with a clear reason.
+  \item Remove artefacts through filtering, bad-channel handling, re-referencing, independent component analysis and epoch rejection, with a quality record for every recording.
+  \item Extract spectral, connectivity and nonlinear features at cortical regions.
+  \item Implement a three-branch fusion model and compare it with its single branches and with classical baselines using subject-level data splits.
+  \item Provide a six-subtype classification framework, and analyse real unlabelled recordings by clustering them into candidate subgroups with explicit validity tests.
+  \item Build a reporting agent whose statements are restricted to computed values and stored records.
+  \item Deliver a usable web application with a programming interface, automation support and automated tests.
+\end{enumerate}
+
+\section{Scope and Significance}
+The scope is a research prototype for resting-state EEG. It covers the whole path from a recording file to a report, using synthetic data to verify the six-class design and an ICMR resting EEG data set to apply the pipeline to real signals. It does not include collection of new patient data, clinical diagnosis, prescription of treatment or clinical trials.
+
+The significance of the work lies in its completeness and its caution. Each stage is implemented and tested, results are compared with simpler methods, and the reliability of every output is stated next to it. The same pipeline can accept a new labelled data set without changes to the program code, which makes it a practical base for continued research.
+
+\section{Report Layout}
+Chapter~2 reviews related work. Chapter~3 presents the proposed system and its design. Chapter~4 describes the data and methods. Chapter~5 describes the software tools and the application. Chapter~6 reports the results. Chapter~7 concludes the report and outlines future work.
+\clearpage

@@ -1,0 +1,50 @@
+\chapter{Conclusion and Future Work}
+
+\section{Conclusion}
+This project designed and built a complete system for studying qEEG-based subtyping in depression and anxiety research, from a raw recording to an explained report. The main outcomes are:
+\begin{enumerate}
+  \item A configurable pipeline that validates and cleans recordings, projects them to 68 cortical regions and extracts 1565 spectral, connectivity and nonlinear features per participant. It processed 157 of 163 real ICMR participants.
+  \item A compact three-branch network combining convolutional, graph and Transformer views, trained and evaluated with participant-level splits, baselines, confidence intervals and shuffled-label controls.
+  \item A six-class subtype framework that was demonstrated on synthetic data, where the fused model scored above every single branch and classical baseline in cross-validation and classified all 12 held-out synthetic participants correctly.
+  \item A division of the real recordings into six exploratory subgroups with distinct profiles. This was the only solution significantly better separated than random data at the uncorrected 0.05 level, but its reliability (0.47) was just below the required 0.50, so validation continues.
+  \item An evidence-constrained agent and a web application that analyses a user's own recording, shows the evidence behind each finding, states its reliability and produces a PDF report, verified by 461 automated tests.
+\end{enumerate}
+The project therefore delivers a working research platform. It has not yet established a validated EEG subtype, and the fused network did not outperform simpler methods on the real data. The system keeps what has been computed separate from what has been shown to be true, and it is not a tool for diagnosis or treatment.
+
+\section{Limitations}
+\begin{itemize}[itemsep=0pt]
+  \item The real data have no diagnoses, subtype labels, rating scales or outcomes, and no healthy control group.
+  \item Cluster-derived labels are built from the same features that the models use, so model scores are not independent evidence.
+  \item The six-group solution did not meet the reliability requirement, its $p$-value does not survive correction for five tests, and some groups differ in recording quality.
+  \item Cz is missing, no eye-movement channel was recorded, recording conditions such as medication and sleepiness are unknown, and cortical values rely on a template head.
+  \item Samples are small, especially the held-out sets, and no external data set was used.
+  \item The reference biotypes come from fMRI (three depend on tasks), and no clinician has reviewed the knowledge base or wording.
+\end{itemize}
+\clearpage
+
+\section{Future Work}
+The pipeline accepts new data without changes to the program code, so the next steps are mainly scientific.
+\begin{enumerate}
+  \item \textbf{Validate the six-subgroup solution.} Repeat the analysis on more participants, test it on an independent data set, correct for multiple testing, and measure how often each participant stays in the same group under resampling.
+  \item \textbf{Separate brain activity from signal quality.} Add recorded eye channels, strengthen muscle-artefact handling and check whether the groups remain after controlling for rejected epochs.
+  \item \textbf{Collect clinical information.} Record diagnoses, HAM-A and MADRS scores, medication and recording conditions, and include healthy controls for a reference norm.
+  \item \textbf{Add task recordings.} Time-locked tasks such as emotion processing and response inhibition would allow study of the biotypes that resting EEG cannot capture, and event-related potential analysis.
+  \item \textbf{Improve and re-test the models.} With more data, study pre-training, regularisation and calibration, compare again with strong baselines, and repeat training with several random seeds.
+  \item \textbf{Explore other recording layouts.} Study higher-density EEG with matching preprocessing and fresh evaluation; more electrodes do not by themselves guarantee better subgroups.
+  \item \textbf{Clinical review.} Ask clinicians to verify the knowledge base and rate the reports, and measure agreement between the system and independent raters.
+  \item \textbf{Extend the agent.} Add traceable retrieval of published evidence, with every retrieved statement requiring human approval before use.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=4mm and 5mm]
+  \node[box,text width=3cm] (a) {\textbf{Now}\\ \scriptsize working system; six exploratory subgroups};
+  \node[plain,right=of a,text width=3cm] (b) {\textbf{Next}\\ \scriptsize more data, quality control, stability tests};
+  \node[plain,right=of b,text width=3cm] (c) {\textbf{Then}\\ \scriptsize clinical labels and an independent data set};
+  \node[warn,below=7mm of b,text width=9.6cm] (d) {\textbf{Only after validation:} clinician-verified knowledge base and prospective clinical study};
+  \draw[ar] (a)--(b); \draw[ar] (b)--(c); \draw[ar] (c)|-(d);
+\end{tikzpicture}
+\caption{Planned path from the present system towards validated subtyping}
+\label{fig:roadmap}
+\end{figure}
+\clearpage
