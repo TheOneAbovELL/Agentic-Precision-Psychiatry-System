@@ -671,6 +671,14 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
         from qeeg_pipeline.api.about import about
         return about((getattr(state, "provenance", {}) or {}).get("label_provenance"))
 
+    @app.get("/api/biotype_protocol")
+    def biotype_protocol_view() -> dict[str, Any]:
+        """The locked EEG biotype-replication protocol: circuits, the six biotypes with their evidence levels, what each dataset can
+        measure, and the claim limits (decision D-046). Read-only; nothing here is a result."""
+        from qeeg_pipeline.circuits import load_protocol
+        from qeeg_pipeline.circuits.report import summary
+        return summary(load_protocol())
+
     @app.get("/api/experiments/figures/{name}")
     def experiment_figure(name: str) -> Response:
         d = _bundle_dir(state, cfg)

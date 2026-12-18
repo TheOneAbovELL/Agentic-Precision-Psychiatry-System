@@ -134,7 +134,7 @@ def test_generated_montage_gets_its_cortical_operator(tmp_path: Path, ds_name: s
         pytest.skip("fsaverage template not on disk")
     pytest.importorskip("nibabel")
     from qeeg_pipeline.montage import Montage
-    m = Montage(name="tmp26", channels=tuple(TDBRAIN_EEG), position_template="colin27_1005")
+    m = Montage(name="tmp25", channels=tuple(c for c in TDBRAIN_EEG if c != "Oz"), position_template="colin27_1005")   # the full 26-channel cap is a stored montage since D-046
     folder = ob.new_dataset(ds_name, tmp_path)
     cfg = load_config(profile="synthetic_protocol32")
     data, _ = generate_subject(cfg.synthetic, m, cfg.synthetic.archetypes[0], 1, duration_s=95.0)

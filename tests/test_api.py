@@ -139,3 +139,14 @@ def test_real_uvicorn_startup(api) -> None:
     finally:
         server.should_exit = True
         t.join(timeout=5)
+
+
+def test_biotype_protocol_endpoint_is_read_only_and_states_the_limits(api) -> None:
+    r = api["client"].get("/api/biotype_protocol")
+    assert r.status_code == 200
+    body = r.json()
+    assert len(body["biotypes"]) == 6 and len(body["protocol_sha"]) == 16 and body["threshold_sd"] == 0.5
+    assert any("does not transfer" in s for s in body["claim_limits"])
+    levels = {b["biotype"]: b["evidence"] for b in body["biotypes"]}
+    assert levels["dc_sc_ac_plus"] == "analogue" and levels["ca_plus"] == "unmeasurable"
+    assert api["client"].post("/api/biotype_protocol").status_code == 405

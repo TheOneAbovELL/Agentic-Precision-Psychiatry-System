@@ -1,0 +1,10 @@
+# Copy to data/datasets/tdbrain/dataset.yaml after downloading TDBRAIN (see DATASET_INTAKE_CHECKLIST.md).
+# Channel names are from the TDBRAIN paper (Table 3): eye channels VPVA, VNVB (vertical) and HOHL, HNHR (horizontal);
+# ECG "Erbs", EMG "OrbOcc" and "MASS". Check them against the intake report: the project guide spells the horizontal pair differently.
+name: tdbrain
+file_glob: "*task-restEC*"
+eog_bipolar: {VEOG: [VPVA, VNVB], HEOG: [HOHL, HNHR]}
+ignore_channels: [Erbs, OrbOcc, MASS]
+labels: none
+min_duration_s: 90
+mains_hz: 50

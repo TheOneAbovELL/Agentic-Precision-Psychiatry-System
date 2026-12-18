@@ -1,0 +1,57 @@
+{
+  "protocol_sha": "3828484cc0c1d88b",
+  "montage": "ds_icmr_31ch",
+  "synthetic": true,
+  "measures": {
+    "wpli": {
+      "seconds": 0.2,
+      "deterministic": true,
+      "finite": true,
+      "circuit_raw": {
+        "A": {
+          "alpha": 0.1787,
+          "beta": 0.2431,
+          "theta": 0.0631
+        },
+        "D": {
+          "alpha": 0.3675,
+          "beta": 0.2962,
+          "theta": 0.0772
+        },
+        "S": {
+          "alpha": 0.3779,
+          "beta": 0.1885,
+          "theta": 0.0673
+        }
+      },
+      "split_half_max_abs_difference": 0.1412,
+      "fm_theta_log10": -0.786
+    },
+    "aec_orth": {
+      "seconds": 2.2,
+      "deterministic": true,
+      "finite": true,
+      "circuit_raw": {
+        "A": {
+          "alpha": 0.0212,
+          "beta": 0.0443,
+          "theta": -0.0155
+        },
+        "D": {
+          "alpha": 0.1033,
+          "beta": 0.0283,
+          "theta": -0.0095
+        },
+        "S": {
+          "alpha": 0.0408,
+          "beta": 0.0207,
+          "theta": 0.0138
+        }
+      },
+      "split_half_max_abs_difference": 0.0614,
+      "fm_theta_log10": -0.786
+    }
+  },
+  "preprocess_and_score_s": 28.7,
+  "n_epochs": 75
+}

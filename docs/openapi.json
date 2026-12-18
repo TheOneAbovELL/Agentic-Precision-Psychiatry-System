@@ -1189,6 +1189,27 @@
     }
    }
   },
+  "/api/biotype_protocol": {
+   "get": {
+    "summary": "Biotype Protocol View",
+    "description": "The locked EEG biotype-replication protocol: circuits, the six biotypes with their evidence levels, what each dataset can\nmeasure, and the claim limits (decision D-046). Read-only; nothing here is a result.",
+    "operationId": "biotype_protocol_view_api_biotype_protocol_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Biotype Protocol View Api Biotype Protocol Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/experiments/figures/{name}": {
    "get": {
     "summary": "Experiment Figure",

@@ -1,0 +1,26 @@
+# MODMA for the biotype replication (D-046): 128-channel EGI HydroCel net, 250 Hz, recorded against Cz.
+# Resting (5 min eyes closed) and dot-probe task recordings use this one cleaning recipe.
+_base: protocol_32ch.yaml
+data:
+  dataset_name: modma
+  montage: modma_128ch
+  raw_dir: data/datasets/modma/recordings
+  min_duration_s: 90.0
+  validation:
+    amplitude_highpass_hz: 0.5
+    amplitude_percentile: 99.9
+preprocess:
+  notch_hz: 50.0
+  min_clean_epochs_per_subject: 40
+  bad_channels:
+    max_interpolate: 16                 # 16 of 128 = 12.5%, the protocol's fraction
+  ica:
+    n_components: 40                    # a dense cap: ICA on the 40 leading components (rank 127 would be slow and unstable on 5 minutes)
+    max_components_removed: 8
+    icalabel_class_min_probability:
+      muscle artifact: 0.99
+features:
+  cortical:
+    position_template: GSN-HydroCel-129
+train:
+  label_provenance: null

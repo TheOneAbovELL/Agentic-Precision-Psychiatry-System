@@ -684,3 +684,32 @@ kept, nobody could look at the signal behind their own result, so the first 60 s
 no header or file name) are stored with the run under the git-ignored work folder and removed with the run record.
 `api.signal_excerpt_s: 0` turns this off. Processing stages shown to the user are callbacks from the backend steps themselves;
 no percentage is estimated.
+
+## D-046 - The six fMRI biotypes are replicated in EEG under a locked protocol; assignment is probabilistic and identifiability-aware — **DECIDED** (science)
+*2026-12-18, branch `biotype-replication`, before any MODMA / TDBRAIN data were seen*
+
+The project moves from discovering exploratory clusters in ICMR to **replicating the six biotypes of Tozzi et al. (Nat Med 2024)** with
+qEEG: circuit scores from resting and task EEG, z-scored against healthy controls, assigned to a biotype. Training data are MODMA and
+TDBRAIN; ICMR is the final, once-only test set and is **never used to choose a method or a threshold**.
+
+What is decided, and why (details: `configs/biotype_protocol.yaml`, `docs/biotype_replication/BIOTYPE_PROTOCOL.md`):
+
+- **Claim.** An EEG adaptation of a published fMRI framework with an evidence level per biotype. The fMRI clinical validation does not
+  transfer to another modality, and agreement with our own rules is not validation.
+- **No new clustering.** The biotype definitions come from the paper. The paper's 41 measures (29 regions, 6 circuits) were mapped
+  to EEG circuit scores; each deviation (no amygdala or striatum in a cortical atlas, a different task design) is written in the protocol.
+- **What EEG can reach.** Resting connectivity circuits (default mode, salience, attention) are analogues; sad, fear and happy responses
+  from the MODMA dot-probe are proxies; cognitive control (Go/NoGo) and non-conscious threat are unmeasurable with the available data.
+  TDBRAIN's public release has no task EEG. (A statement in the earlier plan that biotype 5 needs a non-conscious threat task was wrong:
+  its defining threat circuit is the CONSCIOUS one, which the MODMA fear block can approximate. Corrected.)
+- **Assignment is probabilistic.** A first version assigned every person to the nearest biotype; in simulation it labelled 94% of healthy
+  controls. It was replaced, before real data, by posterior probabilities over the measured circuits with the paper's proportions as the
+  prior. A hard label needs probability >= 0.5 and all defining circuits measured; otherwise "unresolved" with the plausible biotypes listed.
+- **Gates are fixed in advance** (G0-G6) and a failed gate is reported, never repaired by changing rules. G2 (patient vs control effect) is
+  descriptive only because biotypes are selected on the same scores.
+- **Harmonisation.** ComBat (empirical Bayes) across sites, as in the paper; controls of the same site as the norm, or all participants of the
+  site (flagged) when it has fewer than 20 controls (ICMR has none).
+
+Consequences: individual hard labels are weak in simulation (a minority of true members of biotypes 1 and 2 are confidently labelled);
+group-level statements are the dependable output. The application exposes the protocol read-only at `/api/biotype_protocol` (43 API paths;
+the thesis and mid/final slides, written earlier, state 42).

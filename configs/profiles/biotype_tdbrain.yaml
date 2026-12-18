@@ -1,0 +1,25 @@
+# TDBRAIN for the biotype replication (D-046): 26-channel 10-10 cap, 500 Hz, eyes-closed resting recordings of about 2 minutes.
+# Choices that differ from the protocol profile are listed here and in docs/biotype_replication/BIOTYPE_PROTOCOL.md (decided before real data).
+_base: protocol_32ch.yaml
+data:
+  dataset_name: tdbrain
+  montage: tdbrain_26ch
+  raw_dir: data/datasets/tdbrain/recordings
+  file_glob: "*task-restEC*"
+  eog_bipolar: {VEOG: [VPVA, VNVB], HEOG: [HOHL, HNHR]}
+  ignore_channels: [Erbs, OrbOcc, MASS]
+  min_duration_s: 90.0
+  validation:
+    amplitude_highpass_hz: 0.5
+    amplitude_percentile: 99.9
+preprocess:
+  notch_hz: 50.0
+  min_clean_epochs_per_subject: 30      # a 2-minute recording holds 60 two-second epochs; 40 would reject most after artefact removal
+  bad_channels:
+    max_interpolate: 3                  # 3 of 26 = 11.5%, the protocol's 4 of 32 (12.5%) scaled to the cap
+  ica:
+    max_components_removed: 8
+    icalabel_class_min_probability:
+      muscle artifact: 0.99
+train:
+  label_provenance: null

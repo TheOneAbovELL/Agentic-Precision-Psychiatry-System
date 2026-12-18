@@ -152,6 +152,7 @@ the code for bare channel counts); the cortical node set comes from the operator
 ## Documentation
 
 - **New data:** [docs/DATA_INTEGRATION_GUIDE.md](docs/DATA_INTEGRATION_GUIDE.md) · participant sheet: [docs/participants_data_dictionary.md](docs/participants_data_dictionary.md)
+- EEG replication of the six fMRI biotypes (branch `biotype-replication`, decision D-046): [protocol](docs/biotype_replication/BIOTYPE_PROTOCOL.md) · [work log](docs/biotype_replication/WORK_LOG.md) · [what to do when MODMA / TDBRAIN arrive](docs/biotype_replication/DATASET_INTAKE_CHECKLIST.md) · [sample-size study](docs/biotype_replication/power_analysis.md)
 - Panel: [docs/PANEL_DEMO_SCRIPT.md](docs/PANEL_DEMO_SCRIPT.md) · results: [docs/RESULTS_SUMMARY.md](docs/RESULTS_SUMMARY.md) · limitations and future work: [docs/LIMITATIONS_AND_FUTURE_WORK.md](docs/LIMITATIONS_AND_FUTURE_WORK.md)
 - Protocol: [docs/PROTOCOL_ALIGNMENT.md](docs/PROTOCOL_ALIGNMENT.md) · real data: [docs/REAL_DATA_READINESS.md](docs/REAL_DATA_READINESS.md)
 - ICMR: [docs/ICMR_RESULTS.md](docs/ICMR_RESULTS.md) · [docs/HANDOVER.md](docs/HANDOVER.md) · UI map: [docs/UI_CAPABILITY_MAP.md](docs/UI_CAPABILITY_MAP.md)
