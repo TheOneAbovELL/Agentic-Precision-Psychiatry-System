@@ -4,6 +4,8 @@
 import { $, h, clear, kvGrid, table } from "./dom.js";
 import { barChart, brainMap, probabilityChart, confusionChart, spectrumChart, signalChart, matrixChart, distributionChart, reliabilityChart } from "./charts.js";
 import * as F from "./fmt.js";
+import { renderBiotypes } from "./biotypes.js";
+import { icon } from "./icons.js";
 
 const state = { health: null, config: null, chosen: null, check: null, checkToken: 0, poll: null, busy: false, lastSubmit: null, labels: {}, recordingIds: new Set() };
 
@@ -1192,7 +1194,7 @@ async function viewOverview() {
       api("/api/runs?limit=20").then((r) => r.runs).catch(() => [])]);
   } catch (e) { clear(root).append(errorBox(e)); return; }
   const columns = h("div", { class: "overview-grid" });
-  clear(root).append(columns);
+  clear(root).append(studyTiles(o, runs), columns);
   if (o.available) {
     const f = o.features || {}, dur = (o.inventory || {}).duration_s;
     const rows = [["Study data", o.synthetic ? `${o.dataset} (SYNTHETIC recordings)` : `${String(o.dataset).toUpperCase()} resting-state EEG`],
@@ -1204,6 +1206,17 @@ async function viewOverview() {
   } else columns.append(h("section", h("h2", "Study data"), empty(o.reason)));
   columns.append(h("section", { "aria-labelledby": "ov-status" }, h("h2", { id: "ov-status" }, "Research status"),
     statusStrip(F.researchStatus(state.health, runs, v)), h("p", h("a", { href: "#/advanced/validation" }, "View the validation evidence"))));
+}
+
+/** Headline counts for the home screen, all taken from the server's overview and run list. */
+function studyTiles(o, runs) {
+  const f = o.features || {};
+  const tile = (ic, value, text) => h("div", { class: "tile" }, icon(ic), h("strong", value ?? "—"), h("span", text));
+  return h("div", { class: "tiles" },
+    tile("users", o.available ? String(f.n_ok ?? o.n_subjects ?? "—") : "—", "recordings in the study"),
+    tile("wave", o.available ? String(o.n_channels ?? "—") : "—", "EEG channels"),
+    tile("layers", o.available && f.n_features ? String(f.n_features) : "—", "features per recording"),
+    tile("activity", String(runs.length), "recent analyses"));
 }
 
 // ---------------------------------------------------------------- new analysis: steps and sample picker
@@ -1483,19 +1496,27 @@ function viewRun() {
 
 // ---------------------------------------------------------------- router
 const VIEWS = { overview: viewOverview, run: viewRun, recordings: viewRecordings, recording: viewRecording, result: viewResult,
-  history: viewHistory, reports: viewReports, advanced: viewAdvanced, dataset: viewDataset };
+  history: viewHistory, reports: viewReports, advanced: viewAdvanced, dataset: viewDataset,
+  biotypes: () => renderBiotypes($("view-biotypes"), api) };
 const PARENT = { recording: "recordings", result: "history", dataset: "advanced" };
 
 async function route() {
   const { view, arg, tab } = F.parseRoute(location.hash);
-  for (const name of Object.keys(VIEWS)) $("view-" + name).hidden = name !== view;
-  if (view === "overview" || view === "run") {
-    const slot = $(view === "run" ? "slot-run" : "slot-home");
-    if ($("analyse-panel").parentNode !== slot) slot.append($("analyse-panel"));
-  }
-  $("more-menu").open = false;
-  const current = PARENT[view] || view;
-  document.querySelectorAll("header [data-view]").forEach((a) => a.setAttribute("aria-current", a.dataset.view === current ? "page" : "false"));
+  const swap = () => {
+    for (const name of Object.keys(VIEWS)) $("view-" + name).hidden = name !== view;
+    if (view === "overview" || view === "run") {
+      const slot = $(view === "run" ? "slot-run" : "slot-home");
+      if ($("analyse-panel").parentNode !== slot) slot.append($("analyse-panel"));
+    }
+    $("more-menu").open = false;
+    const current = PARENT[view] || view;
+    document.querySelectorAll("header [data-view]").forEach((a) => a.setAttribute("aria-current", a.dataset.view === current ? "page" : "false"));
+  };
+  // a cross-fade between screens where the browser supports it and the user has not asked for reduced motion
+  if (document.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    await document.startViewTransition(swap).updateCallbackDone;
+  } else swap();
+  window.scrollTo(0, 0);
   if (VIEWS[view]) await VIEWS[view](arg, tab);
   const title = $("view-" + view).querySelector(".view-title");
   if (title && document.activeElement && document.activeElement.tagName !== "INPUT") title.focus({ preventScroll: false });

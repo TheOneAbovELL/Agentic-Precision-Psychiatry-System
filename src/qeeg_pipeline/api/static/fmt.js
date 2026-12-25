@@ -123,7 +123,7 @@ export function validSubjectId(sid) {
 /** Route from location.hash: "#/result/abc" -> {view: "result", arg: "abc"}. Unknown views fall back to "overview".
  *  Primary screens: overview, run (New analysis), recordings (+ recording/<id>), history (Results, + result/<id>), reports.
  *  Everything technical lives under advanced/<tab>. */
-export const VIEWS = ["overview", "run", "recordings", "recording", "result", "history", "reports", "advanced", "dataset"];
+export const VIEWS = ["overview", "run", "recordings", "recording", "result", "history", "reports", "advanced", "dataset", "biotypes"];
 export const ADVANCED_TABS = ["validation", "evaluation", "features", "methodology", "system", "spectral", "connectivity"];
 export const RESULT_TABS = ["summary", "signal", "findings", "spectral", "connectivity", "features", "model", "review", "record"];
 const ARG_RULE = {

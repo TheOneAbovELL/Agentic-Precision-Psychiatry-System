@@ -156,3 +156,22 @@ def test_api_key_flow(trained_model, tmp_path_factory, monkeypatch) -> None:
     with open(ctx["file"], "rb") as fh:
         r = c.post("/api/analyze", files={"file": ("z.edf", fh, "application/octet-stream")}, headers={"X-API-Key": "s3cret"})
     assert r.status_code == 200 and r.json()["status"] == "completed"
+
+
+def test_static_assets_are_compressed_and_revalidated(ui) -> None:
+    c = ui["client"]
+    first = c.get("/static/app.js", headers={"Accept-Encoding": "gzip"})
+    assert first.headers["content-encoding"] == "gzip" and first.headers["cache-control"] == "no-cache"
+    again = c.get("/static/app.js", headers={"If-None-Match": first.headers["etag"]})
+    assert again.status_code == 304 and not again.content
+    assert c.get("/api/config").headers["cache-control"] == "no-store"
+
+
+def test_ready_and_full_queue_refuses_new_analyses(trained_model, tmp_path, monkeypatch) -> None:
+    client, _ = make_client(trained_model, tmp_path / "ready")
+    assert client.get("/ready").status_code == 200
+    monkeypatch.setenv("QEEG_MAX_QUEUED", "0")
+    full, _ = make_client(trained_model, tmp_path / "full")
+    assert full.get("/ready").status_code == 503
+    r = full.post("/api/analyze", files={"file": ("x.edf", b"0", "application/octet-stream")})
+    assert r.status_code == 503 and r.headers["retry-after"] == "30"

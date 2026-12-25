@@ -39,6 +39,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from pydantic import ValidationError
 
@@ -47,7 +48,7 @@ from qeeg_pipeline.api.signals import prune_excerpts, save_run_excerpt
 logger = logging.getLogger(__name__)
 
 STATIC = Path(__file__).parent / "static"
-_PUBLIC = ("/", "/health", "/static/", "/favicon.ico")
+_PUBLIC = ("/", "/health", "/ready", "/static/", "/favicon.ico")
 _HEADERS = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
             "Cache-Control": "no-store", "Cross-Origin-Opener-Policy": "same-origin",
             "Permissions-Policy": "camera=(), microphone=(), geolocation=()"}
@@ -208,6 +209,9 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
     active: dict[str, dict[str, Any]] = {}          # run_id -> {"cancel": Event, "future": Future}
     staged_predict = {"progress", "work"} <= set(inspect.signature(predict).parameters)
     lock = threading.Lock()
+    # back-pressure: analyses are CPU-bound, so beyond this many waiting or running ones a new upload is refused early
+    max_queued = int(os.environ.get("QEEG_MAX_QUEUED", "16"))
+    app.add_middleware(GZipMiddleware, minimum_size=1024)      # JSON and assets travel about 4-8x smaller
 
     @app.middleware("http")
     async def _security(request: Request, call_next):  # noqa: ANN001
@@ -215,6 +219,10 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
         public = any(path == p or (p.endswith("/") and p != "/" and path.startswith(p)) for p in _PUBLIC)
         if api_key and not public and not hmac.compare_digest(request.headers.get("x-api-key", ""), api_key):
             return JSONResponse({"detail": "missing or invalid X-API-Key"}, status_code=401, headers=_HEADERS)
+        if (request.method == "POST" and (path.startswith("/api/analyze") or path.endswith("/analyze"))
+                and len(active) >= max_queued):                    # decided before the upload body is read
+            return JSONResponse({"detail": "the analysis queue is full; try again shortly"}, status_code=503,
+                                headers=_HEADERS | {"Retry-After": "30"})
         resp = await call_next(request)
         for k, v in _HEADERS.items():
             resp.headers.setdefault(k, v)
@@ -369,16 +377,28 @@ def register_ui(app: FastAPI, state: Any, *, cfg: Any, montage: Any, request_mod
                 active[rec["run_id"]]["future"] = fut
         return JSONResponse(_summary(rec) | {"queued_behind": max(0, len(active) - 1)}, status_code=202)
 
+    @app.get("/ready", include_in_schema=False)
+    def ready() -> Response:
+        """For a load balancer: 200 only while this instance can accept an analysis."""
+        ok = state.checkpoint_meta is not None and len(active) < max_queued
+        return JSONResponse({"ready": ok, "queued": len(active), "capacity": max_queued}, status_code=200 if ok else 503)
+
     @app.get("/", include_in_schema=False)
     def index() -> Response:
         return HTMLResponse((STATIC / "index.html").read_text(encoding="utf-8"))
 
     @app.get("/static/{name}", include_in_schema=False)
-    def static(name: str) -> Response:
+    def static(name: str, request: Request) -> Response:
         if not _STATIC_NAME.match(name) or not (STATIC / name).is_file():
             raise HTTPException(404, "not found")
         media = {"js": "text/javascript", "mjs": "text/javascript", "css": "text/css", "svg": "image/svg+xml"}[name.rsplit(".", 1)[1]]
-        return FileResponse(STATIC / name, media_type=media)
+        # assets are cached by the browser but revalidated every time (no version in the name): an unchanged file costs a 304
+        stat = (STATIC / name).stat()
+        etag = f'"{stat.st_mtime_ns:x}-{stat.st_size:x}"'
+        cache = {"ETag": etag, "Cache-Control": "no-cache"}
+        if request.headers.get("if-none-match") == etag:
+            return Response(status_code=304, headers=cache)
+        return FileResponse(STATIC / name, media_type=media, headers=cache)
 
     @app.get("/api/config")
     def api_config() -> dict[str, Any]:

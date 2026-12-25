@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>qEEG Research - analyse an EEG recording</title>
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
 <link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/theme.css">
 </head>
 <body>
 <div id="boot" role="status">
@@ -15,42 +17,61 @@
   <noscript><p>This application needs JavaScript.</p></noscript>
 </div>
 <a class="skip" href="#main">Skip to content</a>
-<header class="topbar">
-  <div class="wrap">
-    <a class="brand" href="#/overview"><span class="brand-mark" aria-hidden="true"></span>qEEG Research</a>
-    <nav class="primary" aria-label="Main">
-      <a href="#/overview" data-view="overview">Overview</a>
-      <a href="#/run" data-view="run">Analyse EEG</a>
-      <a href="#/recordings" data-view="recordings">Recordings</a>
-      <a href="#/history" data-view="history">Results</a>
-      <a href="#/reports" data-view="reports">Reports</a>
+<header id="sidebar" class="sidebar">
+  <a class="brand" href="#/overview"><span class="brand-mark" aria-hidden="true"></span><span class="label">qEEG Research</span></a>
+  <nav class="primary" aria-label="Main">
+    <a href="#/overview" data-view="overview" data-icon="home" title="Overview">Overview</a>
+    <a href="#/run" data-view="run" data-icon="upload" title="Analyse EEG">Analyse EEG</a>
+    <a href="#/recordings" data-view="recordings" data-icon="folder" title="Recordings">Recordings</a>
+    <a href="#/history" data-view="history" data-icon="clock" title="Results">Results</a>
+    <a href="#/reports" data-view="reports" data-icon="file" title="Reports">Reports</a>
+    <a href="#/biotypes" data-view="biotypes" data-icon="brain" title="Biotypes">Biotypes</a>
+  </nav>
+  <details class="menu" id="more-menu">
+    <summary data-view="advanced" data-icon="sliders" title="Advanced"><span class="label">Advanced</span></summary>
+    <nav class="menu-panel" aria-label="Advanced">
+      <p>One recording</p>
+      <a href="#/recordings">Signal Explorer</a>
+      <a href="#/recordings">Preprocessing Details</a>
+      <a href="#/advanced/spectral">Spectral Analysis</a>
+      <a href="#/advanced/connectivity">Connectivity Analysis</a>
+      <p>The study</p>
+      <a href="#/advanced/features">Feature Explorer</a>
+      <a href="#/advanced/evaluation">Model Evaluation</a>
+      <a href="#/advanced/validation">Subtype Discovery</a>
+      <a href="#/advanced/methodology">Research Methodology</a>
+      <a href="#/advanced/system">System Information</a>
     </nav>
-    <details class="menu" id="more-menu">
-      <summary data-view="advanced">Advanced</summary>
-      <nav class="menu-panel" aria-label="Advanced">
-        <p>One recording</p>
-        <a href="#/recordings">Signal Explorer</a>
-        <a href="#/recordings">Preprocessing Details</a>
-        <a href="#/advanced/spectral">Spectral Analysis</a>
-        <a href="#/advanced/connectivity">Connectivity Analysis</a>
-        <p>The study</p>
-        <a href="#/advanced/features">Feature Explorer</a>
-        <a href="#/advanced/evaluation">Model Evaluation</a>
-        <a href="#/advanced/validation">Subtype Discovery</a>
-        <a href="#/advanced/methodology">Research Methodology</a>
-        <a href="#/advanced/system">System Information</a>
-      </nav>
-    </details>
-  </div>
+  </details>
+  <button id="collapse" type="button" class="ghost collapse" data-icon="collapse" aria-pressed="false" title="Collapse sidebar"><span class="label">Collapse</span></button>
 </header>
+<div id="scrim" aria-hidden="true"></div>
+<div class="shell">
+<div class="appbar">
+  <button id="drawer-open" type="button" class="ghost icon-only drawer-open" data-icon="menu" aria-label="Open navigation" aria-expanded="false"></button>
+  <span id="crumb" class="crumb">Overview</span>
+  <button id="palette-open" type="button" class="ghost search-button" data-icon="search"><span class="label">Search or jump to</span><kbd>Ctrl K</kbd></button>
+  <div id="status-pills" class="status-pills" role="status" aria-label="Service status"></div>
+  <button id="theme-toggle" type="button" class="ghost icon-only" aria-label="Switch theme"></button>
+</div>
 <div class="wrap">
   <div id="app-banners"></div>
 </div>
 <main id="main" class="wrap">
   <section id="view-overview" data-view="overview" hidden>
     <div class="hero">
+      <p class="eyebrow">Research-grade qEEG analysis</p>
       <h1 class="view-title" tabindex="-1">Understand your EEG. Inspect the evidence.</h1>
       <p class="lede">Analyse an EEG recording through signal processing, neurophysiological feature extraction and computational modelling, with findings you can check against visual evidence.</p>
+      <div class="hero-actions">
+        <a class="button" href="#/run" data-icon="upload">Analyse a recording</a>
+        <a class="button secondary" href="#/biotypes" data-icon="brain">Explore the six biotypes</a>
+      </div>
+      <ul class="trust">
+        <li data-icon="lock">Processed on this computer</li>
+        <li data-icon="shield">No diagnosis, no treatment advice</li>
+        <li data-icon="info">Reliability shown with every result</li>
+      </ul>
     </div>
     <div id="slot-home">
       <div id="analyse-panel" class="analyse">
@@ -136,10 +157,19 @@
   <section id="view-reports" data-view="reports" hidden></section>
   <section id="view-advanced" data-view="advanced" hidden></section>
   <section id="view-dataset" data-view="dataset" hidden></section>
+  <section id="view-biotypes" data-view="biotypes" hidden></section>
 </main>
 <footer class="wrap foot">
   <p id="disclaimer">Research prototype. Not a diagnostic or treatment system. <span id="version" class="muted"></span></p>
 </footer>
+</div>
+<dialog id="palette" aria-label="Search and jump">
+  <div class="palette-box">
+    <input id="palette-input" type="text" placeholder="Where to?" autocomplete="off" spellcheck="false" aria-label="Search destinations">
+    <div id="palette-list" role="listbox" aria-label="Destinations"></div>
+  </div>
+</dialog>
 <script type="module" src="/static/app.js"></script>
+<script type="module" src="/static/shell.js"></script>
 </body>
 </html>
