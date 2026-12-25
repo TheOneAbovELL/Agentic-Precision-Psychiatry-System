@@ -2,10 +2,12 @@
 the injected artifacts, short subjects are excluded with a clear message."""
 from __future__ import annotations
 
+import mne
 import numpy as np
 import pytest
 
 from qeeg_pipeline.config import load_config
+from qeeg_pipeline.config.schema import EpochConfig
 from qeeg_pipeline.data.synthetic import generate_subject, reference_archetype, subject_seed, to_raw
 from qeeg_pipeline.montage import load_montage
 from qeeg_pipeline.preprocessing.base import PreprocessingError
@@ -87,3 +89,14 @@ def test_short_subject_is_excluded(cfg) -> None:
     raw, m, _ = raw_with(cfg, "test8", 15.0, 0.0)   # 7 epochs < min 10
     with pytest.raises(PreprocessingError, match="only 7 clean epochs"):
         make_epochs(raw, cfg.preprocess.epoch, cfg.preprocess.min_clean_epochs_per_subject)
+
+
+def test_a_join_between_two_segments_drops_the_window_across_it_without_crashing():
+    """Segments cut from one recording and concatenated carry a BAD boundary; windows crossing it are dropped and counted."""
+    rng = np.random.default_rng(0)
+    info = mne.create_info(["Fz", "Cz"], 100.0, "eeg")
+    parts = [mne.io.RawArray(rng.normal(0, 1e-5, (2, 500)), info, verbose="ERROR") for _ in range(2)]
+    raw = mne.concatenate_raws(parts, verbose="ERROR")          # 10 s, the join at 5 s falls inside the third window
+    epochs, log = make_epochs(raw, EpochConfig(length_s=2.0, overlap_s=0.0), None)
+    assert len(epochs) == 4 and log.details["n_total"] == 5 and log.details["n_dropped"] == 1
+    assert log.details["dropped_start_times_s"] == [4.0]

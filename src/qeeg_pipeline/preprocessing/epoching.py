@@ -55,7 +55,9 @@ def make_epochs(raw: mne.io.BaseRaw, cfg: EpochConfig, min_clean_epochs: int | N
     sfreq = float(raw.info["sfreq"])
     epochs = mne.make_fixed_length_epochs(raw, duration=cfg.length_s, overlap=cfg.overlap_s, preload=True,
                                           verbose="ERROR")
-    n_total = len(epochs)
+    # every window that fitted, including any already dropped for crossing a BAD annotation (a join between two segments),
+    # because drop_log is indexed over all of them
+    n_total = len(epochs.drop_log)
     reject = {"eeg": cfg.reject_peak_to_peak_uv * 1e-6} if cfg.reject_peak_to_peak_uv else None
     flat = {"eeg": cfg.flat_uv * 1e-6} if cfg.flat_uv is not None else None
     if reject or flat:
