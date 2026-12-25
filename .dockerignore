@@ -1,0 +1,16 @@
+# keep the build context small and keep participant data out of any image
+.git
+data
+ICMR
+experiments
+reports
+models
+graphify-out
+graphify-code
+thesis
+docs
+tests
+notebooks
+**/__pycache__
+**/*.pyc
+.env
