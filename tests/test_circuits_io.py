@@ -121,6 +121,29 @@ def test_check_tdbrain_passes_a_good_folder_and_fails_a_missing_channel(tmp_path
     assert check_tdbrain(tmp_path / "nothing")["ok"] is False
 
 
+def _bdf(path, channels, fs=500):
+    """A minimal one-second BDF file: fixed-width ASCII header, then 24-bit zero samples."""
+
+    def f(value, width):
+        return str(value).ljust(width)[:width].encode("ascii")
+
+    n = len(channels)
+    head = b"\xffBIOSEMI" + f("", 80) + f("", 80) + f("01.01.20", 8) + f("00.00.00", 8) + f(256 * (n + 1), 8) + f("24BIT", 44)
+    head += f(1, 8) + f(1, 8) + f(n, 4)
+    for values, width in ((channels, 16), ([""] * n, 80), (["uV"] * n, 8), ([-1000] * n, 8), ([1000] * n, 8),
+                          ([-8388608] * n, 8), ([8388607] * n, 8), ([""] * n, 80), ([fs] * n, 8), ([""] * n, 32)):  # not-a-channel-count: BDF field widths
+        head += b"".join(f(v, width) for v in values)
+    path.write_bytes(head + bytes(3 * fs * n))
+
+
+def test_check_tdbrain_reads_bdf_release_and_reports_missing_participants(tmp_path):
+    _bdf(tmp_path / "sub-1000_ses-1_task-restEC_eeg.bdf", list(TDBRAIN_EEG) + ["VPVA"])
+    _bdf(tmp_path / "sub-1000_ses-1_task-oddball_eeg.bdf", list(TDBRAIN_EEG))
+    status = {i["name"]: i["status"] for i in check_tdbrain(tmp_path)["items"]}
+    assert status["26 EEG channels"] == "pass" and status["sampling rate"] == "pass"
+    assert status["participants.tsv"] == "fail" and status["task EEG"] == "warn"
+
+
 # ------------------------------------------------------------------------ slow: the real cleaning path on synthetic data
 @pytest.fixture(scope="module")
 def synthetic_raw_factory():

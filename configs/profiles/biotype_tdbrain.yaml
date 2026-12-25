@@ -6,7 +6,7 @@ data:
   montage: tdbrain_26ch
   raw_dir: data/datasets/tdbrain/recordings
   file_glob: "*task-restEC*"
-  eog_bipolar: {VEOG: [VPVA, VNVB], HEOG: [HOHL, HNHR]}
+  eog_bipolar: {VEOG: [VPVA, VNVB], HEOG: [HPHL, HNHR]}
   ignore_channels: [Erbs, OrbOcc, MASS]
   min_duration_s: 90.0
   validation:

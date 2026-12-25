@@ -1,0 +1,24 @@
+# Cavanagh ds003478 (OpenNeuro, CC0): eyes-closed minutes of the first rest run, cut out before cleaning.
+_base: protocol_32ch.yaml
+data:
+  dataset_name: cavanagh
+  montage: cavanagh_60ch
+  raw_dir: data/datasets/cavanagh/recordings
+  file_glob: "*.fif"
+  eog_channels: [VEOG, HEOG]
+  ignore_channels: [M1, M2, CB1, CB2]
+  min_duration_s: 90.0
+  validation:
+    amplitude_highpass_hz: 0.5
+    amplitude_percentile: 99.9
+preprocess:
+  notch_hz: 60.0
+  min_clean_epochs_per_subject: 30      # a 2-minute recording holds 60 two-second epochs; 40 would reject most after artefact removal
+  bad_channels:
+    max_interpolate: 7                  # 12.5% of 60, the protocol's proportion
+  ica:
+    max_components_removed: 8
+    icalabel_class_min_probability:
+      muscle artifact: 0.99
+train:
+  label_provenance: null

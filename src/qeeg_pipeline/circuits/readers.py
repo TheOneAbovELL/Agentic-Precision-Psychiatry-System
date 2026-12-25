@@ -5,7 +5,7 @@ MODMA (Cai et al. 2022; Lanzhou University, 128-channel EGI HydroCel net, 250 Hz
     Cz reference; file names starting ``0201`` are patients with MDD and ``0203`` healthy controls;
   * dot-probe task: ``.raw`` files (EGI), 128 signals, three blocks (fear/neutral, sad/neutral, happy/neutral), event marks
     ``*fix``, ``*cue``, ``*isi``, ``*dot``, ``*wrp`` with the prefix f, s or h.
-TDBRAIN (van Dijk et al. 2022): BIDS, BrainVision ``.vhdr`` (the project loader already reads it), 26 EEG channels + EOG/ECG/EMG,
+TDBRAIN (van Dijk et al. 2022): BIDS, ``.bdf`` (V3.1) or ``.vhdr`` (paper); the project loader reads both, 26 EEG channels + EOG/ECG/EMG,
 500 Hz, eyes open and eyes closed in separate files, ``participants.tsv``.
 
 Everything file-specific that could not be confirmed from a paper is detected from the file and reported, never assumed

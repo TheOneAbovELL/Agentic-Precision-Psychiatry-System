@@ -1,0 +1,36 @@
+{
+  "dataset": "tdbrain",
+  "ok": false,
+  "items": [
+    {
+      "name": "recordings",
+      "status": "pass",
+      "detail": "2778 resting recordings; eyes closed 1391, eyes open 1387, unlabelled 0"
+    },
+    {
+      "name": "sampling rate",
+      "status": "pass",
+      "detail": "rates found: {500.0: 40} (paper: 500 Hz)"
+    },
+    {
+      "name": "26 EEG channels",
+      "status": "pass",
+      "detail": "all checked headers contain the 26 channels"
+    },
+    {
+      "name": "non-EEG channels",
+      "status": "pass",
+      "detail": "to be listed in dataset.yaml (eog_bipolar / ignore_channels): ['Erbs', 'HNHR', 'HPHL', 'Mass', 'Status', 'VNVB', 'VPVA']"
+    },
+    {
+      "name": "participants.tsv",
+      "status": "fail",
+      "detail": "not found"
+    },
+    {
+      "name": "task EEG",
+      "status": "warn",
+      "detail": "task files present, the protocol assumed none: ['sub-XXXXXXXX_ses-1_task-oddball_channels.tsv', 'sub-XXXXXXXX_ses-1_task-oddball_eeg.bdf', 'sub-XXXXXXXX_ses-1_task-oddball_eeg.json']"
+    }
+  ]
+}

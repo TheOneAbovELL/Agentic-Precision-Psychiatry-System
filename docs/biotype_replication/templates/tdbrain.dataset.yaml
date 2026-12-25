@@ -3,7 +3,7 @@
 # ECG "Erbs", EMG "OrbOcc" and "MASS". Check them against the intake report: the project guide spells the horizontal pair differently.
 name: tdbrain
 file_glob: "*task-restEC*"
-eog_bipolar: {VEOG: [VPVA, VNVB], HEOG: [HOHL, HNHR]}
+eog_bipolar: {VEOG: [VPVA, VNVB], HEOG: [HPHL, HNHR]}
 ignore_channels: [Erbs, OrbOcc, MASS]
 labels: none
 min_duration_s: 90

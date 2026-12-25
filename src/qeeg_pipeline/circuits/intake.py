@@ -66,18 +66,29 @@ def _canon(ch: str) -> str:
     return _ALIASES.get(c.upper(), c)
 
 
+def _header(path: Path) -> dict[str, Any]:
+    """Channel names and sampling rate of one recording, without loading its signal (BrainVision or BDF)."""
+    if path.suffix.lower() == ".vhdr":
+        return parse_vhdr(path)
+    import mne
+
+    info = mne.io.read_raw_bdf(path, preload=False, verbose="ERROR").info
+    return {"sfreq": float(info["sfreq"]), "channels": list(info["ch_names"])}
+
+
 def check_tdbrain(folder: str | Path, *, max_headers: int = 40) -> dict[str, Any]:
     root = Path(folder)
     items: list[dict[str, str]] = []
-    heads = sorted(root.rglob("*.vhdr"))
+    heads = sorted(root.rglob("*.vhdr")) or sorted(root.rglob("*_eeg.bdf"))
+    heads = [h for h in heads if "task-rest" in h.name or ".E" in h.name]
     if not heads:
-        return {"dataset": "tdbrain", "ok": False, "items": [item("recordings", "fail", f"no .vhdr files under {root}")]}
+        return {"dataset": "tdbrain", "ok": False, "items": [item("recordings", "fail", f"no resting .vhdr or .bdf files under {root}")]}
     cond = Counter("EC" if "restEC" in h.name or ".EC" in h.name else "EO" if "restEO" in h.name or ".EO" in h.name else "?" for h in heads)
     items.append(
         item(
             "recordings",
             "pass",
-            f"{len(heads)} BrainVision headers; eyes closed {cond['EC']}, eyes open {cond['EO']}, unlabelled {cond['?']}",
+            f"{len(heads)} resting recordings; eyes closed {cond['EC']}, eyes open {cond['EO']}, unlabelled {cond['?']}",
         )
     )
     if cond["?"]:
@@ -86,7 +97,7 @@ def check_tdbrain(folder: str | Path, *, max_headers: int = 40) -> dict[str, Any
     seen_sets: Counter[int] = Counter()
     bad: list[tuple[str, list[str]]] = []
     for h in heads[:max_headers]:
-        info = parse_vhdr(h)
+        info = _header(h)
         seen_rates[info["sfreq"]] += 1
         eeg = [_canon(c) for c in info["channels"]]
         present = tuple(c for c in TDBRAIN_EEG if c in eeg)
@@ -103,7 +114,7 @@ def check_tdbrain(folder: str | Path, *, max_headers: int = 40) -> dict[str, Any
             "all checked headers contain the 26 channels" if not bad else f"{len(bad)} headers miss channels, e.g. {bad[0]}",
         )
     )
-    extra = sorted({c for h in heads[:5] for c in parse_vhdr(h)["channels"] if _canon(c) not in TDBRAIN_EEG})
+    extra = sorted({c for h in heads[:5] for c in _header(h)["channels"] if _canon(c) not in TDBRAIN_EEG})
     items.append(item("non-EEG channels", "pass", f"to be listed in dataset.yaml (eog_bipolar / ignore_channels): {extra}"))
     tsv = next(iter(root.rglob("participants.tsv")), None)
     if tsv is None:

@@ -68,3 +68,6 @@ configs/subtypes/
 
 # Generated demo recording (reproduce with scripts/make_demo_recording.py)
 data/demo/
+
+# downloaded dataset archives must never be committed
+data/*.zip
