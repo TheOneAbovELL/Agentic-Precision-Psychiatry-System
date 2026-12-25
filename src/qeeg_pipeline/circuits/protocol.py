@@ -101,6 +101,11 @@ class Protocol(BaseModel):
         for band, (lo, hi) in self.bands.items():
             if not 0 < lo < hi:
                 problems.append(f"band {band}: need 0 < low < high")
+        method = self.assignment.get("method")
+        if method not in ("posterior", "healthy_gate"):
+            problems.append(f"unknown assignment method '{method}'")
+        elif method == "healthy_gate" and not 0 < float(self.assignment.get("gate_false_positive", 0)) < 0.5:
+            problems.append("the healthy_gate assignment method needs gate_false_positive between 0 and 0.5")
         if len(self.biotypes) != 6:
             problems.append(f"expected the six biotypes, found {len(self.biotypes)}")
         if problems:

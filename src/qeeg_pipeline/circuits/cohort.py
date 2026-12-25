@@ -114,7 +114,7 @@ def analyse_scores(
     after = float(site_variance_fraction(harmonised.to_numpy(), site).mean())
     z, norms = z_by_site(harmonised, site, is_control, min_controls=protocol.min_controls_per_reference)
     circuits = composite_circuit_scores(z, protocol)
-    assignments = assign_cohort(circuits, protocol, mode)
+    assignments = assign_cohort(circuits, protocol, mode, is_control=is_control)
     out: dict[str, Any] = {
         "circuit_z": circuits,
         "assignments": assignments,

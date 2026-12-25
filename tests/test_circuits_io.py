@@ -211,3 +211,21 @@ def test_run_manifest_on_synthetic_recordings(synthetic_raw_factory, tmp_path):
     assert set(res["circuit_z"].columns) == {"D", "S", "A"} and len(res["assignments"]) == 4
     again = run_manifest(manifest, "biotype_tdbrain", tmp_path / "out", synthetic=True)  # second run resumes from the cache
     assert again["circuit_z"].round(9).equals(res["circuit_z"].round(9))
+
+
+@pytest.mark.slow
+def test_go_nogo_recording_is_cleaned_cut_and_scored(synthetic_raw_factory):
+    import mne
+
+    from qeeg_pipeline.circuits.task_circuits import condition_onsets, task_scores_from_raw
+    from qeeg_pipeline.config import load_config
+
+    v11 = load_protocol("configs/biotype_protocol_1.2.yaml")
+    raw, m = synthetic_raw_factory("ds_icmr_31ch", 250.0, 200.0)
+    onsets = {"go": [5.0 + 2 * i for i in range(60)], "nogo": [130.0 + 2 * i for i in range(30)]}
+    raw.set_annotations(mne.Annotations([t for k in onsets for t in onsets[k]], 0.0, [k for k in onsets for _ in onsets[k]]))
+    marked = condition_onsets(raw, {"go": "go", "nogo": "nogo"})
+    out = task_scores_from_raw(raw, marked, "gonogo", load_config(profile="ds_icmr"), m, v11)
+    assert set(out.values) == {"C"} and np.isfinite(out.values["C"])
+    assert out.counts["go"]["found"] == 60 and out.counts["nogo"]["kept"] >= 20
+    assert out.qc["paradigm"] == "gonogo" and out.qc["protocol_sha"] == v11.sha

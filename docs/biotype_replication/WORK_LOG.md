@@ -89,3 +89,63 @@ MODMA `.mat` variable layout and unit scale; channel names E1-E128; dot-probe cu
 
 Real-data cleaning and scoring, G1 (reliability and the measure choice), ComBat on real sites, G2-G5, the single ICMR run (G6), the biotype
 section of the report in the application, and the thesis / presentation changes. Nothing in this log depends on any real result.
+
+## TDBRAIN release V3.1 received (2026-12-20)
+
+- `TDBRAIN_Dataset_V3_1_Encr.zip`, 15.5 GB (19.6 GB unpacked), password protected. File names are readable without the password.
+- 1300 subjects with resting eyes closed (`.bdf`), 1296 with eyes open. **129 subjects also have auditory-oddball EEG with event files.**
+  This corrects the plan's "no task EEG in the public data". The locked protocol does not use oddball; adding it would need an amendment.
+- The archive has no `participants.tsv`, so there is no diagnosis, age or sex. Without it no controls can be selected and no result made.
+- Intake now reads `.bdf` as well as `.vhdr` (tested on a generated file, not yet on the real ones).
+- Stroop logs (`taskfiles.zip`, 170 subjects): behaviour only, not Go/NoGo, not EEG. Biotypes 4 and 5 remain unmeasurable.
+- `scripts/run_tdbrain.ps1` unpacks to `C:\qeeg_data` and runs `scripts/biotype_tdbrain_run.py` (3-person trial, then all; resumable).
+  Tested on generated BDF recordings (6 of 6 cleaned and scored, about 34 s each on one worker). Not yet run on real files.
+  First session per subject; both measures scored from the same cleaned epochs; reliability is computed before any group comparison;
+  without a participants file it stops there. People with no recorded indication are left out of the analysis.
+- Real TDBRAIN V3.1 files (intake 2026-12-21): 26 EEG channels, 500 Hz, all present; horizontal eye pair is HPHL/HNHR (the guide's spelling, not the paper's HOHL), extras Erbs, Mass, Status. Profile and template corrected. 2778 resting recordings (1391 EC, 1387 EO). participants file still missing.
+- 2026-12-25: fixed a crash in make_epochs on recordings with BAD boundary annotations (joined segments), found on the first real Cavanagh file; regression test added. TDBRAIN files carry no such marks.
+
+## Six-biotype build: task circuits (2026-12-25)
+
+- Scope set by the owner: all six biotypes. Plan in `SIX_BIOTYPE_PLAN.md`.
+- Amendment 1.1.0 (`AMENDMENT_tasks.md`, `configs/biotype_protocol_1.1.yaml`, hash `4be38eeec6aa863d`): cognitive control from
+  Go/NoGo; sad, happy and fear also from passive face viewing. The locked 1.0.0 file is unchanged.
+- New `circuits/task_circuits.py`; `cue_power_change` takes a window; `composite_circuit_scores` carries `circuit|task` columns.
+  Resting-only tables give the same result as before.
+- Fear-minus-neutral connectivity uses equal trial counts: over 150 simulations the mean difference is -0.01 with equal counts
+  and +0.10 with 30 against 300 trials.
+- Simulation with all seven circuits (`six_biotype_study.md`): the rule in force labels about 36% of healthy people and never
+  assigns "no dysfunction". Rule left unchanged; decision open (see the plan).
+- iSPOT-D protocol (doi 10.1186/1745-6215-12-4) records the needed tasks; no public download found.
+
+## G1 reliability on TDBRAIN (2026-12-25), the first real-data result
+
+Protocol 1.0.0. Eyes open vs closed n = 1217; split half n = 1263. Pass mark 0.5. No participants file, so no groups.
+The protocol's rule chose `aec_orth` (wPLI was below 0.5 for all three circuits on eyes open vs closed).
+
+| Circuit | Eyes open vs closed | Split half |
+| --- | --- | --- |
+| D, default mode | 0.44 (fail) | 0.51 |
+| S, salience | 0.53 | 0.48 (fail) |
+| A, attention | 0.59 | 0.62 |
+
+Only attention passes both comparisons. Default mode and salience each miss one narrowly. Rules unchanged.
+
+Test state the same day: 519 tests; 518 pass. `test_one_command_training_serves_the_new_bundle` fails only because
+`data/TDBRAIN_Dataset_V3_1_Encr.zip` (15.5 GB) is inside the project folder and the disk guard stops at 400 MB; it passes
+when that limit is lifted for the run.
+
+## Assignment rule changed before any task data (2026-12-25, protocol 1.2.0)
+
+- The owner asked for the best rule for the project. Criteria were fixed before comparing (`scripts/biotype_rule_choice.py`,
+  `rule_choice.md`): equal 10% of healthy people labelled; highest mean sensitivity over the five dysfunction biotypes; within
+  0.02 the smaller change wins.
+- A first comparison tuned the correlated-circuit case on uncorrelated healthy people. That was wrong and was rerun; the
+  winner did not change.
+- Adopted `healthy_gate` (mean of five 0.250 against 0.225 next best). Known cost: without NTCC-CA- it is 0.247 against 0.274.
+  An NTCC-CA- label is right about 1 time in 4.
+- `biotype_protocol_1.1.yaml` became `biotype_protocol_1.2.yaml`. 1.0.0 and the resting runs are unchanged.
+- The TDBRAIN zip (15.5 GB) was moved from `data/` (inside OneDrive) to `C:\qeeg_data`.
+- Sample size under 1.2.0 (100 repeats): about 400 patients + 100 controls for four biotypes at 1.2 SD; 200 + 60 is dependable
+  only for DC+SC+AC+. Being strict with healthy people costs sample size.
+- Full suite after the 1.2.0 change and the zip move: 523 tests (507 fast, 16 slow), all pass.

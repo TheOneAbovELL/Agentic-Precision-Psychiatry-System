@@ -31,13 +31,15 @@ def _slice(sfreq: float, t0_s: float, window: tuple[float, float], n_t: int) -> 
     return slice(a, b)
 
 
-def cue_power_change(trials: np.ndarray, sfreq: float, region_idx: list[int], *, t0_s: float = 0.2) -> float:
+def cue_power_change(
+    trials: np.ndarray, sfreq: float, region_idx: list[int], *, t0_s: float = 0.2, window: tuple[float, float] = POWER_WINDOW_S
+) -> float:
     """log10 power ratio (cue window over baseline), averaged over trials and the given regions."""
     if trials.ndim != 3 or trials.shape[0] < 10:
         raise ScoreError(f"need (trials >= 10, regions, times), got {trials.shape}")
     x = trials[:, region_idx, :].astype(np.float64)
     x = x - x[..., _slice(sfreq, t0_s, BASELINE_S, x.shape[-1])].mean(-1, keepdims=True)
-    cue = (x[..., _slice(sfreq, t0_s, POWER_WINDOW_S, x.shape[-1])] ** 2).mean(-1)
+    cue = (x[..., _slice(sfreq, t0_s, window, x.shape[-1])] ** 2).mean(-1)
     base = (x[..., _slice(sfreq, t0_s, BASELINE_S, x.shape[-1])] ** 2).mean(-1)
     ratio = np.log10(np.maximum(cue, 1e-30) / np.maximum(base, 1e-30))
     return float(ratio.mean())

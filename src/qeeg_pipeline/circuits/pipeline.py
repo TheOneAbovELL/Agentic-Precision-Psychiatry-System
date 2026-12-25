@@ -114,11 +114,13 @@ def scores_table(items: list[RecordingScores], *, bands: list[str]) -> pd.DataFr
 
 
 def composite_circuit_scores(z_table: pd.DataFrame, protocol: Protocol, bands: list[str] | None = None) -> pd.DataFrame:
-    """Circuit z-score = mean over the primary bands of the z-scored ``circuit|band`` columns (protocol: circuit_score)."""
+    """Circuit z-score = mean over the primary bands of the z-scored ``circuit|band`` columns (protocol: circuit_score)
+    a task circuit has the single column ``circuit|task``."""
     bands = bands or list(protocol.bands)
     out = {}
-    for cid in protocol.resting_circuits:
-        cols = [f"{cid}|{b}" for b in bands if f"{cid}|{b}" in z_table.columns]
+    for cid in protocol.circuit_ids:
+        names = bands if cid in protocol.resting_circuits else ["task"]
+        cols = [f"{cid}|{b}" for b in names if f"{cid}|{b}" in z_table.columns]
         if cols:
             out[cid] = z_table[cols].mean(axis=1)
     return pd.DataFrame(out)

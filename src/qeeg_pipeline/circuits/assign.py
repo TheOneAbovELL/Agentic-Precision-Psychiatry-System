@@ -13,6 +13,12 @@ So each person gets a probability for every biotype (Gaussian class model, the p
 circuits left out of the likelihood). A hard label is given only when the top biotype is probable (``posterior_threshold``) AND
 all of its defining circuits were measured; a prior alone never assigns a biotype. Otherwise the person is ``unresolved`` and
 ``not_excluded`` lists the biotypes still plausible. The evidence level of a label is the weakest among its defining circuits.
+
+That is the ``posterior`` method (protocol 1.0.0). With every circuit measured it labels too many healthy people and its prior
+can never reach the threshold for "no dysfunction", so protocol 1.2.0 uses ``healthy_gate``: a biotype needs the mean deviation
+on its defining circuits, in its direction, to lie beyond the healthy range; the probability only chooses between the biotypes
+that pass. If every circuit was measured and none passes, the person is "no dysfunction detected". That is the absence of a
+finding, not a positive identification of the sixth biotype.
 """
 
 from __future__ import annotations
@@ -20,6 +26,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
+from statistics import NormalDist
 
 import numpy as np
 import pandas as pd
@@ -32,7 +39,7 @@ INTACT = "no_dysfunction"
 @dataclass
 class Assignment:
     biotype: str | None
-    method: str  # posterior | unresolved | no_data
+    method: str  # posterior | gate | no_biotype_supported | unresolved | no_data
     evidence: str  # analogue | proxy | exploratory | unmeasurable
     identifiable: bool
     posterior: dict[str, float]
@@ -75,8 +82,32 @@ def posteriors(z: Mapping[str, float], protocol: Protocol, measured: list[str]) 
     return {k: v / tot for k, v in w.items()}
 
 
-def assign_person(z: Mapping[str, float], protocol: Protocol, mode: str = "primary") -> Assignment:
-    """Assign one person from ``{circuit: z}`` (missing or NaN = not measured)."""
+def deviation(z: Mapping[str, float], protocol: Protocol, biotype_id: str) -> float:
+    """Mean clipped z on the biotype's defining circuits, each turned so that positive means "as the biotype predicts"."""
+    clip = float(protocol.assignment["z_clip"])
+    defining = protocol.biotypes[biotype_id].defining
+    return float(np.mean([d * float(np.clip(z[c], -clip, clip)) for c, d in defining.items()]))
+
+
+def healthy_spread(controls: pd.DataFrame, protocol: Protocol, mode: str = "primary") -> dict[str, float]:
+    """SD of each biotype's ``deviation`` among the healthy controls. Biotypes with too few complete controls are left out."""
+    use_proxy = bool(protocol.assignment["modes"][mode]["use_exploratory_proxy"])
+    people = [row.to_dict() for _, row in controls.iterrows()]
+    out: dict[str, float] = {}
+    for bid, b in protocol.biotypes.items():
+        if not b.defining:
+            continue
+        v = [deviation(p, protocol, bid) for p in people if set(b.defining) <= set(usable_circuits(protocol, p, use_proxy))]
+        if len(v) >= protocol.min_controls_per_reference and np.std(v, ddof=1) > 0:
+            out[bid] = float(np.std(v, ddof=1))
+    return out
+
+
+def assign_person(
+    z: Mapping[str, float], protocol: Protocol, mode: str = "primary", spread: Mapping[str, float] | None = None
+) -> Assignment:
+    """Assign one person from ``{circuit: z}`` (missing or NaN = not measured). ``spread`` (see ``healthy_spread``) is used by
+    the healthy-gate method; without it the circuits are taken as independent with unit SD among healthy people."""
     a = protocol.assignment
     use_proxy = bool(a["modes"][mode]["use_exploratory_proxy"])
     measured = usable_circuits(protocol, z, use_proxy)
@@ -97,6 +128,26 @@ def assign_person(z: Mapping[str, float], protocol: Protocol, mode: str = "prima
     margin = p_top - (ranked[1][1] if len(ranked) > 1 else 0.0)
     not_excl = [b for b, p in ranked if p >= float(a["not_excluded_posterior"])]
     flags: list[str] = []
+    if a["method"] == "healthy_gate":
+        cut = NormalDist().inv_cdf(1 - float(a["gate_false_positive"]))
+        passed = [
+            b
+            for b, d in protocol.biotypes.items()
+            if d.defining
+            and not unmeasured(b)
+            and deviation(z, protocol, b) > cut * (spread or {}).get(b, 1 / math.sqrt(len(d.defining)))
+        ]
+        if passed:
+            pick = max(passed, key=lambda b: post[b])
+            ev = protocol.biotype_evidence(pick, use_proxy=use_proxy)
+            return Assignment(pick, "gate", ev, True, post, measured, [], [b for b in not_excl if b != pick], None, flags)
+        if not unmeasured(INTACT):
+            flags.append("no biotype's circuits are beyond the healthy range: this is not evidence of the sixth biotype")
+            ev = protocol.biotype_evidence(INTACT, use_proxy=use_proxy)
+            return Assignment(INTACT, "no_biotype_supported", ev, False, post, measured, [], not_excl, None, flags)
+        flags.append("no measured biotype is beyond the healthy range and some circuits were not measured")
+        ev = protocol.biotype_evidence(top, use_proxy=use_proxy)
+        return Assignment(None, "unresolved", ev, False, post, measured, unmeasured(INTACT), not_excl, None, flags)
     if p_top >= float(a["posterior_threshold"]) and not unmeasured(top):
         ev = protocol.biotype_evidence(top, use_proxy=use_proxy)
         return Assignment(top, "posterior", ev, True, post, measured, [], [b for b in not_excl if b != top], margin, flags)
@@ -121,12 +172,18 @@ def assign_person(z: Mapping[str, float], protocol: Protocol, mode: str = "prima
     )
 
 
-def assign_cohort(z: pd.DataFrame, protocol: Protocol, mode: str = "primary") -> pd.DataFrame:
+def assign_cohort(
+    z: pd.DataFrame, protocol: Protocol, mode: str = "primary", is_control: pd.Series | None = None
+) -> pd.DataFrame:
     """Assign every row of a ``(participants x circuits)`` z table. Columns: the label, its method and evidence, the top
-    probability, and one ``p_<biotype>`` column per biotype (soft assignment)."""
+    probability, and one ``p_<biotype>`` column per biotype (soft assignment). ``is_control`` marks the healthy rows, from
+    which the healthy-gate method takes the spread of each biotype's circuits."""
+    spread = None
+    if is_control is not None and protocol.assignment["method"] == "healthy_gate":
+        spread = healthy_spread(z[is_control.loc[z.index].astype(bool)], protocol, mode)
     rows = []
     for pid, row in z.iterrows():
-        r = assign_person(row.to_dict(), protocol, mode)
+        r = assign_person(row.to_dict(), protocol, mode, spread)
         base = {
             "participant": pid,
             "biotype": r.biotype,

@@ -1,0 +1,186 @@
+# EEG replication of the six fMRI biotypes - protocol 1.2.0: 1.0.0 plus the task recordings and the rule needed for all six biotypes.
+#
+# 1.0.0 (configs/biotype_protocol.yaml) stays locked and in force for the resting-only runs already under way. This file
+# changes how the task circuits NS, NT, P and C are measured and how a person is assigned; resting circuits, biotype
+# definitions and gates are identical. Written before any task recording was obtained. See docs/biotype_replication/AMENDMENT_tasks.md.
+#
+# Source: Tozzi L. et al., Nat Med 30:2076-2087 (2024), doi 10.1038/s41591-024-03057-9. The authors' analysis code
+# (github.com/leotozzi88/cluster_study_2023) was READ for the structure of the 41 measures; it has no licence, so none of
+# it is copied. Everything below is an EEG adaptation written for this project.
+protocol_version: "1.2.0"
+frozen_on: "2026-12-25"
+amendments:
+  - {date: "2026-12-18", from: "0.9.0", to: "1.0.0", before_real_data: true, change: "assignment changed from threshold rule + nearest prototype to posterior probabilities", reason: "simulation showed 94% false assignment of healthy controls"}
+  - {date: "2026-12-25", from: "1.0.0", to: "1.1.0", before_task_data: true, change: "cognitive control measured from Go/NoGo; NS, NT and P also defined for passive emotional-face viewing", reason: "the project's scope is all six biotypes, which need task recordings"}
+  - {date: "2026-12-25", from: "1.1.0", to: "1.2.0", before_task_data: true, change: "a biotype needs its defining circuits beyond the healthy 98th percentile (spread taken from the healthy controls); if none, no dysfunction detected", reason: "with every circuit measured the posterior-only rule labelled 36% of simulated healthy people and could never assign no dysfunction; at an equal healthy rate this rule found the most patients of four compared"}
+
+source:
+  citation: "Tozzi L, Zhang X, Pines A, et al. Nat Med 30, 2076-2087 (2024)"
+  doi: "10.1038/s41591-024-03057-9"
+  fmri_measures: 41            # 41 measures from 29 regions in 6 circuits; z-scored against 137 healthy controls
+  fmri_assignment_of_new_person: "Pearson correlation between the person's 41 scores and each cluster's mean profile (their split-half / leave-study-out analyses)"
+  fmri_naming_threshold_sd: 0.5   # a measure counts as dysfunctional if it differs from the healthy norm by >= 0.5 sd
+
+claim_limits:
+  - "This is an EEG ADAPTATION of a published fMRI framework. The fMRI clinical validation does not transfer to EEG."
+  - "Agreement of our rules with our own labels is not validation."
+  - "Each biotype is reported with the evidence level in 'evidence_levels'; nothing is called validated."
+
+evidence_levels:
+  analogue:     "EEG measure of the same circuit construct (resting network connectivity), different modality"
+  proxy:        "EEG measure under a different task design or a reduced set of the paper's regions; weaker link"
+  exploratory:  "unvalidated proxy (assumption of this project); never used in the primary assignment"
+  unmeasurable: "needs a subcortical structure or a task that the available data do not contain"
+
+# ---------------------------------------------------------------------------------------------------------- bands
+bands: {theta: [4.0, 8.0], alpha: [8.0, 13.0], beta: [13.0, 30.0]}
+primary_condition: eyes_closed       # MODMA and TDBRAIN-EC are eyes closed; eyes open is used for reliability (G1) only
+resting_measures:
+  candidates: [wpli, aec_orth]       # phase-lag index; orthogonalised amplitude-envelope correlation
+  default: wpli
+  selection_rule: "the candidate with the higher G1 intraclass correlation on TDBRAIN eyes-open vs eyes-closed; a tie or a difference below 0.05 keeps the default"
+circuit_score: "mean over the pairs of a circuit and over the primary bands of the z-scored pair values"
+dysfunction_threshold_sd: 0.5
+min_controls_per_reference: 20
+
+# --------------------------------------------------------------------------------------------------------- circuits
+# Region names are Desikan-Killiany labels (68-region cortical operator). A node is one or more regions (averaged).
+# Substitutions are deliberate and listed under 'deviations'.
+circuits:
+  D:
+    name: default_mode
+    kind: resting_connectivity
+    evidence: analogue
+    fmri_features: [D2D1, D1D3, D1D4, D2D4, D3D4]
+    fmri_regions: [angular gyrus L/R, posterior cingulate, anterior medial prefrontal]
+    nodes:
+      AG_L: [inferiorparietal-lh]
+      AG_R: [inferiorparietal-rh]
+      PCC: [posteriorcingulate-lh, posteriorcingulate-rh]
+      amPFC: [superiorfrontal-lh, superiorfrontal-rh]
+    pairs: [[AG_L, AG_R], [AG_L, PCC], [AG_L, amPFC], [AG_R, PCC], [AG_R, amPFC], [PCC, amPFC]]
+    deviations: "angular gyrus is mapped to inferiorparietal and amPFC to superiorfrontal (atlas granularity); the paper uses 5 of the 6 pairs, which one is left out is not stated, so all 6 are used"
+  S:
+    name: salience
+    kind: resting_connectivity
+    evidence: analogue
+    fmri_features: [S1S3, S2S4, S1S2]
+    fmri_regions: [anterior insula L/R, amygdala L/R]
+    nodes:
+      INS_L: [insula-lh]
+      INS_R: [insula-rh]
+      dACC_L: [caudalanteriorcingulate-lh]
+      dACC_R: [caudalanteriorcingulate-rh]
+    pairs: [[INS_L, INS_R], [INS_L, dACC_L], [INS_L, dACC_R], [INS_R, dACC_L], [INS_R, dACC_R], [dACC_L, dACC_R]]
+    deviations: "the amygdala is subcortical and is not in a cortical surface atlas; dorsal anterior cingulate, the standard salience-network hub, replaces it. Only the insula-insula pair has a direct fMRI counterpart."
+  A:
+    name: attention
+    kind: resting_connectivity
+    evidence: analogue
+    fmri_features: [A2A1, A3A1, A4A2, A5A3, A4A6, A5A7]
+    fmri_regions: [lateral prefrontal L/R, medial superior prefrontal, anterior inferior parietal L/R, precuneus L/R]
+    nodes:
+      msPFC: [superiorfrontal-lh, superiorfrontal-rh]
+      LPFC_L: [rostralmiddlefrontal-lh, caudalmiddlefrontal-lh]
+      LPFC_R: [rostralmiddlefrontal-rh, caudalmiddlefrontal-rh]
+      aIPL_L: [supramarginal-lh]
+      aIPL_R: [supramarginal-rh]
+      PCUN_L: [precuneus-lh]
+      PCUN_R: [precuneus-rh]
+    pairs: [[LPFC_L, msPFC], [LPFC_R, msPFC], [aIPL_L, LPFC_L], [aIPL_R, LPFC_R], [aIPL_L, PCUN_L], [aIPL_R, PCUN_R]]
+    deviations: "anterior inferior parietal lobule is mapped to supramarginal; lateral prefrontal to rostral + caudal middle frontal"
+  NS:
+    name: negative_affect_sad
+    kind: task_activation
+    evidence: proxy
+    fmri_features: [NS1, NS2, NS3, NS4, NS5, NS2NS1, NS3NS1, NS4NS1, NS5NS1]
+    fmri_regions: [amygdala L/R, anterior insula L/R, perigenual anterior cingulate]
+    task: {dataset: MODMA, block: sad, contrast: "sad block minus mean of the other two blocks", paradigm: faces, condition: sad, reference: neutral, passive_contrast: "sad faces minus neutral faces"}
+    nodes:
+      INS: [insula-lh, insula-rh]
+      pgACC: [rostralanteriorcingulate-lh, rostralanteriorcingulate-rh]
+    measure: "cue-locked source power change: log10 of mean squared amplitude 300-700 ms after cue onset over that of -200 to 0 ms, averaged over trials"
+    deviations: "the MODMA dot-probe cue shows an emotional and a neutral face together for 500 ms, an attention-bias design, not passive viewing; amygdala not measurable"
+  NT:
+    name: negative_affect_threat_conscious
+    kind: task_connectivity
+    evidence: proxy
+    fmri_features: [NT1, NT2, NT3, NT2NT1, NT3NT1]
+    fmri_regions: [dorsal anterior cingulate, amygdala L/R]
+    task: {dataset: MODMA, block: fear, contrast: "fear block minus mean of the other two blocks", paradigm: faces, condition: fear, reference: neutral, passive_contrast: "fear faces minus neutral faces, equal trial counts"}
+    nodes:
+      dACC: [caudalanteriorcingulate-lh, caudalanteriorcingulate-rh]
+      INS: [insula-lh, insula-rh]
+    pairs: [[dACC, INS]]
+    measure: "cue-locked wPLI, theta band, 0-500 ms after cue onset"
+    deviations: "amygdala not measurable; insula-dACC connectivity is used instead of amygdala-dACC; fear faces stand for threat"
+  NTN:
+    name: negative_affect_threat_nonconscious
+    kind: unmeasurable
+    evidence: unmeasurable
+    fmri_features: [NTN1, NTN2, NTN3, NTN2NTN1, NTN3NTN1]
+    fmri_regions: [subgenual anterior cingulate, amygdala L/R]
+    reason: "needs a backward-masked (non-conscious) face task and subcortical / subgenual sources; no available dataset has it"
+  P:
+    name: positive_affect
+    kind: task_activation
+    evidence: proxy
+    fmri_features: [P1, P2, P3]
+    fmri_regions: [ventral medial prefrontal, ventral striatum L/R]
+    task: {dataset: MODMA, block: happy, contrast: "happy block minus mean of the other two blocks", paradigm: faces, condition: happy, reference: neutral, passive_contrast: "happy faces minus neutral faces"}
+    nodes:
+      vmPFC: [medialorbitofrontal-lh, medialorbitofrontal-rh]
+    measure: "cue-locked source power change: log10 of mean squared amplitude 300-700 ms after cue onset over that of -200 to 0 ms, averaged over trials"
+    deviations: "ventral striatum is subcortical and not measurable; only the vmPFC part remains"
+  C:
+    name: cognitive_control
+    kind: task_activation
+    evidence: proxy
+    fmri_features: [C1, C2, C3, C1C2, C3C2]
+    fmri_regions: [dorsolateral prefrontal L/R, dorsal anterior cingulate]
+    task: {paradigm: gonogo, condition: nogo, reference: go, contrast: "NoGo minus Go", trials: "correct responses when responses are marked, otherwise all"}
+    nodes:
+      dlPFC: [rostralmiddlefrontal-lh, rostralmiddlefrontal-rh, caudalmiddlefrontal-lh, caudalmiddlefrontal-rh]
+      dACC: [caudalanteriorcingulate-lh, caudalanteriorcingulate-rh]
+    measure: "theta (4-8 Hz) source power, log10 of mean squared amplitude 200-500 ms after stimulus onset over that of -200 to 0 ms, NoGo minus Go, mean of the two nodes"
+    deviations: "scalp EEG estimate of cortical sources, not BOLD activation; the score is activation only, as the biotype is named for activation, so the paper's two connectivity measures (C1C2, C3C2) are not reproduced"
+
+# -------------------------------------------------------------------------------------------------------- biotypes
+# defining circuit directions come from the paper's definitions (names and Fig. 3): +1 higher, -1 lower than the healthy norm.
+biotypes:
+  dc_sc_ac_plus: {label: "DC+SC+AC+", n_in_paper: 169, defining: {D: 1, S: 1, A: 1}}
+  ac_minus:      {label: "AC-",       n_in_paper: 161, defining: {A: -1}}
+  nsa_pa_plus:   {label: "NSA+PA+",   n_in_paper: 154, defining: {NS: 1, P: 1}}
+  ca_plus:       {label: "CA+",       n_in_paper: 258, defining: {C: 1}}
+  ntcc_ca_minus: {label: "NTCC-CA-",  n_in_paper: 15,  defining: {NT: -1, C: -1}}
+  no_dysfunction: {label: "DXSXAXNXPXCX", n_in_paper: 44, defining: {}}
+
+assignment:
+  method: healthy_gate
+  gate_false_positive: 0.02     # per biotype; about 10% of healthy people are labelled across the five dysfunction biotypes
+  # Each person gets a probability for every biotype (Gaussian class model over the MEASURED circuits). A biotype with defining
+  # direction d has mean d*delta_sd on its defining circuits and 0 elsewhere; noise is sigma_sd on every circuit; the prior is the
+  # paper's proportions. Unmeasured circuits are left out of the likelihood, never imputed.
+  delta_sd: 0.75               # assumed size of a defining deviation, in healthy-control sd (the paper names features at >= 0.5 sd)
+  sigma_sd: 1.0
+  z_clip: 4.0                  # |z| above this is clipped (artefact guard)
+  prior: paper_proportions
+  posterior_threshold: 0.5     # hard label only when the top biotype is at least this probable ...
+  rule_identifiable: "... AND every one of its defining circuits was measured (a prior alone never assigns a biotype)"
+  not_excluded_posterior: 0.05 # biotypes at or above this are listed as not excluded
+  intact_excludes: [NTN]       # the no-dysfunction biotype is assessed over every circuit except these; NTN needs a backward-masked task that no available dataset has. Stated, not hidden.
+  modes:
+    primary: {use_exploratory_proxy: false}
+    proxy_extended: {use_exploratory_proxy: true}
+  design_note: "a biotype is assigned only if the mean deviation on its defining circuits, in its direction and divided by the SD of that mean among the healthy controls, exceeds the normal 98th percentile; the posterior chooses between supported biotypes; with every circuit measured and none supported the result is no dysfunction detected, which is not evidence of the sixth biotype"
+
+# ----------------------------------------------------------------------------------------------------------- gates
+gates:
+  G0_software: "planted-effect recovery and assignment logic pass on simulated data (done before any real data)"
+  G1_reliability: {measure: "ICC(2,1) of each circuit score between TDBRAIN eyes-open and eyes-closed, and split-half", pass_at: 0.5}
+  G2_descriptive: {measure: "patient vs control effect size (Hedges g, bootstrap 95% CI) per circuit; REPORTED, not a pass/fail gate, because biotypes are selected on these same scores"}
+  G3_stability: {measure: "adjusted Rand index of assignments under bootstrap resampling of the control reference", pass_at: 0.6}
+  G4_cross_dataset: {measure: "rules applied unchanged to a second dataset; same sign of the mean circuit z of each biotype's members, prevalence compared", pass_at: "same sign in at least 2/3 of the defining circuits"}
+  G5_clinical: {measure: "biotype vs symptom scores, Mann-Whitney r with Benjamini-Hochberg FDR", pass_at: "q < 0.05; exploratory"}
+  G6_icmr: {measure: "single run after the freeze; distribution and profiles are reported; no accuracy claim (no labels)"}
+labels_of_result: [Supported, "Partly supported", "Framework only", "Failed"]
