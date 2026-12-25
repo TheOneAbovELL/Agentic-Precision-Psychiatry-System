@@ -137,3 +137,11 @@ def test_disk_budget_ignores_real_data_locations(tmp_path) -> None:
     (tmp_path / "data" / "processed" / "synthetic_x").mkdir()
     (tmp_path / "data" / "processed" / "synthetic_x" / "f.bin").write_bytes(b"x" * 1_000_000)
     assert dir_size_mb(tmp_path) == 1.0            # only the synthetic folder counts
+
+
+def test_disk_budget_ignores_hidden_tool_folders(tmp_path) -> None:
+    from qeeg_pipeline.utils.diskguard import dir_size_mb
+    (tmp_path / ".sometool" / "cache").mkdir(parents=True)
+    (tmp_path / ".sometool" / "cache" / "big.bin").write_bytes(b"x" * 2_000_000)
+    (tmp_path / "kept.bin").write_bytes(b"x" * 1_000_000)
+    assert dir_size_mb(tmp_path) == 1.0

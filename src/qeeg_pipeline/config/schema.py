@@ -367,7 +367,7 @@ class TrainConfig(_Base):
 
 class LlmConfig(_Base):
     provider: str = "offline"                           # offline (template, no network) | anthropic (needs ANTHROPIC_API_KEY)
-    model: str | None = None                            # anthropic: e.g. the-model-id
+    model: str | None = None                            # anthropic: the model id (required)
     temperature: float = Field(0.0, ge=0)               # sent only to providers that accept it (current models reject it)
     effort: str = "low"                                 # anthropic: output_config.effort (keeps answers tight)
     max_tokens: int = Field(2000, ge=1)

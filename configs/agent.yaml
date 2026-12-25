@@ -4,7 +4,7 @@ knowledge_base_schema: knowledge_base/subtype_profiles.schema.json
 mode: development              # development (placeholders allowed, outputs watermarked) | clinical_review (VERIFIED content only)
 llm:
   provider: offline            # offline = deterministic template, no network; anthropic = needs ANTHROPIC_API_KEY
-  model: null                  # anthropic: the-model-id
+  model: null                  # anthropic: the model id (required)
   temperature: 0.0             # only for providers that accept sampling parameters (current models do not)
   effort: low                  # anthropic: output_config.effort
   max_tokens: 2000

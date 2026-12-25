@@ -12,8 +12,7 @@ from pathlib import Path
 from qeeg_pipeline.paths import REPO_ROOT
 
 logger = logging.getLogger(__name__)
-EXCLUDE = {".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".ipynb_checkpoints",
-           "graphify-out", "graphify-code"}
+EXCLUDE = {"__pycache__", "graphify-out", "graphify-code"}  # hidden (dot) folders are always skipped too
 WARN_MB, FAIL_MB = 300.0, 400.0
 # Real data (user-supplied sources and everything derived from a drop-in data set, D-036) is not regenerable synthetic data
 # and is far larger than the budget by nature: it is reported, never limited.
@@ -36,7 +35,8 @@ class DiskBudgetExceeded(RuntimeError):
 def dir_size_mb(root: str | Path = REPO_ROOT, exclude: set[str] = EXCLUDE) -> float:
     total = 0
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in exclude and not d.startswith(".") and not _is_real_data(Path(root), dirpath, d)]
+        dirnames[:] = [d for d in dirnames
+                       if d not in exclude and not d.startswith(".") and not _is_real_data(Path(root), dirpath, d)]
         for name in filenames:
             try:
                 total += os.path.getsize(os.path.join(dirpath, name))

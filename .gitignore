@@ -51,7 +51,7 @@ reports/api/
 reports/n8n/
 data/watched/
 
-# Local developer tooling (desktop-app launch configs, knowledge-graph caches): not part of the product
+# Local developer tooling (knowledge-graph caches): not part of the product
 graphify-out/
 graphify-code/
 

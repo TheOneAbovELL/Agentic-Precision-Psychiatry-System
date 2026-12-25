@@ -389,3 +389,10 @@ def test_template_rationale_carries_no_treatment_information():
     for term in ("X-class", "Y-target", "Z-type", "pharmacotherapy", "UNVERIFIED"):
         assert term.lower() not in text.lower()
     assert "no treatment information" in text
+
+
+def test_the_api_provider_needs_a_model_named_in_the_config(monkeypatch) -> None:
+    from qeeg_pipeline.recommendation.agent import AnthropicClient
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-only-not-a-key")
+    with pytest.raises(AgentError, match="agent.llm.model"):
+        AnthropicClient(None, "low", 256, 5.0)

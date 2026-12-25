@@ -151,7 +151,7 @@ Generated from `src/qeeg_pipeline/config/schema.py` by `scripts/gen_docs.py`. Ba
 | `agent.knowledge_base_schema` | str, null | `None` |  |
 | `agent.mode` | str | `'development'` | development | clinical_review (docs/knowledge_base_howto.md) |
 | `agent.llm.provider` | str | `'offline'` | offline (template, no network) | anthropic (needs ANTHROPIC_API_KEY) |
-| `agent.llm.model` | str, null | `None` | anthropic: e.g. the-model-id |
+| `agent.llm.model` | str, null | `None` | anthropic: the model id (required) |
 | `agent.llm.temperature` | float | `0.0` | sent only to providers that accept it (current models reject it) |
 | `agent.llm.effort` | str | `'low'` | anthropic: output_config.effort (keeps answers tight) |
 | `agent.llm.max_tokens` | int | `2000` |  |

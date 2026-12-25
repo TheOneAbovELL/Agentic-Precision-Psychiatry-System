@@ -23,7 +23,7 @@ Fixed:
   - D-029 single generated n8n workflow; stage-wise JSON retired. SECURITY: the generated workflow wrote
     errors/<subject_id>_... with an unsanitised webhook-supplied id (audit M5 lost in Block G); now sanitised
     to the API's safe-name rule, verified by evaluating the n8n expression in Node with hostile ids
-  - parallel-draft/ moved out of the repo to Desktop/qEEG_Project_Audit/archived_parallel_session_draft_2026-10-12
+  - parallel-draft folder moved out of the repo to Desktop/qEEG_Project_Audit/archived_parallel_session_draft_2026-10-12
   - sklearn "y_prob do not sum to one" warning (log loss now renormalises after clipping)
 Added: requirements-dev.txt (ruff, mypy, hypothesis, pre-commit pinned), scripts/tasks.py, Makefile,
        .pre-commit-config.yaml (local hooks only), D-021/D-029/D-030

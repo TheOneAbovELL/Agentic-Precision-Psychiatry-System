@@ -80,7 +80,7 @@ server-side watermark decisions; strict CSP and no `innerHTML` in the UI.
    report that is not print-ready.
 4. Orchestration has never run inside n8n; there is no watch-folder runner.
 5. Engineering hygiene: no linter/type checker/pre-commit/task runner, stale generated docs, unwired
-   config flag, two failing tests, untracked Block G files, a stray `parallel-draft/` folder.
+   config flag, two failing tests, untracked Block G files, a stray parallel-draft folder.
 6. Privacy: uploads are never deleted; run records keep full paths; no artefact checksums.
 
 ## 4. Gap list against the corrected protocol (Section 1 of the prompt)
@@ -135,7 +135,7 @@ server-side watermark decisions; strict CSP and no `innerHTML` in the UI.
 Each stage ends with: tests, new scripts run, a commit, a PROGRESS entry, a gate summary.
 
 * **Stage 0 — baseline and hygiene.** Progress invariant; generated docs; montage-content hashes; GCN
-  `pyg` switch; small fixes; retire `parallel-draft/` and the stage-wise workflow; dev tooling
+  `pyg` switch; small fixes; retire the parallel-draft folder and the stage-wise workflow; dev tooling
   (`requirements-dev.txt`: ruff, mypy, hypothesis, pre-commit, all pinned), `scripts/tasks.py` task runner
   (`check`, `test`, `lint`, `typecheck`, `docs`, `demo`) plus a thin `Makefile`, local pre-commit hooks;
   `tasks.py check` is the prompt's `make check`. Gate: green suite, `tasks.py check` passes.

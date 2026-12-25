@@ -65,7 +65,7 @@ A second working session started Block A in this folder at the same time, writin
 `common/config.py`, four utility modules and three montage YAMLs into a flat layout. My WU-01
 `git add -A` swept its montage files into commit `5ec3ab1` before I noticed. I stopped, asked the
 owner, and the owner chose this session to continue. The other session parked its drafts under
-`parallel-draft/` (git-excluded) and went quiet at 09:45:47.
+a parallel-draft folder (git-excluded) and went quiet at 09:45:47.
 
 **Resolution:** its code was reviewed and ported, not rewritten (it matched the §3 contract and was
 of good quality). Each ported module is credited in the WU-02/03/04 commits. Lesson recorded in
@@ -676,7 +676,7 @@ feature set"; unknown region → "neither a region, a channel nor a pair".
 **Built**: `recommendation/agent.py`: `AgentInput` / `Recommendation` contracts (Pydantic, extra
 forbidden), `RecommendationAgent.recommend` = retrieve (unknown id → `AgentError`) → deterministic
 findings → reason (`OfflineTemplateClient` default; `AnthropicClient` only with `ANTHROPIC_API_KEY`,
-`the-model-id`, `output_config.effort: low` — assistant 5.x rejects sampling temperature, so "low
+the model named in the config, `output_config.effort: low` — current models reject sampling temperature, so "low
 temperature" is expressed as low effort and the config field is only sent to providers that accept it)
 → validate (treatment words outside the record, doses, diagnosis/certainty wording → reject and fall
 back to the template; disclaimer always; low-confidence flag + text below the threshold; watermark
@@ -858,7 +858,7 @@ provenance bug for scripts that pass another montage than `data.montage`); GCN `
 fallback; one doc generator with `--check`; D-029 one generated n8n workflow — and a **security fix**: the
 generated workflow built error-file names from an unsanitised webhook-supplied subject id (audit M5 had been
 lost in Block G); ruff/mypy/hypothesis/pre-commit pinned in `requirements-dev.txt`; `scripts/tasks.py check`;
-`parallel-draft/` archived outside the repo.
+The parallel-draft folder was archived outside the repo.
 **Evidence**: `docs/progress/gates/H.txt` — 332 passed (full suite), coverage 88 %, ruff 138 → 0, mypy 100 → 0.
 
 ## Stage 1 / Block I — protocol alignment — ✅ gate I passed
