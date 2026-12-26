@@ -13,7 +13,7 @@ root with the project venv; disk figures come from `python scripts/status.py --d
 
 Before this sprint prompt arrived, the Master Prompt's Phase 0 produced: repo skeleton, seven
 placeholder YAML configs, `.gitignore`, pinned requirements, seeding utility, 19 environment
-tests, [docs/decisions.md](../decisions.md) with D-001..D-006, commit `a6a978a` on `phase-0`.
+tests, [docs/decisions.md](../decisions.md) with D-001..D-006, commit `b22c222` on `phase-0`.
 Hardware measured: Ryzen 5 7530U (6C/12T), 15.3 GB RAM, no CUDA GPU, ~30 GB free disk.
 The sprint builds on top of that, on branch `block-a-foundation`.
 
@@ -63,7 +63,7 @@ plausible for WU-31 (to be attempted then, not now).
 
 A second working session started Block A in this folder at the same time, writing `common/montage.py`,
 `common/config.py`, four utility modules and three montage YAMLs into a flat layout. My WU-01
-`git add -A` swept its montage files into commit `5ec3ab1` before I noticed. I stopped, asked the
+`git add -A` swept its montage files into commit `530e308` before I noticed. I stopped, asked the
 owner, and the owner chose this session to continue. The other session parked its drafts under
 a parallel-draft folder (git-excluded) and went quiet at 09:45:47.
 
@@ -73,7 +73,7 @@ IMPROVEMENTS I-004: never run two agents in one working tree.
 
 ---
 
-## WU-02 — Config system — ✅ done — 2026-10-12 (commit `639d63a`)
+## WU-02 — Config system — ✅ done — 2026-10-12 (commit `0a0dcde`)
 
 **Built**: `src/qeeg_pipeline/config/schema.py` — strict Pydantic models for every stage
 (`extra="forbid"`, so a typo is an error, never a silent default), `_base:` YAML inheritance,
@@ -92,7 +92,7 @@ tests/test_config.py: 11 passed
  - same config twice -> same 12-char hash; one override -> different hash
 ```
 
-## WU-03 — Core utilities — ✅ done — 2026-10-12 (commit `87b98cf`)
+## WU-03 — Core utilities — ✅ done — 2026-10-12 (commit `c95c66a`)
 
 **Built**: `utils/seeding.py` (Python/NumPy/torch + `seed_worker` + deterministic algorithms,
 warn-only), `utils/logging_utils.py` (idempotent root logger, optional file), `utils/hardware.py`
@@ -109,7 +109,7 @@ tests/test_utils.py: 10 passed
  - disk guard: 3 MB dir -> warning at warn=2, DiskBudgetExceeded at fail=2
 ```
 
-## WU-04 — Montage module and channel mapping — ✅ done — 2026-10-12 (commit `39a4f2f`)
+## WU-04 — Montage module and channel mapping — ✅ done — 2026-10-12 (commit `ea36aaf`)
 
 **Built**: `src/qeeg_pipeline/montage/core.py` — `Montage` (validated: no duplicate channels,
 aliases/pairs/regions must reference real channels), `normalise_name` (case, `EEG ` prefix,
@@ -148,7 +148,7 @@ tests/test_montage.py: 25 passed in 0.78s
 
 ---
 
-## WU-05 — Synthetic EEG generator — ✅ done — 2026-10-12 (commit `c12929d`)
+## WU-05 — Synthetic EEG generator — ✅ done — 2026-10-12 (commit `3187a3c`)
 
 **Built**: `src/qeeg_pipeline/data/synthetic.py` + `configs/synthetic.yaml` + `scripts/make_synthetic_cohort.py`.
 Per channel: 1/f background (RMS 6 µV) + five band-limited oscillations (Gaussian-shaped spectra,
@@ -194,7 +194,7 @@ plumbing check, never evidence about psychiatry.
 
 ---
 
-## WU-06 — Loader and validator — ✅ done — 2026-10-12 (commit `5695c12`)
+## WU-06 — Loader and validator — ✅ done — 2026-10-12 (commit `fe82cc5`)
 
 **Built**: `src/qeeg_pipeline/data/loader.py`: `load_recording` (EDF/BDF/FIF, CSV with a JSON sidecar
 giving `sfreq`/`units`/optional `ch_names`), returning the file's **actual** channels, rate and
@@ -279,7 +279,7 @@ cohort caps it at the common-variance share.
 
 ---
 
-## WU-09 — ICA with a logged decision rule — ✅ done — 2026-10-12 (commit `581f0c4`)
+## WU-09 — ICA with a logged decision rule — ✅ done — 2026-10-12 (commit `424b748`)
 
 **Built**: `preprocessing/ica.py`. ICA fitted on a 1 Hz high-passed copy with `n_components = rank`
 (`estimate_rank` = min(SVD rank, channels − interpolated − 1 for average reference)), method picard
@@ -303,7 +303,7 @@ tests/test_ica.py: 8 passed
 ICLabel ran in all tests (second opinion available); it warns that data is 1-45 Hz not 1-100 Hz (documented).
 ```
 
-## WU-10 — Re-reference, epoching and rejection — ✅ done — 2026-10-12 (commit `f4f9717`)
+## WU-10 — Re-reference, epoching and rejection — ✅ done — 2026-10-12 (commit `a4b5dda`)
 
 **Built**: `preprocessing/epoching.py`: `rereference` (average / none / channel), `make_epochs`
 (fixed windows, overlap, peak-to-peak and flat rejection with per-epoch reasons, exclusion below
@@ -323,7 +323,7 @@ tests/test_epoching.py: 13 passed
 
 ---
 
-## WU-11 — Preprocessing orchestrator and QC report — ✅ done — 2026-10-12 (commits `27c630c`, `f7c5ab2`)
+## WU-11 — Preprocessing orchestrator and QC report — ✅ done — 2026-10-12 (commits `eefa1e2`, `2d27c12`)
 
 **Built**: `preprocessing/pipeline.py`: `preprocess_recording` (load → validate → align → filter →
 bad channels → reference → ICA → epochs; never raises for a bad recording, the `QCRecord` carries
@@ -432,7 +432,7 @@ Full suite after WU-12..14: 196 passed (84 s), coverage 94 %.
 
 ---
 
-## WU-15 — Feature assembly and graph tensors — ✅ done — 2026-10-12 (commit `4d3cb81`)
+## WU-15 — Feature assembly and graph tensors — ✅ done — 2026-10-12 (commit `ad197c3`)
 **Built**: `features/assembly.py`: `extract_subject_features` → (a) flat per-epoch matrix with names
 (`<channel>__<feature>` + pairs + regional + global connectivity per band), (b) node features
 (epochs, channels, F) = spectral per-channel + nonlinear + per-channel connectivity strength per band,
@@ -484,7 +484,7 @@ Gate D plots: `reports/features/SYNTHETIC_{bandpower,connectivity,nonlinear}_by_
 
 ---
 
-## WU-16 — Labels and subject-level splits — ✅ done — 2026-10-12 (commit `3c67e94`)
+## WU-16 — Labels and subject-level splits — ✅ done — 2026-10-12 (commit `b4a2065`)
 **Built**: `training/labels.py` — `FileLabels` (exercised), `RuleLabels` (first-match rules with ops
 > ≥ < ≤ ==, default class, match counts, `status: VERIFIED` check on the rules file; ships with NO rules
 pending D-003), `ClusterLabels` (k-means on standardised features, `fit` on training subjects only,
@@ -497,7 +497,7 @@ Config: `model.class_names` (dev profile names the placeholder archetypes), `tra
 subject inside a fold, a subject in train and val, an epoch from an unknown subject, and a duplicate
 recording across the test/dev boundary. Splits are byte-identical for the same seed and differ for another.
 
-## WU-23 — Evaluation — ✅ done — 2026-10-12 (commit `e8bd020`)
+## WU-23 — Evaluation — ✅ done — 2026-10-12 (commit `6e94c62`)
 **Built**: `evaluation/metrics.py` — subject-level accuracy, macro and per-class P/R/F1, confusion, OvR
 ROC-AUC (reported as `None` when a class is absent rather than guessed), log loss, multiclass Brier, ECE
 with a reliability curve, **mean model confidence** (labelled as such everywhere), epoch→subject
@@ -508,7 +508,7 @@ logits only; argmax unchanged), `chance_macro_f1` for the shuffle control.
 2/3 / 1, confusion totals 6); perfectly calibrated toy → ECE 0, 99 %-confident/70 %-right → ECE 0.29;
 temperature > 1 on over-confident logits and NLL falls; aggregation rules; CI contains the point estimate.
 
-## WU-17 — Classical baselines — ✅ done — 2026-10-12 (commits `80abb2d`, fix above)
+## WU-17 — Classical baselines — ✅ done — 2026-10-12 (commits `2bc0f22`, fix above)
 **Built**: `training/baselines.py` (logreg / RF / HistGB, balanced class weights, `FeatureScaler` fitted
 on the fold's training subjects, full metrics per fold, one held-out test fit on all development subjects
 with a bootstrap CI), `scripts/run_baselines.py` (run folder with config, git, splits, class balance,
@@ -530,7 +530,7 @@ default `min_samples_leaf=20` cannot split ~32 training subjects (kept in `exper
 for the record); fixed with leaf 2 / depth 3, now 0.67 ± 0.15 — a weak learner on 32 subjects × 456
 features, reported as is.
 
-## WU-18..21 — CNN, GCN, Transformer, fusion — ✅ done — 2026-10-12 (commit `ef0f71d`)
+## WU-18..21 — CNN, GCN, Transformer, fusion — ✅ done — 2026-10-12 (commit `242965f`)
 **Built**: `models/cnn.py` (depthwise temporal conv + 1×1 channel mixing, N blocks with BN/GELU/pool/
 dropout, adaptive pooling → embedding, optional head), `models/gcn.py` (dense Kipf GCN with self-loop
 normalisation, band combination, mean/attention pooling exposing node importance; `PyGGCNLayer` parity
@@ -547,7 +547,7 @@ GCN 3.0k, Transformer 33k, fusion MLP 6.6k → 63k total.
 
 ---
 
-## WU-22 — Training engine — ✅ done — 2026-10-12 (commit `9ceeb95`)
+## WU-22 — Training engine — ✅ done — 2026-10-12 (commit `e090da3`)
 **Built**: `training/data.py` (`load_subject_arrays`, `Standardiser` — per-channel z-score of raw
 epochs and per-feature z-score of node features, fitted on training subjects only and refusing anything
 else; `EpochDataset` with subject per epoch and subject-level class counts), `training/trainer.py`
@@ -576,7 +576,7 @@ tests/test_trainer.py: 4 passed (31.7 s incl. the 25 s fixture build)
 **Known limitation**: `torch.use_deterministic_algorithms(warn_only=True)` — repeat-run equality is
 asserted to 1e-4 on CPU; GPU runs may differ at that level.
 
-## WU-24 — Experiment runner and ablations — ✅ done — 2026-10-12 (commit `9e937cc`)
+## WU-24 — Experiment runner and ablations — ✅ done — 2026-10-12 (commit `9e2462a`)
 **Built**: `scripts/run_experiments.py` — one command: baselines (+ shuffled control), feature-family
 ablation (logreg on spectral / +connectivity / +nonlinear columns of the same table), every single branch,
 every pair, the full fusion model, the fusion shuffled-label control, and a 19→32-channel robustness

@@ -1,7 +1,7 @@
 # Engineering plan — minor-project v1.0 completion
 
 Owner: lead engineer. Started 2026-10-31 on branch `block-g-frontend`
-(main @ `e3797d2`, tags `gate-a`..`gate-f`). This file is the working plan and is updated as stages
+(main @ `cdb11c2`, tags `gate-a`..`gate-f`). This file is the working plan and is updated as stages
 close. Section 9 is the running log.
 
 ---
@@ -162,12 +162,12 @@ fallback)", labelled as whichever actually ran.
 ## 9. Running log
 
 * 2026-10-31 — Phase A complete; baseline recorded; plan written.
-* 2026-10-31 — Stage 0 (gate H) committed c42f3c3: tooling, progress invariant, D-021 hashes, n8n sanitisation fix.
-* 2026-10-31 — Stages 1-2 (gates I, J) committed e9553ae: protocol profile, 3x faster long recordings, six-biotype
+* 2026-10-31 — Stage 0 (gate H) committed 6ddaecd: tooling, progress invariant, D-021 hashes, n8n sanitisation fix.
+* 2026-10-31 — Stages 1-2 (gates I, J) committed c62dfbe: protocol profile, 3x faster long recordings, six-biotype
   registry, DRAFT knowledge base, two safety/correctness fixes (drug names in rationales, double-counted biomarkers).
-* 2026-10-31 — Stages 3, 4, 6 (gates K, L, N) committed 12d3447: results bundle, automated benchmark and simulated
+* 2026-10-31 — Stages 3, 4, 6 (gates K, L, N) committed cecd004: results bundle, automated benchmark and simulated
   raters, eight-screen UI with async runs, privacy and audit trail; seven UI/run-layer defects fixed.
-* 2026-10-31 — Stage 5 (gate M) committed 2502454: n8n installs but needs Node 24 (not run); tested watch-folder
+* 2026-10-31 — Stage 5 (gate M) committed 85eca4d: n8n installs but needs Node 24 (not run); tested watch-folder
   fallback and `start.py --watch` demo with live evidence.
-* 2026-10-31 — Provenance fix 857d82c (`dirty` = tracked changes only); clean rerun of the results bundle for the
+* 2026-10-31 — Provenance fix de5110b (`dirty` = tracked changes only); clean rerun of the results bundle for the
   final numbers; Stage 7 documents, version 1.0.0.

@@ -8,7 +8,7 @@
 
 | Source | Run id | Command |
 |---|---|---|
-| Results bundle | `bundle-synthetic_protocol32-20261031-051151-c74d0a` (git `857d82c`, clean tree, config `3ea45fd8d6ab`, 14.7 min on CPU) | `python scripts/run_experiments.py --profile synthetic_protocol32 --cohort synthetic_protocol32 --robustness-cohort synthetic_std19_small --robustness-profile synthetic_dev` |
+| Results bundle | `bundle-synthetic_protocol32-20261031-051151-c74d0a` (git `de5110b`, clean tree, config `3ea45fd8d6ab`, 14.7 min on CPU) | `python scripts/run_experiments.py --profile synthetic_protocol32 --cohort synthetic_protocol32 --robustness-cohort synthetic_std19_small --robustness-profile synthetic_dev` |
 | Automated benchmark | `reports/benchmark/automated_benchmark.json` (on the bundle above) | `python scripts/benchmark_automated.py --bundle experiments/bundle-synthetic_protocol32-20261031-051151-c74d0a` |
 | Simulated raters | `benchmark/rating_packet_bundle-synthetic_protocol32-20261031-051151-c74d0a/results_simulated.json` | `scripts/manual_rating_template.py export` then `simulate --raters 3 --accuracy 0.6` |
 | Long recordings | `reports/benchmark/SYNTHETIC_long_recording.json` | `python scripts/benchmark_long_recording.py` |

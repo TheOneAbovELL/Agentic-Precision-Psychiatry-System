@@ -1,5 +1,5 @@
 GATE A - Foundation - 2026-10-12 - PASS
-branch block-a-foundation @ 5f7f40a (+ this gate record)
+branch block-a-foundation @ 72b11f7 (+ this gate record)
 
 1. Full test suite green
    > pytest --cov=qeeg_pipeline

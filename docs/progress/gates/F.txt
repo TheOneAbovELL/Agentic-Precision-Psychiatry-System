@@ -2,7 +2,7 @@ GATE F - Agent, serving, orchestration - 2026-10-12 - PASS
 branch block-f-agent (WU-25..33, final audit fixes)
 
 1. Everything green on a clean clone
-   > git clone <repo> C:\Users\omjee\.venvs\cleanclone  (HEAD 6bec652, the last code commit)
+   > git clone <repo> C:\Users\omjee\.venvs\cleanclone  (HEAD 7e1a984, the last code commit)
    > python -m venv .venv ; pip install -r requirements.txt -r requirements-optional.txt -e .
    INSTALL EXIT: 0
    > pytest tests/test_e2e.py tests/test_montage.py tests/test_environment.py -m "slow or not slow"

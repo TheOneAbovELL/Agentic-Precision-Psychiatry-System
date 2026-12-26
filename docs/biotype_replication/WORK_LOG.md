@@ -1,6 +1,6 @@
 # Work log: EEG replication of the six fMRI biotypes (before data access)
 
-Branch `biotype-replication` (from `main` at `fa956d9`). Nothing pushed or merged. ICMR files were not opened by this work; ICMR is
+Branch `biotype-replication` (from `main` at `27e6a12`), since merged into `main`. ICMR files were not opened by this work; ICMR is
 only used for a code check by existing profile and a pre-built cortical operator.
 
 ## 1. What was built (all tested)

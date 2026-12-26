@@ -1,5 +1,5 @@
 GATE B - Data layer and synthetic cohort - 2026-10-12 - PASS
-branch block-b-data @ 5695c12 (+ this gate record)
+branch block-b-data @ fe82cc5 (+ this gate record)
 
 1. Cohort generated for 8, 19 and 32 channels
    data/raw/synthetic_std19        60 subjects x 60 s, 19 ch, 250 Hz, EDF  34.6 MB  (10.2 s)
