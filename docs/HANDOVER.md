@@ -1,6 +1,6 @@
 # Handover - qEEG decision support, ICMR edition
 
-Branch `icmr-integration`. Results and limitations: [ICMR_RESULTS.md](ICMR_RESULTS.md). Decisions: D-038 to D-041 in
+Branch `main` (this work was done on `icmr-integration`, since merged). Results and limitations: [ICMR_RESULTS.md](ICMR_RESULTS.md). Decisions: D-038 to D-041 in
 [decisions.md](decisions.md).
 
 ## Start

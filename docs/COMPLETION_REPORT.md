@@ -25,6 +25,6 @@ Every number below comes from a real run: `experiments/bundle-ds_icmr-20261124-1
 | 16 | **Limitations** | No clinical labels, so nothing is clinically validated. No validated subtype structure. The deep model did not beat simple baselines and the labels are circular. Cz missing, so the average reference is over 31 channels. Template head and 31 electrodes: coarse regions, source leakage, no subcortical estimate. Frontal-proxy eye-artefact removal, ICA cap 8 (5 % of recordings still hit it). Stroop not time-locked and exploratory (uncorrected; reaction times differ between the groups, the interference effect does not). Knowledge base is a DRAFT with no treatment evidence. 39 held-out participants, so wide intervals. Recording quality partly explains the groups. Disk usage of real data (about 15 GB) is reported, not limited. | - |
 | 17 | **Next steps** | Obtain clinician labels or circuit scores; healthy controls for a normative reference; a time-locked task recording (ERP); clinician review of the knowledge base; more participants; then re-run the same pipeline on the new data folder (`docs/DATA_INTEGRATION_GUIDE.md`). | - |
 
-## Commits on this branch since `main` (`1dcdbb4` v1.0 and the data/results commit `552440e`)
+## Branch history
 
-See `git log main..icmr-integration`. Nothing is merged to `main` and nothing is tagged.
+This work was done on `icmr-integration` and has since been merged into `main`; see `git log main`.
